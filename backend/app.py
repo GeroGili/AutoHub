@@ -1,0 +1,686 @@
+import os
+from datetime import datetime
+from flask import Flask, request, jsonify
+from flask_cors import CORS
+from models import (
+    db, User, Taller, ProveedorAsistencia, Vehiculo,
+    Mantenimiento, Presupuesto, OrdenTrabajo,
+    InventarioRepuesto, SolicitudAsistencia, Calificacion
+)
+from seed_data import populate_database
+
+def create_app():
+    app = Flask(__name__)
+    CORS(app)
+
+    # Support cloud Database URL (Postgres, MySQL, Supabase, Neon, Railway) or fallback to local SQLite
+    cloud_db_url = os.environ.get('DATABASE_URL')
+    if cloud_db_url:
+        if cloud_db_url.startswith('postgres://'):
+            cloud_db_url = cloud_db_url.replace('postgres://', 'postgresql://', 1)
+        app.config['SQLALCHEMY_DATABASE_URI'] = cloud_db_url
+    else:
+        autohub_db = os.path.join(os.path.abspath(os.path.dirname(__file__)), 'autohub.db')
+        carsos_db = os.path.join(os.path.abspath(os.path.dirname(__file__)), 'carsos.db')
+        db_path = autohub_db if os.path.exists(autohub_db) else carsos_db
+        app.config['SQLALCHEMY_DATABASE_URI'] = f'sqlite:///{db_path}'
+    app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
+
+    db.init_app(app)
+
+    with app.app_context():
+        db.create_all()
+        populate_database()
+
+    # ------------------ AUTENTICACIÓN (LOGIN & REGISTRO) ------------------
+    @app.route('/api/auth/login', methods=['POST'])
+    def auth_login():
+        data = request.json or {}
+        identificador = data.get('username') or data.get('email')
+        password = data.get('password')
+
+        if not identificador or not password:
+            return jsonify({'error': 'Debe ingresar usuario/email y contraseña'}), 400
+
+        user = User.query.filter(
+            (User.username == identificador) | (User.email == identificador)
+        ).first()
+
+        if not user or not user.check_password(password):
+            return jsonify({'error': 'Credenciales inválidas. Verifique usuario y contraseña.'}), 401
+
+        # Return user details and simulated auth token
+        return jsonify({
+            'success': True,
+            'message': f'Bienvenido {user.nombre_completo}',
+            'token': f'autohub_token_{user.id}_{int(datetime.utcnow().timestamp())}',
+            'user': user.to_dict()
+        })
+
+    @app.route('/api/auth/register', methods=['POST'])
+    def auth_register():
+        data = request.json or {}
+        username = data.get('username', '').strip()
+        email = data.get('email', '').strip()
+        password = data.get('password', '')
+        nombre = data.get('nombre_completo', '').strip()
+        rol = data.get('rol', 'propietario')
+        telefono = data.get('telefono', '')
+
+        if not username or not email or not password or not nombre:
+            return jsonify({'error': 'Todos los campos obligatorios deben completarse'}), 400
+
+        if User.query.filter_by(username=username).first():
+            return jsonify({'error': f'El nombre de usuario "{username}" ya está registrado'}), 400
+
+        if User.query.filter_by(email=email).first():
+            return jsonify({'error': f'El email "{email}" ya está registrado'}), 400
+
+        nuevo_user = User(
+            username=username,
+            nombre_completo=nombre,
+            email=email,
+            telefono=telefono,
+            rol=rol,
+            avatar=f"https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120"
+        )
+        nuevo_user.set_password(password)
+
+        db.session.add(nuevo_user)
+        db.session.commit()
+
+        return jsonify({
+            'success': True,
+            'message': 'Usuario registrado exitosamente',
+            'token': f'autohub_token_{nuevo_user.id}_{int(datetime.utcnow().timestamp())}',
+            'user': nuevo_user.to_dict()
+        }), 201
+
+    @app.route('/api/auth/me', methods=['GET'])
+    def auth_me():
+        user_id = request.args.get('user_id', type=int)
+        if user_id:
+            user = User.query.get(user_id)
+            if user:
+                return jsonify(user.to_dict())
+        # Fallback to first user
+        u = User.query.first()
+        return jsonify(u.to_dict() if u else {})
+
+    # ------------------ USERS / ROLES ------------------
+    @app.route('/api/users', methods=['GET'])
+    def get_users():
+        rol = request.args.get('rol')
+        query = User.query
+        if rol:
+            query = query.filter_by(rol=rol)
+        users = query.all()
+        return jsonify([u.to_dict() for u in users])
+
+    @app.route('/api/users/<int:user_id>', methods=['GET'])
+    def get_user(user_id):
+        user = User.query.get_or_404(user_id)
+        return jsonify(user.to_dict())
+
+    # ------------------ VEHICULOS (Propietario / Admin Taller) ------------------
+    @app.route('/api/vehiculos', methods=['GET'])
+    def get_vehiculos():
+        propietario_id = request.args.get('propietario_id', type=int)
+        query = Vehiculo.query
+        if propietario_id:
+            query = query.filter_by(propietario_id=propietario_id)
+        vehiculos = query.all()
+        return jsonify([v.to_dict() for v in vehiculos])
+
+    @app.route('/api/vehiculos', methods=['POST'])
+    def add_vehiculo():
+        data = request.json or {}
+        propietario_id = data.get('propietario_id')
+        if not propietario_id:
+            return jsonify({'error': 'propietario_id es obligatorio'}), 400
+
+        user = User.query.get(propietario_id)
+        if not user or user.rol != 'propietario':
+            rol_actual = user.rol if user else "desconocido"
+            return jsonify({
+                'error': f'Acceso denegado: Los usuarios con rol "{rol_actual}" (admin de taller, mecánico, proveedor o super admin) NO pueden registrar vehículos a su nombre. Esta función es exclusiva para Propietarios.'
+            }), 403
+
+        if not data.get('patente') or not data.get('marca') or not data.get('modelo'):
+            return jsonify({'error': 'Patente, marca y modelo son obligatorios'}), 400
+
+        # Check unique patente
+        patente_norm = data['patente'].strip().upper()
+        if Vehiculo.query.filter_by(patente=patente_norm).first():
+            return jsonify({'error': f'La patente {patente_norm} ya está registrada'}), 400
+
+        nuevo_v = Vehiculo(
+            propietario_id=user.id,
+            patente=patente_norm,
+            marca=data.get('marca'),
+            modelo=data.get('modelo'),
+            anio=int(data.get('anio', datetime.now().year)),
+            kilometraje=int(data.get('kilometraje', 0)),
+            combustible=data.get('combustible', 'Nafta'),
+            poliza_seguro=data.get('poliza_seguro', 'Sin especificar'),
+            color=data.get('color', 'Gris'),
+            nro_chasis=data.get('nro_chasis', '')
+        )
+        db.session.add(nuevo_v)
+        db.session.commit()
+        return jsonify(nuevo_v.to_dict()), 201
+
+    @app.route('/api/vehiculos/<int:v_id>', methods=['GET'])
+    def get_vehiculo_detail(v_id):
+        v = Vehiculo.query.get_or_404(v_id)
+        return jsonify(v.to_dict())
+
+    @app.route('/api/vehiculos/<int:v_id>', methods=['PUT'])
+    def update_vehiculo(v_id):
+        v = Vehiculo.query.get_or_404(v_id)
+        data = request.json or {}
+        if 'kilometraje' in data:
+            v.kilometraje = int(data['kilometraje'])
+        if 'poliza_seguro' in data:
+            v.poliza_seguro = data['poliza_seguro']
+        if 'combustible' in data:
+            v.combustible = data['combustible']
+        if 'color' in data:
+            v.color = data['color']
+        db.session.commit()
+        return jsonify(v.to_dict())
+
+    @app.route('/api/vehiculos/<int:v_id>', methods=['DELETE'])
+    def delete_vehiculo(v_id):
+        v = Vehiculo.query.get_or_404(v_id)
+        db.session.delete(v)
+        db.session.commit()
+        return jsonify({'message': 'Vehículo eliminado con éxito'})
+
+    # ------------------ HISTORIAL VEHICULAR CONSOLIDADO ------------------
+    @app.route('/api/historial/<int:v_id>', methods=['GET'])
+    def get_historial_vehicular(v_id):
+        v = Vehiculo.query.get_or_404(v_id)
+        mantenimientos = Mantenimiento.query.filter_by(vehiculo_id=v_id).all()
+        ordenes = OrdenTrabajo.query.filter_by(vehiculo_id=v_id).all()
+        asistencias = SolicitudAsistencia.query.filter_by(vehiculo_id=v_id).all()
+
+        timeline = []
+        for m in mantenimientos:
+            timeline.append({
+                'id': f'm_{m.id}',
+                'tipo': 'Mantenimiento Preventivo',
+                'titulo': m.tipo_servicio,
+                'descripcion': m.descripcion,
+                'fecha': m.fecha,
+                'kilometraje': m.kilometraje,
+                'costo': m.costo,
+                'entidad': m.taller_nombre,
+                'estado': 'Completado',
+                'icono': 'wrench'
+            })
+
+        for o in ordenes:
+            timeline.append({
+                'id': f'o_{o.id}',
+                'tipo': 'Orden de Taller',
+                'titulo': f'Orden {o.numero_orden}',
+                'descripcion': f'Diagnóstico: {o.diagnostico or o.descripcion_problema}',
+                'fecha': o.fecha_ingreso.strftime('%Y-%m-%d') if o.fecha_ingreso else 'N/A',
+                'kilometraje': None,
+                'costo': o.costo_total,
+                'entidad': o.taller.nombre if o.taller else 'Taller',
+                'estado': o.estado,
+                'repuestos': o.repuestos_usados,
+                'icono': 'tool'
+            })
+
+        for a in asistencias:
+            timeline.append({
+                'id': f'a_{a.id}',
+                'tipo': 'Asistencia SOS',
+                'titulo': f'Emergencia: {a.tipo_asistencia}',
+                'descripcion': f'Ubicación: {a.direccion_incidente}. Detalle: {a.descripcion or "Auxilio solicitado"}',
+                'fecha': a.fecha_solicitud.strftime('%Y-%m-%d') if a.fecha_solicitud else 'N/A',
+                'kilometraje': None,
+                'costo': 0.0,
+                'entidad': a.proveedor.nombre if a.proveedor else 'Proveedor Asistencia',
+                'estado': a.estado.capitalize(),
+                'icono': 'alert-circle'
+            })
+
+        # Sort timeline by date descending
+        timeline.sort(key=lambda x: str(x.get('fecha', '')), reverse=True)
+
+        # Check proximity alert for next service
+        alertas = []
+        for m in mantenimientos:
+            if m.proximo_kilometraje and v.kilometraje:
+                diferencia_km = m.proximo_kilometraje - v.kilometraje
+                if diferencia_km <= 1500:
+                    alertas.append({
+                        'tipo': 'alerta_service',
+                        'mensaje': f'Próximo service recomendado ({m.tipo_servicio}) en {max(0, diferencia_km)} km (A los {m.proximo_kilometraje:,} km).',
+                        'urgente': diferencia_km <= 500
+                    })
+
+        return jsonify({
+            'vehiculo': v.to_dict(),
+            'timeline': timeline,
+            'alertas': alertas,
+            'resumen': {
+                'total_servicios': len(mantenimientos),
+                'total_reparaciones': len(ordenes),
+                'total_asistencias': len(asistencias),
+                'gasto_total_acumulado': sum(m.costo for m in mantenimientos) + sum(o.costo_total for o in ordenes)
+            }
+        })
+
+    # ------------------ REGISTRAR MANTENIMIENTO ------------------
+    @app.route('/api/mantenimientos', methods=['GET'])
+    def get_mantenimientos():
+        v_id = request.args.get('vehiculo_id', type=int)
+        query = Mantenimiento.query
+        if v_id:
+            query = query.filter_by(vehiculo_id=v_id)
+        mants = query.order_by(Mantenimiento.id.desc()).all()
+        return jsonify([m.to_dict() for m in mants])
+
+    @app.route('/api/mantenimientos', methods=['POST'])
+    def add_mantenimiento():
+        data = request.json or {}
+        v_id = data.get('vehiculo_id')
+        if not v_id:
+            return jsonify({'error': 'vehiculo_id es requerido'}), 400
+
+        v = Vehiculo.query.get(v_id)
+        if not v:
+            return jsonify({'error': 'Vehículo no encontrado'}), 404
+
+        km = int(data.get('kilometraje', v.kilometraje))
+        # Update vehicle mileage if this maintenance was done at higher mileage
+        if km > v.kilometraje:
+            v.kilometraje = km
+
+        nuevo_m = Mantenimiento(
+            vehiculo_id=v_id,
+            usuario_id=data.get('usuario_id', v.propietario_id),
+            taller_id=data.get('taller_id'),
+            taller_nombre=data.get('taller_nombre', 'Taller Particular'),
+            tipo_servicio=data.get('tipo_servicio', 'Service General'),
+            descripcion=data.get('descripcion', ''),
+            fecha=data.get('fecha', datetime.now().strftime('%Y-%m-%d')),
+            kilometraje=km,
+            proximo_kilometraje=int(data.get('proximo_kilometraje', km + 10000)),
+            costo=float(data.get('costo', 0.0))
+        )
+        db.session.add(nuevo_m)
+        db.session.commit()
+        return jsonify(nuevo_m.to_dict()), 201
+
+    # ------------------ SOLICITAR / GESTIONAR PRESUPUESTOS ------------------
+    @app.route('/api/presupuestos', methods=['GET'])
+    def get_presupuestos():
+        taller_id = request.args.get('taller_id', type=int)
+        propietario_id = request.args.get('propietario_id', type=int)
+        query = Presupuesto.query
+        if taller_id:
+            query = query.filter_by(taller_id=taller_id)
+        if propietario_id:
+            query = query.filter_by(propietario_id=propietario_id)
+        presupuestos = query.order_by(Presupuesto.id.desc()).all()
+        return jsonify([p.to_dict() for p in presupuestos])
+
+    @app.route('/api/presupuestos', methods=['POST'])
+    def add_presupuesto():
+        data = request.json or {}
+        v_id = data.get('vehiculo_id')
+        taller_id = data.get('taller_id')
+        propietario_id = data.get('propietario_id')
+
+        if not v_id or not taller_id or not propietario_id:
+            return jsonify({'error': 'vehiculo_id, taller_id y propietario_id son requeridos'}), 400
+
+        user = User.query.get(propietario_id)
+        if not user or user.rol != 'propietario':
+            rol_actual = user.rol if user else "desconocido"
+            return jsonify({
+                'error': f'Acceso denegado: El usuario tiene rol "{rol_actual}". El administrador de taller, mecánico, proveedor de auxilio y super admin NO pueden pedir presupuestos. Esta función es exclusiva para clientes Propietarios.'
+            }), 403
+
+        v = Vehiculo.query.get(v_id)
+        if not v:
+            return jsonify({'error': 'Vehículo no encontrado'}), 404
+        if v.propietario_id != user.id:
+            return jsonify({'error': 'Solo puedes solicitar cotizaciones para tus propios vehículos registrados.'}), 403
+
+        nuevo_p = Presupuesto(
+            vehiculo_id=v_id,
+            propietario_id=user.id,
+            taller_id=taller_id,
+            descripcion_problema=data.get('descripcion_problema', 'Consulta general'),
+            monto_estimado=0.0,
+            estado="pendiente",
+            fecha_solicitud=datetime.utcnow()
+        )
+        db.session.add(nuevo_p)
+        db.session.commit()
+        return jsonify(nuevo_p.to_dict()), 201
+
+    @app.route('/api/presupuestos/<int:p_id>', methods=['PUT'])
+    def update_presupuesto(p_id):
+        p = Presupuesto.query.get_or_404(p_id)
+        data = request.json or {}
+        if 'monto_estimado' in data:
+            p.monto_estimado = float(data['monto_estimado'])
+        if 'detalle_items' in data:
+            p.detalle_items = data['detalle_items']
+        if 'estado' in data:
+            p.estado = data['estado'] # 'cotizado', 'aceptado', 'rechazado'
+        p.fecha_respuesta = datetime.utcnow()
+        db.session.commit()
+        return jsonify(p.to_dict())
+
+    # ------------------ ORDENES DE TRABAJO (Mecanico / Admin Taller) ------------------
+    @app.route('/api/ordenes', methods=['GET'])
+    def get_ordenes():
+        taller_id = request.args.get('taller_id', type=int)
+        mecanico_id = request.args.get('mecanico_id', type=int)
+        query = OrdenTrabajo.query
+        if taller_id:
+            query = query.filter_by(taller_id=taller_id)
+        if mecanico_id:
+            query = query.filter_by(mecanico_id=mecanico_id)
+        ordenes = query.order_by(OrdenTrabajo.id.desc()).all()
+        return jsonify([o.to_dict() for o in ordenes])
+
+    @app.route('/api/ordenes', methods=['POST'])
+    def add_orden():
+        data = request.json or {}
+        v_id = data.get('vehiculo_id')
+        taller_id = data.get('taller_id')
+        if not v_id or not taller_id:
+            return jsonify({'error': 'vehiculo_id y taller_id son obligatorios'}), 400
+
+        count = OrdenTrabajo.query.count() + 1
+        num_orden = f"OT-{datetime.now().year}-{count:05d}"
+
+        nueva_o = OrdenTrabajo(
+            numero_orden=num_orden,
+            vehiculo_id=v_id,
+            taller_id=taller_id,
+            mecanico_id=data.get('mecanico_id'),
+            descripcion_problema=data.get('descripcion_problema', 'Ingreso al taller'),
+            diagnostico=data.get('diagnostico', ''),
+            estado="Ingresado",
+            costo_mano_obra=float(data.get('costo_mano_obra', 0.0)),
+            costo_repuestos=float(data.get('costo_repuestos', 0.0)),
+            costo_total=float(data.get('costo_mano_obra', 0.0)) + float(data.get('costo_repuestos', 0.0)),
+            repuestos_usados=data.get('repuestos_usados', ''),
+            fecha_estimada=data.get('fecha_estimada', 'A coordinar')
+        )
+        db.session.add(nueva_o)
+        db.session.commit()
+        return jsonify(nueva_o.to_dict()), 201
+
+    @app.route('/api/ordenes/<int:o_id>', methods=['PUT'])
+    def update_orden(o_id):
+        o = OrdenTrabajo.query.get_or_404(o_id)
+        data = request.json or {}
+        if 'estado' in data:
+            o.estado = data['estado']
+            if data['estado'] in ['Finalizado', 'Entregado']:
+                o.fecha_finalizacion = datetime.utcnow()
+        if 'diagnostico' in data:
+            o.diagnostico = data['diagnostico']
+        if 'mecanico_id' in data:
+            o.mecanico_id = data['mecanico_id']
+        if 'costo_mano_obra' in data:
+            o.costo_mano_obra = float(data['costo_mano_obra'])
+        if 'costo_repuestos' in data:
+            o.costo_repuestos = float(data['costo_repuestos'])
+        if 'repuestos_usados' in data:
+            o.repuestos_usados = data['repuestos_usados']
+        if 'fecha_estimada' in data:
+            o.fecha_estimada = data['fecha_estimada']
+        o.costo_total = o.costo_mano_obra + o.costo_repuestos
+        db.session.commit()
+        return jsonify(o.to_dict())
+
+    # ------------------ GESTIONAR INVENTARIO (Mecanico / Taller) ------------------
+    @app.route('/api/inventario', methods=['GET'])
+    def get_inventario():
+        taller_id = request.args.get('taller_id', type=int)
+        query = InventarioRepuesto.query
+        if taller_id:
+            query = query.filter_by(taller_id=taller_id)
+        items = query.order_by(InventarioRepuesto.nombre.asc()).all()
+        return jsonify([i.to_dict() for i in items])
+
+    @app.route('/api/inventario', methods=['POST'])
+    def add_inventario():
+        data = request.json or {}
+        taller_id = data.get('taller_id', 1)
+        nuevo_item = InventarioRepuesto(
+            taller_id=taller_id,
+            codigo=data.get('codigo', f"REP-{datetime.now().strftime('%M%S')}"),
+            nombre=data.get('nombre', 'Nuevo Repuesto'),
+            categoria=data.get('categoria', 'General'),
+            stock_actual=int(data.get('stock_actual', 0)),
+            stock_minimo=int(data.get('stock_minimo', 5)),
+            precio_unitario=float(data.get('precio_unitario', 0.0)),
+            ubicacion=data.get('ubicacion', 'Estante Principal')
+        )
+        db.session.add(nuevo_item)
+        db.session.commit()
+        return jsonify(nuevo_item.to_dict()), 201
+
+    @app.route('/api/inventario/<int:item_id>', methods=['PUT'])
+    def update_inventario(item_id):
+        item = InventarioRepuesto.query.get_or_404(item_id)
+        data = request.json or {}
+        if 'stock_actual' in data:
+            item.stock_actual = int(data['stock_actual'])
+        if 'precio_unitario' in data:
+            item.precio_unitario = float(data['precio_unitario'])
+        if 'stock_minimo' in data:
+            item.stock_minimo = int(data['stock_minimo'])
+        if 'nombre' in data:
+            item.nombre = data['nombre']
+        if 'ubicacion' in data:
+            item.ubicacion = data['ubicacion']
+        db.session.commit()
+        return jsonify(item.to_dict())
+
+    # ------------------ SOLICITAR ASISTENCIA (SOS Propietario / Proveedor) ------------------
+    @app.route('/api/asistencias', methods=['GET'])
+    def get_asistencias():
+        proveedor_id = request.args.get('proveedor_id', type=int)
+        usuario_id = request.args.get('usuario_id', type=int)
+        query = SolicitudAsistencia.query
+        if proveedor_id:
+            query = query.filter_by(proveedor_id=proveedor_id)
+        if usuario_id:
+            query = query.filter_by(usuario_id=usuario_id)
+        asistencias = query.order_by(SolicitudAsistencia.id.desc()).all()
+        return jsonify([a.to_dict() for a in asistencias])
+
+    @app.route('/api/asistencias', methods=['POST'])
+    def solicitar_asistencia():
+        data = request.json or {}
+        v_id = data.get('vehiculo_id')
+        usuario_id = data.get('usuario_id')
+        if not v_id or not usuario_id:
+            return jsonify({'error': 'vehiculo_id y usuario_id son requeridos'}), 400
+
+        user = User.query.get(usuario_id)
+        if not user or user.rol != 'propietario':
+            rol_actual = user.rol if user else "desconocido"
+            return jsonify({
+                'error': f'Acceso denegado: El usuario tiene rol "{rol_actual}". Solo los clientes con rol Propietario pueden solicitar auxilio vial SOS para sus vehículos.'
+            }), 403
+
+        v = Vehiculo.query.get(v_id)
+        if not v:
+            return jsonify({'error': 'Vehículo no encontrado'}), 404
+        if v.propietario_id != user.id:
+            return jsonify({'error': 'Solo puedes solicitar asistencia para vehículos propios registrados a tu nombre.'}), 403
+
+        tipo = data.get('tipo_asistencia', 'Mecánica Ligera')
+        prov = ProveedorAsistencia.query.filter_by(estado='disponible').first()
+
+        nueva_asistencia = SolicitudAsistencia(
+            vehiculo_id=v_id,
+            usuario_id=user.id,
+            proveedor_id=prov.id if prov else None,
+            tipo_asistencia=tipo,
+            descripcion=data.get('descripcion', 'Solicitud de auxilio vial'),
+            direccion_incidente=data.get('direccion_incidente', 'Ubicación actual compartida por GPS'),
+            latitud=float(data.get('latitud', -34.6037)),
+            longitud=float(data.get('longitud', -58.3816)),
+            estado="solicitada" if not prov else "asignada",
+            telefono_contacto=data.get('telefono_contacto', user.telefono or '+54 11 5566-7788'),
+            tiempo_estimado_min=20
+        )
+        db.session.add(nueva_asistencia)
+        db.session.commit()
+        return jsonify(nueva_asistencia.to_dict()), 201
+
+    @app.route('/api/asistencias/<int:a_id>', methods=['PUT'])
+    def update_asistencia(a_id):
+        a = SolicitudAsistencia.query.get_or_404(a_id)
+        data = request.json or {}
+        if 'estado' in data:
+            a.estado = data['estado']
+            if data['estado'] == 'finalizada':
+                a.fecha_cierre = datetime.utcnow()
+        if 'proveedor_id' in data:
+            a.proveedor_id = data['proveedor_id']
+        if 'tiempo_estimado_min' in data:
+            a.tiempo_estimado_min = int(data['tiempo_estimado_min'])
+        db.session.commit()
+        return jsonify(a.to_dict())
+
+    # ------------------ GESTIONAR TALLERES (Super Admin) ------------------
+    @app.route('/api/talleres', methods=['GET'])
+    def get_talleres():
+        estado = request.args.get('estado')
+        query = Taller.query
+        if estado:
+            query = query.filter_by(estado=estado)
+        talleres = query.all()
+        return jsonify([t.to_dict() for t in talleres])
+
+    @app.route('/api/talleres', methods=['POST'])
+    def add_taller():
+        data = request.json or {}
+        nuevo_t = Taller(
+            nombre=data.get('nombre'),
+            direccion=data.get('direccion'),
+            telefono=data.get('telefono'),
+            email=data.get('email'),
+            cuit=data.get('cuit'),
+            especialidad=data.get('especialidad', 'Mecánica General'),
+            estado="pendiente" # Needs Super admin verification
+        )
+        db.session.add(nuevo_t)
+        db.session.commit()
+        return jsonify(nuevo_t.to_dict()), 201
+
+    @app.route('/api/talleres/<int:t_id>', methods=['PUT'])
+    def update_taller(t_id):
+        t = Taller.query.get_or_404(t_id)
+        data = request.json or {}
+        if 'estado' in data:
+            t.estado = data['estado'] # 'aprobado', 'suspendido', 'pendiente'
+        if 'nombre' in data:
+            t.nombre = data['nombre']
+        if 'especialidad' in data:
+            t.especialidad = data['especialidad']
+        db.session.commit()
+        return jsonify(t.to_dict())
+
+    # ------------------ CALIFICAR SERVICIO (Propietario / Super Admin) ------------------
+    @app.route('/api/calificaciones', methods=['GET'])
+    def get_calificaciones():
+        taller_id = request.args.get('taller_id', type=int)
+        tipo = request.args.get('tipo')
+        query = Calificacion.query
+        if taller_id:
+            query = query.filter_by(taller_id=taller_id)
+        if tipo:
+            query = query.filter_by(tipo_entidad=tipo)
+        califs = query.order_by(Calificacion.id.desc()).all()
+        return jsonify([c.to_dict() for c in califs])
+
+    @app.route('/api/calificaciones', methods=['POST'])
+    def add_calificacion():
+        data = request.json or {}
+        puntuacion = int(data.get('puntuacion', 5))
+        puntuacion = max(1, min(5, puntuacion))
+
+        nueva_c = Calificacion(
+            usuario_id=data.get('usuario_id', 1),
+            taller_id=data.get('taller_id'),
+            proveedor_id=data.get('proveedor_id'),
+            tipo_entidad=data.get('tipo_entidad', 'taller'),
+            puntuacion=puntuacion,
+            comentario=data.get('comentario', ''),
+            moderado=True,
+            reportado=False
+        )
+        db.session.add(nueva_c)
+        db.session.commit()
+        return jsonify(nueva_c.to_dict()), 201
+
+    @app.route('/api/calificaciones/<int:c_id>/moderar', methods=['PUT'])
+    def moderar_calificacion(c_id):
+        c = Calificacion.query.get_or_404(c_id)
+        data = request.json or {}
+        if 'moderado' in data:
+            c.moderado = bool(data['moderado'])
+        if 'reportado' in data:
+            c.reportado = bool(data['reportado'])
+        db.session.commit()
+        return jsonify(c.to_dict())
+
+    # ------------------ PROVEEDORES ASISTENCIA ------------------
+    @app.route('/api/proveedores', methods=['GET'])
+    def get_proveedores():
+        provs = ProveedorAsistencia.query.all()
+        return jsonify([p.to_dict() for p in provs])
+
+    # ------------------ ESTADISTICAS SUPER ADMIN & DASHBOARD ------------------
+    @app.route('/api/dashboard/stats', methods=['GET'])
+    def get_dashboard_stats():
+        total_vehiculos = Vehiculo.query.count()
+        total_talleres = Taller.query.count()
+        talleres_pendientes = Taller.query.filter_by(estado='pendiente').count()
+        total_ordenes = OrdenTrabajo.query.count()
+        ordenes_activas = OrdenTrabajo.query.filter(OrdenTrabajo.estado.notin_(['Finalizado', 'Entregado'])).count()
+        total_asistencias = SolicitudAsistencia.query.count()
+        asistencias_activas = SolicitudAsistencia.query.filter(SolicitudAsistencia.estado.notin_(['finalizada', 'cancelada'])).count()
+        total_usuarios = User.query.count()
+        total_repuestos = InventarioRepuesto.query.count()
+        repuestos_bajo_stock = InventarioRepuesto.query.filter(InventarioRepuesto.stock_actual <= InventarioRepuesto.stock_minimo).count()
+
+        return jsonify({
+            'total_vehiculos': total_vehiculos,
+            'total_talleres': total_talleres,
+            'talleres_pendientes': talleres_pendientes,
+            'total_ordenes': total_ordenes,
+            'ordenes_activas': ordenes_activas,
+            'total_asistencias': total_asistencias,
+            'asistencias_activas': asistencias_activas,
+            'total_usuarios': total_usuarios,
+            'total_repuestos': total_repuestos,
+            'repuestos_bajo_stock': repuestos_bajo_stock
+        })
+
+    return app
+
+if __name__ == '__main__':
+    app = create_app()
+    port = int(os.environ.get('PORT', 5000))
+    print(f"AutoHub Backend running on http://127.0.0.1:{port}")
+    app.run(host='0.0.0.0', port=port, debug=True)

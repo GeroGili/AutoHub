@@ -1,0 +1,247 @@
+// API Client for AutoHub Backend
+
+const BASE_URL = '/api';
+
+export const api = {
+  // Auth
+  async login(credentials) {
+    const res = await fetch(`${BASE_URL}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(credentials)
+    });
+    return res.json();
+  },
+  async register(data) {
+    const res = await fetch(`${BASE_URL}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
+  async getMe(userId = null) {
+    const url = userId ? `${BASE_URL}/auth/me?user_id=${userId}` : `${BASE_URL}/auth/me`;
+    const res = await fetch(url);
+    return res.json();
+  },
+
+  // Stats
+  async getStats() {
+    const res = await fetch(`${BASE_URL}/dashboard/stats`);
+    return res.json();
+  },
+
+  // Users
+  async getUsers(rol = null) {
+    const url = rol ? `${BASE_URL}/users?rol=${rol}` : `${BASE_URL}/users`;
+    const res = await fetch(url);
+    return res.json();
+  },
+
+  // Vehiculos
+  async getVehiculos(propietarioId = null) {
+    const url = propietarioId ? `${BASE_URL}/vehiculos?propietario_id=${propietarioId}` : `${BASE_URL}/vehiculos`;
+    const res = await fetch(url);
+    return res.json();
+  },
+  async addVehiculo(data) {
+    const res = await fetch(`${BASE_URL}/vehiculos`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
+  async updateVehiculo(id, data) {
+    const res = await fetch(`${BASE_URL}/vehiculos/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
+  async deleteVehiculo(id) {
+    const res = await fetch(`${BASE_URL}/vehiculos/${id}`, {
+      method: 'DELETE'
+    });
+    return res.json();
+  },
+
+  // Historial Vehicular
+  async getHistorial(vehiculoId) {
+    const res = await fetch(`${BASE_URL}/historial/${vehiculoId}`);
+    return res.json();
+  },
+
+  // Mantenimientos
+  async getMantenimientos(vehiculoId = null) {
+    const url = vehiculoId ? `${BASE_URL}/mantenimientos?vehiculo_id=${vehiculoId}` : `${BASE_URL}/mantenimientos`;
+    const res = await fetch(url);
+    return res.json();
+  },
+  async addMantenimiento(data) {
+    const res = await fetch(`${BASE_URL}/mantenimientos`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
+
+  // Presupuestos
+  async getPresupuestos(tallerId = null, propietarioId = null) {
+    let params = [];
+    if (tallerId) params.push(`taller_id=${tallerId}`);
+    if (propietarioId) params.push(`propietario_id=${propietarioId}`);
+    const url = `${BASE_URL}/presupuestos${params.length ? '?' + params.join('&') : ''}`;
+    const res = await fetch(url);
+    return res.json();
+  },
+  async addPresupuesto(data) {
+    const res = await fetch(`${BASE_URL}/presupuestos`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
+  async updatePresupuesto(id, data) {
+    const res = await fetch(`${BASE_URL}/presupuestos/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
+
+  // Ordenes de Trabajo
+  async getOrdenes(tallerId = null, mecanicoId = null) {
+    let params = [];
+    if (tallerId) params.push(`taller_id=${tallerId}`);
+    if (mecanicoId) params.push(`mecanico_id=${mecanicoId}`);
+    const url = `${BASE_URL}/ordenes${params.length ? '?' + params.join('&') : ''}`;
+    const res = await fetch(url);
+    return res.json();
+  },
+  async addOrden(data) {
+    const res = await fetch(`${BASE_URL}/ordenes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
+  async updateOrden(id, data) {
+    const res = await fetch(`${BASE_URL}/ordenes/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
+
+  // Inventario
+  async getInventario(tallerId = null) {
+    const url = tallerId ? `${BASE_URL}/inventario?taller_id=${tallerId}` : `${BASE_URL}/inventario`;
+    const res = await fetch(url);
+    return res.json();
+  },
+  async addInventario(data) {
+    const res = await fetch(`${BASE_URL}/inventario`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
+  async updateInventario(id, data) {
+    const res = await fetch(`${BASE_URL}/inventario/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
+
+  // Asistencia SOS
+  async getAsistencias(proveedorId = null, usuarioId = null) {
+    let params = [];
+    if (proveedorId) params.push(`proveedor_id=${proveedorId}`);
+    if (usuarioId) params.push(`usuario_id=${usuarioId}`);
+    const url = `${BASE_URL}/asistencias${params.length ? '?' + params.join('&') : ''}`;
+    const res = await fetch(url);
+    return res.json();
+  },
+  async solicitarAsistencia(data) {
+    const res = await fetch(`${BASE_URL}/asistencias`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
+  async updateAsistencia(id, data) {
+    const res = await fetch(`${BASE_URL}/asistencias/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
+
+  // Talleres
+  async getTalleres(estado = null) {
+    const url = estado ? `${BASE_URL}/talleres?estado=${estado}` : `${BASE_URL}/talleres`;
+    const res = await fetch(url);
+    return res.json();
+  },
+  async addTaller(data) {
+    const res = await fetch(`${BASE_URL}/talleres`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
+  async updateTaller(id, data) {
+    const res = await fetch(`${BASE_URL}/talleres/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
+
+  // Proveedores
+  async getProveedores() {
+    const res = await fetch(`${BASE_URL}/proveedores`);
+    return res.json();
+  },
+
+  // Calificaciones
+  async getCalificaciones(tallerId = null, tipo = null) {
+    let params = [];
+    if (tallerId) params.push(`taller_id=${tallerId}`);
+    if (tipo) params.push(`tipo=${tipo}`);
+    const url = `${BASE_URL}/calificaciones${params.length ? '?' + params.join('&') : ''}`;
+    const res = await fetch(url);
+    return res.json();
+  },
+  async addCalificacion(data) {
+    const res = await fetch(`${BASE_URL}/calificaciones`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
+  async moderarCalificacion(id, data) {
+    const res = await fetch(`${BASE_URL}/calificaciones/${id}/moderar`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  }
+};

@@ -1,0 +1,783 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  Building2, Wrench, Package, FileText, CheckCircle2, Clock, 
+  AlertTriangle, Plus, Search, DollarSign, UserCheck, ChevronRight, Eye, ShieldAlert
+} from 'lucide-react';
+import { api } from '../api';
+import HistorialModal from '../components/HistorialModal';
+
+const ESTADOS_ORDEN = [
+  'Ingresado', 'En Diagnostico', 'En Reparacion', 'Esperando Repuestos', 'Finalizado', 'Entregado'
+];
+
+export default function AdminTallerView({ currentUser }) {
+  const [activeTab, setActiveTab] = useState('ordenes'); // 'ordenes', 'presupuestos', 'inventario', 'vehiculos'
+  const [ordenes, setOrdenes] = useState([]);
+  const [presupuestos, setPresupuestos] = useState([]);
+  const [inventario, setInventario] = useState([]);
+  const [vehiculos, setVehiculos] = useState([]);
+  const [mecanicos, setMecanicos] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  // Modals / forms
+  const [selectedHistorialId, setSelectedHistorialId] = useState(null);
+  const [showNewOrdenModal, setShowNewOrdenModal] = useState(false);
+  const [showNewRepuestoModal, setShowNewRepuestoModal] = useState(false);
+
+  // Form New Orden
+  const [newOrdenVehiculoId, setNewOrdenVehiculoId] = useState('');
+  const [newOrdenMecanicoId, setNewOrdenMecanicoId] = useState('');
+  const [newOrdenProblema, setNewOrdenProblema] = useState('');
+  const [newOrdenDiagnostico, setNewOrdenDiagnostico] = useState('');
+  const [newOrdenFechaEst, setNewOrdenFechaEst] = useState('');
+
+  // Form New Repuesto
+  const [repCodigo, setRepCodigo] = useState('');
+  const [repNombre, setRepNombre] = useState('');
+  const [repCategoria, setRepCategoria] = useState('Mantenimiento');
+  const [repStock, setRepStock] = useState(10);
+  const [repStockMin, setRepStockMin] = useState(4);
+  const [repPrecio, setRepPrecio] = useState(25000);
+  const [repUbicacion, setRepUbicacion] = useState('Estante B1');
+
+  // Quotation editing
+  const [quotingPresupuestoId, setQuotingPresupuestoId] = useState(null);
+  const [quoteMonto, setQuoteMonto] = useState('');
+  const [quoteDetalle, setQuoteDetalle] = useState('');
+
+  const tallerId = currentUser?.taller_id || 1;
+
+  useEffect(() => {
+    loadData();
+  }, [currentUser]);
+
+  const loadData = async () => {
+    try {
+      setLoading(true);
+      const [oData, pData, iData, vData, uData] = await Promise.all([
+        api.getOrdenes(tallerId),
+        api.getPresupuestos(tallerId),
+        api.getInventario(tallerId),
+        api.getVehiculos(),
+        api.getUsers('mecanico')
+      ]);
+      setOrdenes(oData);
+      setPresupuestos(pData);
+      setInventario(iData);
+      setVehiculos(vData);
+      setMecanicos(uData);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCreateOrden = async (e) => {
+    e.preventDefault();
+    if (!newOrdenVehiculoId) return;
+
+    try {
+      await api.addOrden({
+        taller_id: 1,
+        vehiculo_id: parseInt(newOrdenVehiculoId),
+        mecanico_id: newOrdenMecanicoId ? parseInt(newOrdenMecanicoId) : null,
+        descripcion_problema: newOrdenProblema,
+        diagnostico: newOrdenDiagnostico,
+        fecha_estimada: newOrdenFechaEst || 'Próximas 48hs'
+      });
+      setShowNewOrdenModal(false);
+      setNewOrdenProblema('');
+      setNewOrdenDiagnostico('');
+      loadData();
+    } catch (err) {
+      console.error(err);
+      alert('Error creando orden de trabajo.');
+    }
+  };
+
+  const handleUpdateOrdenEstado = async (id, estado) => {
+    try {
+      await api.updateOrden(id, { estado });
+      loadData();
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleSaveQuote = async (id) => {
+    try {
+      await api.updatePresupuesto(id, {
+        monto_estimado: parseFloat(quoteMonto || 0),
+        detalle_items: quoteDetalle,
+        estado: 'cotizado'
+      });
+      setQuotingPresupuestoId(null);
+      setQuoteMonto('');
+      setQuoteDetalle('');
+      loadData();
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleAdjustStock = async (item, delta) => {
+    try {
+      const nuevoStock = Math.max(0, item.stock_actual + delta);
+      await api.updateInventario(item.id, { stock_actual: nuevoStock });
+      loadData();
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleCreateRepuesto = async (e) => {
+    e.preventDefault();
+    try {
+      await api.addInventario({
+        taller_id: 1,
+        codigo: repCodigo,
+        nombre: repNombre,
+        categoria: repCategoria,
+        stock_actual: parseInt(repStock),
+        stock_minimo: parseInt(repStockMin),
+        precio_unitario: parseFloat(repPrecio),
+        ubicacion: repUbicacion
+      });
+      setShowNewRepuestoModal(false);
+      setRepCodigo('');
+      setRepNombre('');
+      loadData();
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  // Stats
+  const ordenesActivas = ordenes.filter(o => !['Finalizado', 'Entregado'].includes(o.estado)).length;
+  const presupuestosPendientes = presupuestos.filter(p => p.estado === 'pendiente').length;
+  const stockCritico = inventario.filter(i => i.stock_actual <= i.stock_minimo).length;
+
+  return (
+    <div className="space-y-6 pb-12">
+      
+      {/* Header Taller */}
+      <div className="bg-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6">
+        <div className="flex items-center gap-4">
+          <div className="w-16 h-16 rounded-2xl bg-blue-600 flex items-center justify-center text-white font-black text-2xl shadow-lg shadow-blue-500/30">
+            SM
+          </div>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="bg-blue-500/20 text-blue-300 text-xs font-bold px-2 py-0.5 rounded-full border border-blue-400/30">
+                Taller Oficial Verificado
+              </span>
+              <span className="text-xs text-slate-400">CUIT: 30-71458921-8</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-black mt-1">Taller Mecánico San Martín</h1>
+            <p className="text-xs text-slate-300">
+              Admin: <strong>Martín Rodríguez</strong> • Av. San Martín 2850, CABA • Tel: +54 11 4522-8900
+            </p>
+          </div>
+        </div>
+
+        {/* Quick KPI badges */}
+        <div className="flex items-center gap-3">
+          <div className="bg-slate-800 border border-slate-700 rounded-2xl px-4 py-2.5 text-center">
+            <span className="text-xl font-black text-blue-400">{ordenesActivas}</span>
+            <span className="block text-[11px] text-slate-400 font-semibold">OTs en Rampa</span>
+          </div>
+          <div className="bg-slate-800 border border-slate-700 rounded-2xl px-4 py-2.5 text-center">
+            <span className="text-xl font-black text-amber-400">{presupuestosPendientes}</span>
+            <span className="block text-[11px] text-slate-400 font-semibold">Cotizaciones</span>
+          </div>
+          <div className="bg-slate-800 border border-slate-700 rounded-2xl px-4 py-2.5 text-center">
+            <span className={`text-xl font-black ${stockCritico > 0 ? 'text-red-400' : 'text-emerald-400'}`}>
+              {stockCritico}
+            </span>
+            <span className="block text-[11px] text-slate-400 font-semibold">Stock Crítico</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Tabs de Navegación del Taller */}
+      <div className="flex items-center gap-2 border-b border-slate-200 pb-2">
+        <button
+          onClick={() => setActiveTab('ordenes')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+            activeTab === 'ordenes'
+              ? 'bg-blue-600 text-white shadow-md'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <Wrench className="w-4 h-4" /> Órdenes de Trabajo ({ordenes.length})
+        </button>
+        <button
+          onClick={() => setActiveTab('presupuestos')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+            activeTab === 'presupuestos'
+              ? 'bg-blue-600 text-white shadow-md'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <FileText className="w-4 h-4" /> Presupuestos ({presupuestos.length})
+        </button>
+        <button
+          onClick={() => setActiveTab('inventario')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+            activeTab === 'inventario'
+              ? 'bg-blue-600 text-white shadow-md'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <Package className="w-4 h-4" /> Inventario de Repuestos ({inventario.length})
+        </button>
+        <button
+          onClick={() => setActiveTab('vehiculos')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+            activeTab === 'vehiculos'
+              ? 'bg-blue-600 text-white shadow-md'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <Search className="w-4 h-4" /> Trazabilidad Vehicular Clientes
+        </button>
+      </div>
+
+      {/* TAB 1: ÓRDENES DE TRABAJO */}
+      {activeTab === 'ordenes' && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">Órdenes de Trabajo Digitales (OT)</h2>
+              <p className="text-xs text-slate-500">Gestión de diagnósticos, avance de estados y asignación a mecánicos</p>
+            </div>
+            <button
+              onClick={() => setShowNewOrdenModal(true)}
+              className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-md transition-colors"
+            >
+              <Plus className="w-4 h-4" /> Nueva Orden de Trabajo
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-4">
+            {ordenes.map((o) => (
+              <div 
+                key={o.id}
+                className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm hover:shadow transition-shadow flex flex-col md:flex-row md:items-start justify-between gap-5"
+              >
+                <div className="space-y-2 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-xs font-black bg-slate-900 text-white px-2 py-0.5 rounded">
+                      {o.numero_orden}
+                    </span>
+                    <span className="font-bold text-slate-900 text-sm">{o.vehiculo_info}</span>
+                    <span className="text-xs text-slate-500">Cliente: {o.propietario_nombre} ({o.propietario_telefono})</span>
+                  </div>
+
+                  <p className="text-xs text-slate-700">
+                    <strong className="text-slate-900">Problema manifestado:</strong> {o.descripcion_problema}
+                  </p>
+
+                  {o.diagnostico && (
+                    <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-700">
+                      <strong className="text-slate-900 block mb-0.5">Diagnóstico del Mecánico:</strong>
+                      {o.diagnostico}
+                      {o.repuestos_usados && (
+                        <div className="mt-1 text-slate-500">
+                          <strong>Repuestos usados:</strong> {o.repuestos_usados}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex items-center gap-4 text-xs text-slate-500 pt-1">
+                    <span>Mecánico asignado: <strong className="text-slate-800">{o.mecanico_nombre}</strong></span>
+                    <span>Ingreso: <strong className="text-slate-800">{o.fecha_ingreso}</strong></span>
+                    <span>Entrega estimada: <strong className="text-blue-600">{o.fecha_estimada}</strong></span>
+                  </div>
+                </div>
+
+                {/* Right: Costs and Status changer */}
+                <div className="flex flex-col items-end gap-3 min-w-[200px]">
+                  <div className="text-right">
+                    <span className="text-[10px] text-slate-400 font-semibold uppercase">Total Reparación</span>
+                    <div className="text-xl font-black text-slate-900">
+                      ${o.costo_total.toLocaleString()}
+                    </div>
+                    <div className="text-[10px] text-slate-500">
+                      Mano de obra: ${o.costo_mano_obra.toLocaleString()} • Repuestos: ${o.costo_repuestos.toLocaleString()}
+                    </div>
+                  </div>
+
+                  {/* Estado Selector */}
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs text-slate-500 font-medium">Estado:</span>
+                    <select
+                      value={o.estado}
+                      onChange={(e) => handleUpdateOrdenEstado(o.id, e.target.value)}
+                      className={`text-xs font-bold px-2.5 py-1 rounded-lg border focus:outline-none ${
+                        o.estado === 'Finalizado' || o.estado === 'Entregado'
+                          ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                          : o.estado === 'En Reparacion'
+                          ? 'bg-blue-50 text-blue-800 border-blue-300'
+                          : 'bg-amber-50 text-amber-800 border-amber-300'
+                      }`}
+                    >
+                      {ESTADOS_ORDEN.map((est) => (
+                        <option key={est} value={est}>{est}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <button
+                    onClick={() => setSelectedHistorialId(o.vehiculo_id)}
+                    className="text-xs text-blue-600 hover:text-blue-700 font-bold flex items-center gap-1"
+                  >
+                    <Eye className="w-3.5 h-3.5" /> Ver Historial del Auto
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: GESTIONAR PRESUPUESTOS */}
+      {activeTab === 'presupuestos' && (
+        <div className="space-y-4">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">Solicitudes de Presupuesto Recibidas</h2>
+            <p className="text-xs text-slate-500">Consultas de clientes para cotizar repuestos y mano de obra</p>
+          </div>
+
+          <div className="space-y-3">
+            {presupuestos.map((p) => (
+              <div 
+                key={p.id}
+                className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-100">
+                  <div>
+                    <span className="text-xs font-bold text-slate-500 uppercase">Solicitud de:</span>
+                    <h3 className="font-bold text-slate-900 text-base">{p.propietario_nombre}</h3>
+                    <p className="text-xs text-blue-600 font-semibold">{p.vehiculo_info}</p>
+                  </div>
+                  <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full uppercase self-start sm:self-center ${
+                    p.estado === 'aceptado' ? 'bg-emerald-100 text-emerald-800' :
+                    p.estado === 'cotizado' ? 'bg-blue-100 text-blue-800' : 'bg-amber-100 text-amber-800'
+                  }`}>
+                    {p.estado}
+                  </span>
+                </div>
+
+                <div className="text-xs text-slate-700">
+                  <span className="font-bold block text-slate-900 mb-0.5">Problema reportado por el cliente:</span>
+                  {p.descripcion_problema}
+                </div>
+
+                {quotingPresupuestoId === p.id ? (
+                  <div className="bg-slate-50 p-4 rounded-xl border border-blue-200 space-y-3">
+                    <h4 className="text-xs font-bold text-blue-900 uppercase">Cotizar Trabajo</h4>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">Monto Total Estimado ($)</label>
+                      <input
+                        type="number"
+                        placeholder="Ej: 145000"
+                        value={quoteMonto}
+                        onChange={(e) => setQuoteMonto(e.target.value)}
+                        className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-bold"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-slate-700 mb-1">Detalle de Repuestos y Mano de Obra</label>
+                      <textarea
+                        rows={3}
+                        placeholder="1. Mano de obra ($40.000)&#10;2. Repuesto original ($60.000)..."
+                        value={quoteDetalle}
+                        onChange={(e) => setQuoteDetalle(e.target.value)}
+                        className="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs"
+                      />
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => handleSaveQuote(p.id)}
+                        className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-bold"
+                      >
+                        Enviar Cotización al Cliente
+                      </button>
+                      <button
+                        onClick={() => setQuotingPresupuestoId(null)}
+                        className="px-3 py-1.5 bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold"
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-between pt-2">
+                    {p.monto_estimado > 0 ? (
+                      <div className="text-xs text-slate-600">
+                        Presupuesto emitido: <strong className="text-slate-900 font-bold">${p.monto_estimado.toLocaleString()}</strong>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-amber-600 font-semibold">Pendiente de responder</span>
+                    )}
+
+                    <button
+                      onClick={() => {
+                        setQuotingPresupuestoId(p.id);
+                        setQuoteMonto(p.monto_estimado || '');
+                        setQuoteDetalle(p.detalle_items || '');
+                      }}
+                      className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl transition-colors"
+                    >
+                      {p.monto_estimado > 0 ? 'Editar Cotización' : 'Cotizar Ahora'}
+                    </button>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: GESTIONAR INVENTARIO */}
+      {activeTab === 'inventario' && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">Inventario de Repuestos y Fluidos</h2>
+              <p className="text-xs text-slate-500">Control de stock mínimo, alertas de reposición y precios unitarios</p>
+            </div>
+            <button
+              onClick={() => setShowNewRepuestoModal(true)}
+              className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-md transition-colors"
+            >
+              <Plus className="w-4 h-4" /> + Nuevo Repuesto
+            </button>
+          </div>
+
+          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider">
+                  <tr>
+                    <th className="p-3.5">Código</th>
+                    <th className="p-3.5">Descripción</th>
+                    <th className="p-3.5">Categoría</th>
+                    <th className="p-3.5 text-center">Stock Actual</th>
+                    <th className="p-3.5 text-center">Stock Mínimo</th>
+                    <th className="p-3.5 text-right">Precio Unitario</th>
+                    <th className="p-3.5">Ubicación</th>
+                    <th className="p-3.5 text-center">Ajustar</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {inventario.map((item) => (
+                    <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="p-3.5 font-mono font-bold text-slate-800">{item.codigo}</td>
+                      <td className="p-3.5 font-semibold text-slate-900">
+                        {item.nombre}
+                        {item.alerta_reposicion && (
+                          <span className="block text-[10px] text-red-600 font-bold">
+                            ⚠️ Stock Crítico - Solicitar proveedor
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-3.5 text-slate-600">{item.categoria}</td>
+                      <td className="p-3.5 text-center">
+                        <span className={`inline-block font-extrabold px-2 py-0.5 rounded ${
+                          item.alerta_reposicion ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-800'
+                        }`}>
+                          {item.stock_actual}
+                        </span>
+                      </td>
+                      <td className="p-3.5 text-center text-slate-500 font-medium">{item.stock_minimo}</td>
+                      <td className="p-3.5 text-right font-bold text-slate-900">
+                        ${item.precio_unitario.toLocaleString()}
+                      </td>
+                      <td className="p-3.5 text-slate-600">{item.ubicacion}</td>
+                      <td className="p-3.5 text-center">
+                        <div className="flex items-center justify-center gap-1">
+                          <button
+                            onClick={() => handleAdjustStock(item, -1)}
+                            className="w-6 h-6 rounded bg-slate-200 hover:bg-slate-300 font-black text-slate-700 text-xs"
+                          >
+                            -
+                          </button>
+                          <button
+                            onClick={() => handleAdjustStock(item, 1)}
+                            className="w-6 h-6 rounded bg-slate-200 hover:bg-slate-300 font-black text-slate-700 text-xs"
+                          >
+                            +
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: VEHÍCULOS DE CLIENTES */}
+      {activeTab === 'vehiculos' && (
+        <div className="space-y-4">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900">Base de Datos de Vehículos & Historial</h2>
+            <p className="text-xs text-slate-500">Accedé a la trazabilidad completa de los clientes autorizados</p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {vehiculos.map((v) => (
+              <div key={v.id} className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+                <div className="flex justify-between items-start">
+                  <div>
+                    <span className="font-mono text-xs font-black bg-slate-900 text-white px-2 py-0.5 rounded">
+                      {v.patente}
+                    </span>
+                    <h3 className="font-bold text-slate-900 mt-1">{v.marca} {v.modelo}</h3>
+                    <p className="text-xs text-slate-500">Propietario: {v.propietario_nombre}</p>
+                  </div>
+                  <span className="text-xs text-slate-400 font-semibold">{v.anio}</span>
+                </div>
+
+                <div className="text-xs text-slate-600 flex justify-between py-2 border-t border-slate-100">
+                  <span>Kilometraje registrado:</span>
+                  <span className="font-bold text-slate-900">{v.kilometraje.toLocaleString()} KM</span>
+                </div>
+
+                <button
+                  onClick={() => setSelectedHistorialId(v.id)}
+                  className="w-full py-2 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5"
+                >
+                  <Eye className="w-3.5 h-3.5" /> Consultar Historial
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Modal Historial */}
+      {selectedHistorialId && (
+        <HistorialModal
+          vehiculoId={selectedHistorialId}
+          onClose={() => setSelectedHistorialId(null)}
+        />
+      )}
+
+      {/* Modal Nueva Orden de Trabajo */}
+      {showNewOrdenModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
+            <div className="bg-slate-900 text-white p-5 flex justify-between items-center">
+              <h3 className="font-bold text-lg">Nueva Orden de Trabajo</h3>
+              <button onClick={() => setShowNewOrdenModal(false)} className="text-slate-400 hover:text-white">✕</button>
+            </div>
+            <form onSubmit={handleCreateOrden} className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Vehículo del Cliente</label>
+                <select
+                  value={newOrdenVehiculoId}
+                  onChange={(e) => setNewOrdenVehiculoId(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold"
+                  required
+                >
+                  <option value="">Seleccione vehículo...</option>
+                  {vehiculos.map(v => (
+                    <option key={v.id} value={v.id}>
+                      {v.marca} {v.modelo} ({v.patente}) - {v.propietario_nombre}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Mecánico Asignado</label>
+                <select
+                  value={newOrdenMecanicoId}
+                  onChange={(e) => setNewOrdenMecanicoId(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs"
+                >
+                  <option value="">Asignar más tarde...</option>
+                  {mecanicos.map(m => (
+                    <option key={m.id} value={m.id}>{m.nombre_completo}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Problema Reportado</label>
+                <textarea
+                  rows={2}
+                  value={newOrdenProblema}
+                  onChange={(e) => setNewOrdenProblema(e.target.value)}
+                  placeholder="Descripción de la falla reportada por el cliente..."
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Diagnóstico Inicial</label>
+                <textarea
+                  rows={2}
+                  value={newOrdenDiagnostico}
+                  onChange={(e) => setNewOrdenDiagnostico(e.target.value)}
+                  placeholder="Revisión visual, escaneo computarizado..."
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Fecha Estimada de Entrega</label>
+                <input
+                  type="text"
+                  placeholder="Ej: Mañana 18:00hs"
+                  value={newOrdenFechaEst}
+                  onChange={(e) => setNewOrdenFechaEst(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs"
+                />
+              </div>
+
+              <div className="pt-2 flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowNewOrdenModal(false)}
+                  className="w-1/3 py-2.5 border border-slate-300 rounded-xl text-xs font-semibold"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="w-2/3 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow"
+                >
+                  Generar Orden Digital
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Nuevo Repuesto */}
+      {showNewRepuestoModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden">
+            <div className="bg-slate-900 text-white p-5 flex justify-between items-center">
+              <h3 className="font-bold text-lg">Agregar Repuesto al Stock</h3>
+              <button onClick={() => setShowNewRepuestoModal(false)} className="text-slate-400 hover:text-white">✕</button>
+            </div>
+            <form onSubmit={handleCreateRepuesto} className="p-6 space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Código</label>
+                  <input
+                    type="text"
+                    placeholder="Ej: FLT-789"
+                    value={repCodigo}
+                    onChange={(e) => setRepCodigo(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono font-bold"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Categoría</label>
+                  <select
+                    value={repCategoria}
+                    onChange={(e) => setRepCategoria(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs"
+                  >
+                    <option value="Lubricantes">Lubricantes</option>
+                    <option value="Filtros">Filtros</option>
+                    <option value="Frenos">Frenos</option>
+                    <option value="Motor">Motor</option>
+                    <option value="Encendido">Encendido</option>
+                    <option value="Fluidos">Fluidos</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Nombre / Descripción</label>
+                <input
+                  type="text"
+                  placeholder="Ej: Pastillas de freno delanteras"
+                  value={repNombre}
+                  onChange={(e) => setRepNombre(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Stock</label>
+                  <input
+                    type="number"
+                    value={repStock}
+                    onChange={(e) => setRepStock(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Mínimo</label>
+                  <input
+                    type="number"
+                    value={repStockMin}
+                    onChange={(e) => setRepStockMin(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Precio ($)</label>
+                  <input
+                    type="number"
+                    value={repPrecio}
+                    onChange={(e) => setRepPrecio(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Ubicación en Taller</label>
+                <input
+                  type="text"
+                  placeholder="Ej: Estantería B2"
+                  value={repUbicacion}
+                  onChange={(e) => setRepUbicacion(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs"
+                />
+              </div>
+
+              <div className="pt-2 flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowNewRepuestoModal(false)}
+                  className="w-1/3 py-2.5 border border-slate-300 rounded-xl text-xs font-semibold"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  className="w-2/3 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow"
+                >
+                  Guardar en Inventario
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+    </div>
+  );
+}

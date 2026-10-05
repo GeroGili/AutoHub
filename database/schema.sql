@@ -1,0 +1,170 @@
+-- ==============================================================================
+-- CarSOS - Schema de Base de Datos Relacional (DDL)
+-- Plataforma Integral de Mantenimiento y Asistencia Vehicular
+-- Compatible con: PostgreSQL (Supabase, Neon, Railway, RDS), MySQL, SQLite
+-- ==============================================================================
+
+-- 1. TABLA: Talleres Mecánicos
+CREATE TABLE IF NOT EXISTS talleres (
+    id SERIAL PRIMARY KEY,
+    nombre VARCHAR(150) NOT NULL,
+    direccion VARCHAR(200) NOT NULL,
+    telefono VARCHAR(50) NOT NULL,
+    email VARCHAR(120) NOT NULL,
+    cuit VARCHAR(30),
+    especialidad VARCHAR(150) DEFAULT 'Mecánica Integral',
+    estado VARCHAR(50) DEFAULT 'aprobado', -- 'aprobado', 'pendiente', 'suspendido'
+    calificacion_promedio NUMERIC(3, 1) DEFAULT 4.8,
+    total_calificaciones INTEGER DEFAULT 0,
+    horario_atencion VARCHAR(100) DEFAULT 'Lun a Vie 08:00 - 18:00',
+    latitud NUMERIC(10, 6) DEFAULT -34.6037,
+    longitud NUMERIC(10, 6) DEFAULT -58.3816
+);
+
+-- 2. TABLA: Proveedores de Asistencia en Emergencia (Grúas / Auxilio)
+CREATE TABLE IF NOT EXISTS proveedores_asistencia (
+    id SERIAL PRIMARY KEY,
+    nombre VARCHAR(150) NOT NULL,
+    telefono VARCHAR(50) NOT NULL,
+    email VARCHAR(120) NOT NULL,
+    tipos_servicio VARCHAR(255) DEFAULT 'Grúa, Mecánica ligera, Batería, Neumáticos, Combustible',
+    cobertura_zona VARCHAR(150) DEFAULT 'AMBA y alrededores',
+    estado VARCHAR(50) DEFAULT 'disponible', -- 'disponible', 'ocupado', 'inactivo'
+    latitud NUMERIC(10, 6) DEFAULT -34.6080,
+    longitud NUMERIC(10, 6) DEFAULT -58.3750,
+    calificacion_promedio NUMERIC(3, 1) DEFAULT 4.9,
+    unidades_disponibles INTEGER DEFAULT 4
+);
+
+-- 3. TABLA: Usuarios y Roles del Sistema
+CREATE TABLE IF NOT EXISTS users (
+    id SERIAL PRIMARY KEY,
+    username VARCHAR(80) UNIQUE NOT NULL,
+    password_hash VARCHAR(255) NOT NULL,
+    nombre_completo VARCHAR(120) NOT NULL,
+    email VARCHAR(120) UNIQUE NOT NULL,
+    telefono VARCHAR(50),
+    rol VARCHAR(50) NOT NULL, -- 'propietario', 'admin_taller', 'mecanico', 'provedor_asistencia', 'super_admin'
+    taller_id INTEGER REFERENCES talleres(id) ON DELETE SET NULL,
+    proveedor_id INTEGER REFERENCES proveedores_asistencia(id) ON DELETE SET NULL,
+    avatar VARCHAR(255),
+    fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 4. TABLA: Vehículos de los Propietarios
+CREATE TABLE IF NOT EXISTS vehiculos (
+    id SERIAL PRIMARY KEY,
+    propietario_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    patente VARCHAR(20) UNIQUE NOT NULL,
+    marca VARCHAR(50) NOT NULL,
+    modelo VARCHAR(50) NOT NULL,
+    anio INTEGER NOT NULL,
+    kilometraje INTEGER DEFAULT 0,
+    combustible VARCHAR(30) DEFAULT 'Nafta', -- 'Nafta', 'Diesel', 'GNC', 'Híbrido', 'Eléctrico'
+    poliza_seguro VARCHAR(100) DEFAULT 'La Segunda - Todo Riesgo',
+    color VARCHAR(40) DEFAULT 'Gris',
+    nro_chasis VARCHAR(50),
+    fecha_registro TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 5. TABLA: Mantenimientos Preventivos y Services
+CREATE TABLE IF NOT EXISTS mantenimientos (
+    id SERIAL PRIMARY KEY,
+    vehiculo_id INTEGER NOT NULL REFERENCES vehiculos(id) ON DELETE CASCADE,
+    usuario_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    taller_id INTEGER REFERENCES talleres(id) ON DELETE SET NULL,
+    taller_nombre VARCHAR(150) DEFAULT 'Taller Oficial',
+    tipo_servicio VARCHAR(120) NOT NULL,
+    descripcion TEXT,
+    fecha VARCHAR(20) NOT NULL,
+    kilometraje INTEGER NOT NULL,
+    proximo_kilometraje INTEGER,
+    costo NUMERIC(12, 2) DEFAULT 0.00
+);
+
+-- 6. TABLA: Presupuestos y Cotizaciones
+CREATE TABLE IF NOT EXISTS presupuestos (
+    id SERIAL PRIMARY KEY,
+    vehiculo_id INTEGER NOT NULL REFERENCES vehiculos(id) ON DELETE CASCADE,
+    propietario_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    taller_id INTEGER NOT NULL REFERENCES talleres(id) ON DELETE CASCADE,
+    descripcion_problema TEXT NOT NULL,
+    monto_estimado NUMERIC(12, 2) DEFAULT 0.00,
+    detalle_items TEXT,
+    estado VARCHAR(50) DEFAULT 'pendiente', -- 'pendiente', 'cotizado', 'aceptado', 'rechazado'
+    fecha_solicitud TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    fecha_respuesta TIMESTAMP
+);
+
+-- 7. TABLA: Órdenes de Trabajo (Taller & Mecánico)
+CREATE TABLE IF NOT EXISTS ordenes_trabajo (
+    id SERIAL PRIMARY KEY,
+    numero_orden VARCHAR(50) UNIQUE NOT NULL,
+    vehiculo_id INTEGER NOT NULL REFERENCES vehiculos(id) ON DELETE CASCADE,
+    taller_id INTEGER NOT NULL REFERENCES talleres(id) ON DELETE CASCADE,
+    mecanico_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+    descripcion_problema TEXT NOT NULL,
+    diagnostico TEXT,
+    estado VARCHAR(50) DEFAULT 'Ingresado', -- 'Ingresado', 'En Diagnostico', 'En Reparacion', 'Esperando Repuestos', 'Finalizado', 'Entregado'
+    costo_mano_obra NUMERIC(12, 2) DEFAULT 0.00,
+    costo_repuestos NUMERIC(12, 2) DEFAULT 0.00,
+    costo_total NUMERIC(12, 2) DEFAULT 0.00,
+    repuestos_usados TEXT,
+    fecha_ingreso TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    fecha_estimada VARCHAR(50),
+    fecha_finalizacion TIMESTAMP
+);
+
+-- 8. TABLA: Inventario de Repuestos y Reposición
+CREATE TABLE IF NOT EXISTS inventario_repuestos (
+    id SERIAL PRIMARY KEY,
+    taller_id INTEGER NOT NULL REFERENCES talleres(id) ON DELETE CASCADE,
+    codigo VARCHAR(50) NOT NULL,
+    nombre VARCHAR(150) NOT NULL,
+    categoria VARCHAR(80) DEFAULT 'Mantenimiento',
+    stock_actual INTEGER DEFAULT 0,
+    stock_minimo INTEGER DEFAULT 5,
+    precio_unitario NUMERIC(12, 2) DEFAULT 0.00,
+    ubicacion VARCHAR(50) DEFAULT 'Estante A1'
+);
+
+-- 9. TABLA: Solicitudes de Asistencia Vial de Emergencia (SOS)
+CREATE TABLE IF NOT EXISTS solicitudes_asistencia (
+    id SERIAL PRIMARY KEY,
+    vehiculo_id INTEGER NOT NULL REFERENCES vehiculos(id) ON DELETE CASCADE,
+    usuario_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    proveedor_id INTEGER REFERENCES proveedores_asistencia(id) ON DELETE SET NULL,
+    tipo_asistencia VARCHAR(50) NOT NULL, -- 'Grúa', 'Mecánica Ligera', 'Batería', 'Neumático', 'Combustible', 'Cerrajería'
+    descripcion TEXT,
+    direccion_incidente VARCHAR(200) NOT NULL,
+    latitud NUMERIC(10, 6) DEFAULT -34.6037,
+    longitud NUMERIC(10, 6) DEFAULT -58.3816,
+    estado VARCHAR(50) DEFAULT 'solicitada', -- 'solicitada', 'asignada', 'en_camino', 'en_lugar', 'finalizada', 'cancelada'
+    telefono_contacto VARCHAR(50) NOT NULL,
+    tiempo_estimado_min INTEGER DEFAULT 20,
+    fecha_solicitud TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    fecha_cierre TIMESTAMP
+);
+
+-- 10. TABLA: Calificaciones y Reseñas
+CREATE TABLE IF NOT EXISTS calificaciones (
+    id SERIAL PRIMARY KEY,
+    usuario_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    taller_id INTEGER REFERENCES talleres(id) ON DELETE SET NULL,
+    proveedor_id INTEGER REFERENCES proveedores_asistencia(id) ON DELETE SET NULL,
+    tipo_entidad VARCHAR(50) NOT NULL, -- 'taller', 'asistencia'
+    puntuacion INTEGER NOT NULL CHECK (puntuacion >= 1 AND puntuacion <= 5),
+    comentario TEXT,
+    fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    moderado BOOLEAN DEFAULT TRUE,
+    reportado BOOLEAN DEFAULT FALSE
+);
+
+-- Índices para optimización de consultas
+CREATE INDEX IF NOT EXISTS idx_vehiculos_propietario ON vehiculos(propietario_id);
+CREATE INDEX IF NOT EXISTS idx_vehiculos_patente ON vehiculos(patente);
+CREATE INDEX IF NOT EXISTS idx_mantenimientos_vehiculo ON mantenimientos(vehiculo_id);
+CREATE INDEX IF NOT EXISTS idx_ordenes_taller ON ordenes_trabajo(taller_id);
+CREATE INDEX IF NOT EXISTS idx_ordenes_mecanico ON ordenes_trabajo(mecanico_id);
+CREATE INDEX IF NOT EXISTS idx_asistencias_estado ON solicitudes_asistencia(estado);
+CREATE INDEX IF NOT EXISTS idx_inventario_taller ON inventario_repuestos(taller_id);
