@@ -58,11 +58,9 @@ export default function Navbar({
             {/* User Profile / Login status */}
             {currentUser ? (
               <div className="flex items-center gap-2 bg-slate-800/90 border border-slate-700/80 rounded-2xl px-3 py-1.5">
-                <img 
-                  src={currentUser.avatar || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=80"} 
-                  alt={currentUser.nombre_completo}
-                  className="w-8 h-8 rounded-xl object-cover border border-slate-600"
-                />
+                <div className="w-8 h-8 rounded-xl bg-slate-700/80 border border-slate-600 flex items-center justify-center text-blue-400">
+                  <User className="w-4 h-4" />
+                </div>
                 <div className="hidden sm:block text-left pr-1">
                   <div className="text-xs font-bold text-white truncate max-w-[130px]">
                     {currentUser.nombre_completo}

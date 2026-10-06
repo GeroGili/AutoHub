@@ -90,7 +90,7 @@ def populate_database():
         email="juan.perez@email.com",
         telefono="+54 11 5566-7788",
         rol="propietario",
-        avatar="https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120"
+        avatar=None
     )
     u_admin_taller = User(
         username="admin_martin",
@@ -99,7 +99,7 @@ def populate_database():
         telefono="+54 11 4522-8900",
         rol="admin_taller",
         taller_id=taller1.id,
-        avatar="https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?w=120"
+        avatar=None
     )
     u_mecanico = User(
         username="mecanico_lucas",
@@ -108,7 +108,7 @@ def populate_database():
         telefono="+54 11 6789-0123",
         rol="mecanico",
         taller_id=taller1.id,
-        avatar="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120"
+        avatar=None
     )
     u_asistencia = User(
         username="auxilio_remolque",
@@ -117,7 +117,7 @@ def populate_database():
         telefono="+54 11 3344-9988",
         rol="provedor_asistencia",
         proveedor_id=prov1.id,
-        avatar="https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=120"
+        avatar=None
     )
     u_super_admin = User(
         username="super_admin",
@@ -125,7 +125,7 @@ def populate_database():
         email="admin@carsos.com.ar",
         telefono="+54 11 4000-1000",
         rol="super_admin",
-        avatar="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=120"
+        avatar=None
     )
     u_propietario.set_password("carsos123")
     u_admin_taller.set_password("carsos123")

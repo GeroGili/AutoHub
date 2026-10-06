@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Car, Wrench, AlertTriangle, Shield, Plus, Clock, FileText, 
-  MapPin, CheckCircle, XCircle, Star, Phone, Gauge, Sparkles, AlertCircle, ArrowRight
+  MapPin, CheckCircle, XCircle, Star, Phone, Gauge, Sparkles, AlertCircle, ArrowRight, User
 } from 'lucide-react';
 import { api } from '../api';
 import HistorialModal from '../components/HistorialModal';
@@ -85,12 +85,8 @@ export default function PropietarioView({ currentUser, onOpenSos }) {
         <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-blue-600/10 rounded-full blur-3xl pointer-events-none"></div>
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-white/10 p-1 border border-white/20 shadow-inner flex items-center justify-center">
-              <img 
-                src={currentUser?.avatar || "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120"} 
-                alt={currentUser?.nombre_completo || "Usuario"} 
-                className="w-full h-full object-cover rounded-xl"
-              />
+            <div className="w-16 h-16 rounded-2xl bg-blue-600/30 border border-blue-400/30 shadow-inner flex items-center justify-center text-blue-400">
+              <User className="w-8 h-8" />
             </div>
             <div>
               <div className="flex items-center gap-2">

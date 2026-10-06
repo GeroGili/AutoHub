@@ -82,7 +82,7 @@ def create_app():
             email=email,
             telefono=telefono,
             rol=rol,
-            avatar=f"https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120"
+            avatar=None
         )
         nuevo_user.set_password(password)
 

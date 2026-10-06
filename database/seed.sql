@@ -23,11 +23,11 @@ ON CONFLICT (id) DO NOTHING;
 -- 3. USUARIOS (Password: carsos123)
 INSERT INTO users (id, username, password_hash, nombre_completo, email, telefono, rol, taller_id, proveedor_id, avatar)
 VALUES
-(1, 'juan_perez', 'pbkdf2:sha256:600000$bvI740LMQWPeSaVO$a12f9a47d6b9a553865828aa3b26b03a9a3522026187c1f38ef65cb232841a3d', 'Juan Carlos Pérez', 'juan.perez@email.com', '+54 11 5566-7788', 'propietario', NULL, NULL, 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=120'),
-(2, 'admin_martin', 'pbkdf2:sha256:600000$bvI740LMQWPeSaVO$a12f9a47d6b9a553865828aa3b26b03a9a3522026187c1f38ef65cb232841a3d', 'Martín Rodríguez', 'martin@tallersanmartin.com.ar', '+54 11 4522-8900', 'admin_taller', 1, NULL, 'https://images.unsplash.com/photo-1570295999919-56ceb5ecca61?w=120'),
-(3, 'mecanico_lucas', 'pbkdf2:sha256:600000$bvI740LMQWPeSaVO$a12f9a47d6b9a553865828aa3b26b03a9a3522026187c1f38ef65cb232841a3d', 'Lucas Gómez', 'lucas.mecanica@tallersanmartin.com.ar', '+54 11 6789-0123', 'mecanico', 1, NULL, 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=120'),
-(4, 'auxilio_remolque', 'pbkdf2:sha256:600000$bvI740LMQWPeSaVO$a12f9a47d6b9a553865828aa3b26b03a9a3522026187c1f38ef65cb232841a3d', 'Carlos Méndez (Operador Auxilio)', 'operaciones@gruasrapidas24.com', '+54 11 3344-9988', 'provedor_asistencia', NULL, 1, 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=120'),
-(5, 'super_admin', 'pbkdf2:sha256:600000$bvI740LMQWPeSaVO$a12f9a47d6b9a553865828aa3b26b03a9a3522026187c1f38ef65cb232841a3d', 'Lic. Fernando Torres (Super Admin)', 'admin@carsos.com.ar', '+54 11 4000-1000', 'super_admin', NULL, NULL, 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=120')
+(1, 'juan_perez', 'pbkdf2:sha256:600000$bvI740LMQWPeSaVO$a12f9a47d6b9a553865828aa3b26b03a9a3522026187c1f38ef65cb232841a3d', 'Juan Carlos Pérez', 'juan.perez@email.com', '+54 11 5566-7788', 'propietario', NULL, NULL, NULL),
+(2, 'admin_martin', 'pbkdf2:sha256:600000$bvI740LMQWPeSaVO$a12f9a47d6b9a553865828aa3b26b03a9a3522026187c1f38ef65cb232841a3d', 'Martín Rodríguez', 'martin@tallersanmartin.com.ar', '+54 11 4522-8900', 'admin_taller', 1, NULL, NULL),
+(3, 'mecanico_lucas', 'pbkdf2:sha256:600000$bvI740LMQWPeSaVO$a12f9a47d6b9a553865828aa3b26b03a9a3522026187c1f38ef65cb232841a3d', 'Lucas Gómez', 'lucas.mecanica@tallersanmartin.com.ar', '+54 11 6789-0123', 'mecanico', 1, NULL, NULL),
+(4, 'auxilio_remolque', 'pbkdf2:sha256:600000$bvI740LMQWPeSaVO$a12f9a47d6b9a553865828aa3b26b03a9a3522026187c1f38ef65cb232841a3d', 'Carlos Méndez (Operador Auxilio)', 'operaciones@gruasrapidas24.com', '+54 11 3344-9988', 'provedor_asistencia', NULL, 1, NULL),
+(5, 'super_admin', 'pbkdf2:sha256:600000$bvI740LMQWPeSaVO$a12f9a47d6b9a553865828aa3b26b03a9a3522026187c1f38ef65cb232841a3d', 'Lic. Fernando Torres (Super Admin)', 'admin@carsos.com.ar', '+54 11 4000-1000', 'super_admin', NULL, NULL, NULL)
 ON CONFLICT (id) DO NOTHING;
 
 -- 4. VEHÍCULOS
