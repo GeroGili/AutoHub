@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { 
-  Lock, User, Mail, Phone, Eye, EyeOff, Shield, 
-  Building2, Wrench, Truck, AlertOctagon, CheckCircle2, ArrowRight, X 
+import {
+  Lock, User, Mail, Phone, Eye, EyeOff, Shield,
+  Building2, Wrench, Truck, AlertOctagon, CheckCircle2, ArrowRight, X
 } from 'lucide-react';
 import { api } from '../api';
 
@@ -10,6 +10,7 @@ const QUICK_USERS = [
     roleId: 'propietario',
     label: 'Propietario',
     username: 'juan_perez',
+    email: 'juan.perez@email.com',
     name: 'Juan Carlos Pérez',
     desc: '3 autos registrados, alertas de service',
     icon: User,
@@ -19,6 +20,7 @@ const QUICK_USERS = [
     roleId: 'admin_taller',
     label: 'Admin Taller',
     username: 'admin_martin',
+    email: 'martin@tallersanmartin.com.ar',
     name: 'Martín Rodríguez',
     desc: 'Taller San Martín, gestión de OTs',
     icon: Building2,
@@ -28,6 +30,7 @@ const QUICK_USERS = [
     roleId: 'mecanico',
     label: 'Mecánico',
     username: 'mecanico_lucas',
+    email: 'lucas.mecanica@tallersanmartin.com.ar',
     name: 'Lucas Gómez',
     desc: 'Diagnóstico en rampa y stock',
     icon: Wrench,
@@ -37,6 +40,7 @@ const QUICK_USERS = [
     roleId: 'asistencia',
     label: 'Proveedor Asistencia',
     username: 'auxilio_remolque',
+    email: 'operaciones@gruasrapidas24.com',
     name: 'Carlos Méndez',
     desc: 'Grúas 24hs, despacho SOS',
     icon: Truck,
@@ -46,6 +50,7 @@ const QUICK_USERS = [
     roleId: 'super_admin',
     label: 'Super Admin',
     username: 'super_admin',
+    email: 'admin@autohub.com.ar',
     name: 'Lic. Fernando Torres',
     desc: 'Habilitación de talleres y métricas',
     icon: Shield,
@@ -55,8 +60,8 @@ const QUICK_USERS = [
 
 export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
   const [tab, setTab] = useState('login'); // 'login' | 'register'
-  const [username, setUsername] = useState('juan_perez');
-  const [password, setPassword] = useState('carsos123');
+  const [email, setEmail] = useState('juan.perez@email.com');
+  const [password, setPassword] = useState('autohub123');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -76,7 +81,7 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
     setError('');
     try {
       setLoading(true);
-      const res = await api.login({ username, password });
+      const res = await api.login({ email, password });
       if (res.error) {
         setError(res.error);
         return;
@@ -95,7 +100,7 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
     setError('');
     try {
       setLoading(true);
-      const res = await api.login({ username: userPreset.username, password: 'carsos123' });
+      const res = await api.login({ email: userPreset.email, password: 'autohub123' });
       if (res.error) {
         setError(res.error);
         return;
@@ -140,7 +145,7 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto">
       <div className="bg-white rounded-3xl shadow-2xl max-w-xl w-full overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-        
+
         {/* Header */}
         <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white p-6 relative">
           <div className="flex items-center gap-3">
@@ -160,8 +165,8 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
               </p>
             </div>
           </div>
-          <button 
-            onClick={onClose} 
+          <button
+            onClick={onClose}
             className="absolute top-6 right-6 text-slate-400 hover:text-white p-1 rounded-lg"
           >
             <X className="w-6 h-6" />
@@ -172,21 +177,19 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
         <div className="flex border-b border-slate-200 bg-slate-50/50">
           <button
             onClick={() => { setTab('login'); setError(''); }}
-            className={`flex-1 py-3 text-xs font-bold transition-colors border-b-2 ${
-              tab === 'login'
+            className={`flex-1 py-3 text-xs font-bold transition-colors border-b-2 ${tab === 'login'
                 ? 'border-blue-600 text-blue-600 bg-white'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
+              }`}
           >
             Iniciar Sesión
           </button>
           <button
             onClick={() => { setTab('register'); setError(''); }}
-            className={`flex-1 py-3 text-xs font-bold transition-colors border-b-2 ${
-              tab === 'register'
+            className={`flex-1 py-3 text-xs font-bold transition-colors border-b-2 ${tab === 'register'
                 ? 'border-blue-600 text-blue-600 bg-white'
                 : 'border-transparent text-slate-500 hover:text-slate-800'
-            }`}
+              }`}
           >
             Crear Cuenta Nueva
           </button>
@@ -205,15 +208,15 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
               <form onSubmit={handleManualLogin} className="space-y-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                    Usuario o Correo Electrónico
+                    Correo Electrónico
                   </label>
                   <div className="relative">
                     <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                     <input
-                      type="text"
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      placeholder="Ej: juan_perez o juan.perez@email.com"
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="Ej: juan.perez@email.com"
                       className="w-full pl-10 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
                       required
                     />
@@ -243,7 +246,7 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
                     </button>
                   </div>
                   <span className="text-[11px] text-slate-400 mt-1 block">
-                    (Contraseña demo general: <strong className="text-slate-700">carsos123</strong>)
+                    (Contraseña demo general: <strong className="text-slate-700">autohub123</strong>)
                   </span>
                 </div>
 

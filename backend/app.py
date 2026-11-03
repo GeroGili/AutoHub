@@ -20,9 +20,7 @@ def create_app():
             cloud_db_url = cloud_db_url.replace('postgres://', 'postgresql://', 1)
         app.config['SQLALCHEMY_DATABASE_URI'] = cloud_db_url
     else:
-        autohub_db = os.path.join(os.path.abspath(os.path.dirname(__file__)), 'autohub.db')
-        carsos_db = os.path.join(os.path.abspath(os.path.dirname(__file__)), 'carsos.db')
-        db_path = autohub_db if os.path.exists(autohub_db) else carsos_db
+        db_path = os.path.join(os.path.abspath(os.path.dirname(__file__)), 'autohub.db')
         app.config['SQLALCHEMY_DATABASE_URI'] = f'sqlite:///{db_path}'
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
@@ -36,18 +34,16 @@ def create_app():
     @app.route('/api/auth/login', methods=['POST'])
     def auth_login():
         data = request.json or {}
-        identificador = data.get('username') or data.get('email')
-        password = data.get('password')
+        email = (data.get('email') or '').strip().lower()
+        password = data.get('password', '')
 
-        if not identificador or not password:
-            return jsonify({'error': 'Debe ingresar usuario/email y contraseña'}), 400
+        if not email or not password:
+            return jsonify({'error': 'Debe ingresar email y contraseña'}), 400
 
-        user = User.query.filter(
-            (User.username == identificador) | (User.email == identificador)
-        ).first()
+        user = User.query.filter_by(email=email).first()
 
         if not user or not user.check_password(password):
-            return jsonify({'error': 'Credenciales inválidas. Verifique usuario y contraseña.'}), 401
+            return jsonify({'error': 'Credenciales inválidas. Verifique email y contraseña.'}), 401
 
         # Return user details and simulated auth token
         return jsonify({
@@ -56,6 +52,56 @@ def create_app():
             'token': f'autohub_token_{user.id}_{int(datetime.utcnow().timestamp())}',
             'user': user.to_dict()
         })
+
+    # ── GOOGLE OAUTH ─────────────────────────────────────────────────────────────
+    # ESTADO: PENDIENTE DE ACTIVACIÓN
+    # Para activar:
+    #   1. Crear proyecto en https://console.cloud.google.com
+    #   2. Habilitar "Google Identity" / OAuth 2.0
+    #   3. pip install google-auth
+    #   4. Reemplazar GOOGLE_CLIENT_ID con el ID real
+    #   5. Cambiar GOOGLE_AUTH_ENABLED = True (línea de abajo)
+    # ─────────────────────────────────────────────────────────────────────────────
+    GOOGLE_AUTH_ENABLED = False
+    GOOGLE_CLIENT_ID = "TU_CLIENT_ID_AQUI.apps.googleusercontent.com"
+
+    @app.route('/api/auth/google', methods=['POST'])
+    def auth_google():
+        if not GOOGLE_AUTH_ENABLED:
+            return jsonify({
+                'error': 'Google OAuth no está configurado aún en este servidor.',
+                'pending': True
+            }), 503
+
+        # ── Descomentar cuando GOOGLE_AUTH_ENABLED = True ──────────────────────
+        # from google.oauth2 import id_token
+        # from google.auth.transport import requests as g_requests
+        # data = request.json or {}
+        # google_token = data.get('credential')
+        # try:
+        #     id_info = id_token.verify_oauth2_token(
+        #         google_token, g_requests.Request(), GOOGLE_CLIENT_ID
+        #     )
+        # except ValueError:
+        #     return jsonify({'error': 'Token de Google inválido'}), 401
+        # email = id_info['email']
+        # nombre = id_info.get('name', email.split('@')[0])
+        # avatar = id_info.get('picture', None)
+        # google_sub = id_info['sub']
+        # user = User.query.filter_by(email=email).first()
+        # if not user:
+        #     base = email.split('@')[0].replace('.', '_')
+        #     username = base
+        #     i = 1
+        #     while User.query.filter_by(username=username).first():
+        #         username = f"{base}_{i}"; i += 1
+        #     user = User(username=username, nombre_completo=nombre, email=email,
+        #                 telefono='', rol='propietario', avatar=avatar)
+        #     user.set_password(google_sub)
+        #     db.session.add(user); db.session.commit()
+        # return jsonify({'success': True, 'message': f'Bienvenido {user.nombre_completo}',
+        #     'token': f'autohub_token_{user.id}_{int(datetime.utcnow().timestamp())}',
+        #     'user': user.to_dict()})
 
     @app.route('/api/auth/register', methods=['POST'])
     def auth_register():

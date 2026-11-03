@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { 
-  Lock, User, Mail, Phone, Eye, EyeOff, Shield, 
-  Building2, Wrench, Truck, AlertOctagon, CheckCircle2, 
+import {
+  Lock, User, Mail, Phone, Eye, EyeOff, Shield,
+  Building2, Wrench, Truck, AlertOctagon, CheckCircle2,
   ArrowRight, ShieldCheck, KeyRound, Sparkles, Check
 } from 'lucide-react';
 import { api } from '../api';
@@ -11,6 +11,7 @@ const QUICK_USERS = [
     roleId: 'propietario',
     label: 'Propietario de Vehículo',
     username: 'juan_perez',
+    email: 'juan.perez@email.com',
     name: 'Juan Carlos Pérez',
     desc: 'Accede a sus 3 autos, historial de services y botón SOS',
     icon: User,
@@ -20,6 +21,7 @@ const QUICK_USERS = [
     roleId: 'admin_taller',
     label: 'Administrador de Taller',
     username: 'admin_martin',
+    email: 'martin@tallersanmartin.com.ar',
     name: 'Martín Rodríguez',
     desc: 'Gestiona órdenes de trabajo, inventario y presupuestos de Taller San Martín',
     icon: Building2,
@@ -29,6 +31,7 @@ const QUICK_USERS = [
     roleId: 'mecanico',
     label: 'Mecánico de Rampa',
     username: 'mecanico_lucas',
+    email: 'lucas.mecanica@tallersanmartin.com.ar',
     name: 'Lucas Gómez',
     desc: 'Diagnóstico en rampa, tareas técnicas y descuento de repuestos',
     icon: Wrench,
@@ -38,6 +41,7 @@ const QUICK_USERS = [
     roleId: 'asistencia',
     label: 'Proveedor de Asistencia',
     username: 'auxilio_remolque',
+    email: 'operaciones@gruasrapidas24.com',
     name: 'Carlos Méndez',
     desc: 'Despacho de grúas y auxilio vial de emergencia 24hs en vivo',
     icon: Truck,
@@ -47,6 +51,7 @@ const QUICK_USERS = [
     roleId: 'super_admin',
     label: 'Super Administrador',
     username: 'super_admin',
+    email: 'admin@autohub.com.ar',
     name: 'Lic. Fernando Torres',
     desc: 'Habilitación de talleres mecánicos y auditoría de reseñas de la plataforma',
     icon: Shield,
@@ -56,8 +61,8 @@ const QUICK_USERS = [
 
 export default function AuthLandingView({ onLoginSuccess, onExploreCompetitors }) {
   const [tab, setTab] = useState('login'); // 'login' | 'register'
-  const [username, setUsername] = useState('juan_perez');
-  const [password, setPassword] = useState('carsos123');
+  const [email, setEmail] = useState('juan.perez@email.com');
+  const [password, setPassword] = useState('autohub123');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -75,7 +80,7 @@ export default function AuthLandingView({ onLoginSuccess, onExploreCompetitors }
     setError('');
     try {
       setLoading(true);
-      const res = await api.login({ username, password });
+      const res = await api.login({ email, password });
       if (res.error) {
         setError(res.error);
         return;
@@ -93,7 +98,7 @@ export default function AuthLandingView({ onLoginSuccess, onExploreCompetitors }
     setError('');
     try {
       setLoading(true);
-      const res = await api.login({ username: preset.username, password: 'carsos123' });
+      const res = await api.login({ email: preset.email, password: 'autohub123' });
       if (res.error) {
         setError(res.error);
         return;
@@ -102,6 +107,24 @@ export default function AuthLandingView({ onLoginSuccess, onExploreCompetitors }
     } catch (err) {
       console.error(err);
       setError('Error al iniciar sesión rápida.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleLogin = async () => {
+    setError('');
+    setLoading(true);
+    try {
+      const res = await api.loginWithGoogle(null);
+      if (res.pending) {
+        setError('⚠️ Google Sign-In está en desarrollo. Usá tu email y contraseña por ahora.');
+        return;
+      }
+      if (res.error) { setError(res.error); return; }
+      onLoginSuccess(res.user);
+    } catch {
+      setError('Error al conectar con Google.');
     } finally {
       setLoading(false);
     }
@@ -135,10 +158,10 @@ export default function AuthLandingView({ onLoginSuccess, onExploreCompetitors }
 
   return (
     <div className="py-6 space-y-12">
-      
+
       {/* Hero Central con Control de Acceso */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
-        
+
         {/* Left Col: Valor del Sistema */}
         <div className="lg:col-span-6 space-y-6">
           <div className="inline-flex items-center gap-2 bg-red-100 border border-red-200 text-red-800 px-3 py-1.5 rounded-full text-xs font-bold">
@@ -191,7 +214,7 @@ export default function AuthLandingView({ onLoginSuccess, onExploreCompetitors }
         {/* Right Col: Card de Login / Registro */}
         <div className="lg:col-span-6">
           <div className="bg-white border border-slate-200/90 rounded-3xl shadow-xl overflow-hidden max-w-md mx-auto">
-            
+
             {/* Header del Card */}
             <div className="bg-slate-900 text-white p-6 relative">
               <div className="flex items-center gap-3">
@@ -210,22 +233,20 @@ export default function AuthLandingView({ onLoginSuccess, onExploreCompetitors }
               <button
                 type="button"
                 onClick={() => { setTab('login'); setError(''); }}
-                className={`flex-1 py-3 text-xs font-bold transition-all border-b-2 ${
-                  tab === 'login'
+                className={`flex-1 py-3 text-xs font-bold transition-all border-b-2 ${tab === 'login'
                     ? 'border-blue-600 text-blue-600 bg-white'
                     : 'border-transparent text-slate-500 hover:text-slate-800'
-                }`}
+                  }`}
               >
                 Iniciar Sesión
               </button>
               <button
                 type="button"
                 onClick={() => { setTab('register'); setError(''); }}
-                className={`flex-1 py-3 text-xs font-bold transition-all border-b-2 ${
-                  tab === 'register'
+                className={`flex-1 py-3 text-xs font-bold transition-all border-b-2 ${tab === 'register'
                     ? 'border-blue-600 text-blue-600 bg-white'
                     : 'border-transparent text-slate-500 hover:text-slate-800'
-                }`}
+                  }`}
               >
                 Crear Cuenta Nueva
               </button>
@@ -242,15 +263,15 @@ export default function AuthLandingView({ onLoginSuccess, onExploreCompetitors }
                 <form onSubmit={handleManualLogin} className="space-y-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
-                      Usuario o Email
+                      Email
                     </label>
                     <div className="relative">
-                      <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                      <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                       <input
-                        type="text"
-                        value={username}
-                        onChange={(e) => setUsername(e.target.value)}
-                        placeholder="Ej: juan_perez"
+                        type="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="Ej: juan@autohub.com"
                         className="w-full pl-10 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-blue-500 focus:outline-none"
                         required
                       />
@@ -291,6 +312,29 @@ export default function AuthLandingView({ onLoginSuccess, onExploreCompetitors }
                     ) : (
                       <>Ingresar a Mi Panel <ArrowRight className="w-4 h-4" /></>
                     )}
+                  </button>
+
+                  {/* Divisor */}
+                  <div className="flex items-center gap-3">
+                    <div className="flex-1 h-px bg-slate-200" />
+                    <span className="text-xs text-slate-400 font-semibold">o</span>
+                    <div className="flex-1 h-px bg-slate-200" />
+                  </div>
+
+                  {/* Botón Google */}
+                  <button
+                    type="button"
+                    onClick={handleGoogleLogin}
+                    disabled={loading}
+                    className="w-full py-2.5 border-2 border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2.5"
+                  >
+                    <svg viewBox="0 0 24 24" className="w-4 h-4 flex-shrink-0" aria-hidden="true">
+                      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 12s.43 3.45 1.18 4.93l3.66-2.84z" />
+                      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+                    </svg>
+                    Continuar con Google
                   </button>
                 </form>
               ) : (
@@ -361,6 +405,29 @@ export default function AuthLandingView({ onLoginSuccess, onExploreCompetitors }
                   >
                     Registrar Cuenta
                   </button>
+
+                  {/* Divisor */}
+                  <div className="flex items-center gap-3 mt-1">
+                    <div className="flex-1 h-px bg-slate-200" />
+                    <span className="text-xs text-slate-400 font-semibold">o</span>
+                    <div className="flex-1 h-px bg-slate-200" />
+                  </div>
+
+                  {/* Botón Google */}
+                  <button
+                    type="button"
+                    onClick={handleGoogleLogin}
+                    disabled={loading}
+                    className="w-full py-2.5 border-2 border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-slate-700 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2.5"
+                  >
+                    <svg viewBox="0 0 24 24" className="w-4 h-4 flex-shrink-0" aria-hidden="true">
+                      <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                      <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                      <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 12s.43 3.45 1.18 4.93l3.66-2.84z" />
+                      <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+                    </svg>
+                    Continuar con Google
+                  </button>
                 </form>
               )}
             </div>
@@ -379,7 +446,7 @@ export default function AuthLandingView({ onLoginSuccess, onExploreCompetitors }
               <h2 className="text-lg font-black tracking-tight">Accesos Rápidos para Evaluación y Pruebas</h2>
             </div>
             <p className="text-xs text-slate-400 mt-0.5">
-              Hacé clic en cualquier perfil para iniciar sesión inmediatamente con su vista correspondiente (Contraseña general: <code>carsos123</code>).
+              Hacé clic en cualquier perfil para iniciar sesión inmediatamente con su vista correspondiente (Contraseña general: <code>autohub123</code>).
             </p>
           </div>
           <span className="text-[11px] bg-slate-800 text-slate-300 px-3 py-1 rounded-full border border-slate-700 self-start sm:self-center font-mono">

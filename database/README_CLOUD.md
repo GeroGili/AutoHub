@@ -1,4 +1,4 @@
-# ☁️ Guía de Migración de Base de Datos a la Nube (CarSOS)
+# ☁️ Guía de Migración de Base de Datos a la Nube (AutoHub)
 
 Esta carpeta contiene la estructura (**Schema DDL**) y los datos iniciales (**Seed DML**) listos para ser importados a cualquier motor de base de datos en la nube (PostgreSQL, Supabase, Neon, Railway, Render, AWS RDS o MySQL).
 
@@ -15,7 +15,7 @@ Esta carpeta contiene la estructura (**Schema DDL**) y los datos iniciales (**Se
 
 Supabase ofrece una base de datos PostgreSQL completa en la nube sin costo.
 
-1. Creá una cuenta gratuita en [https://supabase.com](https://supabase.com) y creá un nuevo proyecto (ej. `carsos-db`).
+1. Creá una cuenta gratuita en [https://supabase.com](https://supabase.com) y creá un nuevo proyecto (ej. `autohub-db`).
 2. En el panel izquierdo de Supabase, andá a **SQL Editor**.
 3. Abrí el archivo `schema.sql`, copiá todo su contenido y pegalo en el editor. Hacé clic en **Run**.
 4. Abrí el archivo `seed.sql`, copiá su contenido y pegalo en el editor. Hacé clic en **Run**.
@@ -51,8 +51,8 @@ Tanto Neon como Railway y Render brindan URLs de conexión estándar:
 
 | Rol | Usuario | Contraseña | Nombre Completo |
 |---|---|---|---|
-| **Propietario** | `juan_perez` | `carsos123` | Juan Carlos Pérez |
-| **Admin Taller** | `admin_martin` | `carsos123` | Martín Rodríguez (Taller San Martín) |
-| **Mecánico** | `mecanico_lucas` | `carsos123` | Lucas Gómez |
-| **Proveedor Asistencia** | `auxilio_remolque` | `carsos123` | Carlos Méndez (Grúas 24hs) |
-| **Super Admin** | `super_admin` | `carsos123` | Lic. Fernando Torres |
+| **Propietario** | `juan_perez` | `autohub123` | Juan Carlos Pérez |
+| **Admin Taller** | `admin_martin` | `autohub123` | Martín Rodríguez (Taller San Martín) |
+| **Mecánico** | `mecanico_lucas` | `autohub123` | Lucas Gómez |
+| **Proveedor Asistencia** | `auxilio_remolque` | `autohub123` | Carlos Méndez (Grúas 24hs) |
+| **Super Admin** | `super_admin` | `autohub123` | Lic. Fernando Torres |

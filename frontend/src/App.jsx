@@ -83,7 +83,6 @@ export default function App() {
     setCurrentUser(null);
     try {
       localStorage.removeItem('autohub_user');
-      localStorage.removeItem('carsos_user');
     } catch (e) {
       console.error(e);
     }

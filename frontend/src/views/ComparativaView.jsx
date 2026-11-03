@@ -1,6 +1,6 @@
 import React from 'react';
-import { 
-  Check, X, AlertTriangle, ShieldCheck, Zap, Layers, 
+import {
+  Check, X, AlertTriangle, ShieldCheck, Zap, Layers,
   TrendingUp, Users, Smartphone, FileSpreadsheet, Building2
 } from 'lucide-react';
 
@@ -11,7 +11,7 @@ const COMPARATIVA_DATA = [
     aca: false,
     tallerApp: 'Solo en el taller',
     papel: false,
-    carsos: true,
+    autohub: true,
     detalle: 'AutoHub acompaña al vehículo toda su vida útil y es portable entre talleres.'
   },
   {
@@ -20,7 +20,7 @@ const COMPARATIVA_DATA = [
     aca: false,
     tallerApp: true,
     papel: false,
-    carsos: true,
+    autohub: true,
     detalle: 'Los talleres cargan diagnósticos y órdenes de trabajo digitales que actualizan el historial.'
   },
   {
@@ -29,7 +29,7 @@ const COMPARATIVA_DATA = [
     aca: true,
     tallerApp: false,
     papel: false,
-    carsos: true,
+    autohub: true,
     detalle: 'Botón de emergencia con despacho inmediato por geolocalización y trazabilidad en vivo.'
   },
   {
@@ -38,7 +38,7 @@ const COMPARATIVA_DATA = [
     aca: false,
     tallerApp: 'Interno',
     papel: 'Manual/Chat',
-    carsos: true,
+    autohub: true,
     detalle: 'El propietario solicita cotización a múltiples talleres y la acepta/rechaza online.'
   },
   {
@@ -47,7 +47,7 @@ const COMPARATIVA_DATA = [
     aca: false,
     tallerApp: true,
     papel: false,
-    carsos: true,
+    autohub: true,
     detalle: 'Mecánicos imputan repuestos y avanzan etapas (Diagnóstico, Espera Repuestos, Finalizado).'
   },
   {
@@ -56,7 +56,7 @@ const COMPARATIVA_DATA = [
     aca: false,
     tallerApp: false,
     papel: false,
-    carsos: true,
+    autohub: true,
     detalle: 'Calcula automáticamente cuándo corresponde el próximo service según kilometraje cargado.'
   },
   {
@@ -65,7 +65,7 @@ const COMPARATIVA_DATA = [
     aca: false,
     tallerApp: false,
     papel: false,
-    carsos: true,
+    autohub: true,
     detalle: 'Red de confianza auditada por Super Admin para asegurar excelencia en el servicio.'
   },
 ];
@@ -73,7 +73,7 @@ const COMPARATIVA_DATA = [
 export default function ComparativaView() {
   return (
     <div className="space-y-8 pb-12">
-      
+
       {/* Header Presentación Tesis */}
       <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl border border-indigo-900/40">
         <div className="flex items-center gap-3 mb-2">
@@ -118,7 +118,7 @@ export default function ComparativaView() {
                     <div>{row.criterio}</div>
                     <div className="text-[11px] font-normal text-slate-500 mt-0.5">{row.detalle}</div>
                   </td>
-                  
+
                   {/* Drivvo */}
                   <td className="p-3.5 text-center">
                     {row.drivvo === true ? (

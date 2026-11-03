@@ -20,6 +20,14 @@ export const api = {
     });
     return res.json();
   },
+  async loginWithGoogle(credential) {
+    const res = await fetch(`${BASE_URL}/auth/google`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential })
+    });
+    return res.json();
+  },
   async getMe(userId = null) {
     const url = userId ? `${BASE_URL}/auth/me?user_id=${userId}` : `${BASE_URL}/auth/me`;
     const res = await fetch(url);

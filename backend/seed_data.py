@@ -7,7 +7,7 @@ def populate_database():
         print("Database already seeded.")
         return
 
-    print("Seeding CarSOS database with realistic data...")
+    print("Seeding AutoHub database with realistic data...")
 
     # 1. Talleres
     taller1 = Taller(
@@ -122,16 +122,16 @@ def populate_database():
     u_super_admin = User(
         username="super_admin",
         nombre_completo="Lic. Fernando Torres (Super Admin)",
-        email="admin@carsos.com.ar",
+        email="admin@autohub.com.ar",
         telefono="+54 11 4000-1000",
         rol="super_admin",
         avatar=None
     )
-    u_propietario.set_password("carsos123")
-    u_admin_taller.set_password("carsos123")
-    u_mecanico.set_password("carsos123")
-    u_asistencia.set_password("carsos123")
-    u_super_admin.set_password("carsos123")
+    u_propietario.set_password("autohub123")
+    u_admin_taller.set_password("autohub123")
+    u_mecanico.set_password("autohub123")
+    u_asistencia.set_password("autohub123")
+    u_super_admin.set_password("autohub123")
 
     db.session.add_all([u_propietario, u_admin_taller, u_mecanico, u_asistencia, u_super_admin])
     db.session.commit()
