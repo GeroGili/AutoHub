@@ -1,13 +1,29 @@
 import os
+import math
 from datetime import datetime
 from flask import Flask, request, jsonify
 from flask_cors import CORS
+from sqlalchemy import inspect, text
 from models import (
     db, User, Taller, ProveedorAsistencia, Vehiculo,
     Mantenimiento, Presupuesto, OrdenTrabajo,
     InventarioRepuesto, SolicitudAsistencia, Calificacion
 )
 from seed_data import populate_database
+
+def _migrar_columnas_seguimiento():
+    """db.create_all() no agrega columnas a tablas existentes: las agregamos si faltan
+    (compatible con SQLite y Postgres) para no tener que recrear la base."""
+    columnas_nuevas = {
+        'movil_origen_latitud': 'FLOAT',
+        'movil_origen_longitud': 'FLOAT',
+        'fecha_en_camino': 'TIMESTAMP',
+    }
+    existentes = {c['name'] for c in inspect(db.engine).get_columns('solicitudes_asistencia')}
+    with db.engine.begin() as conn:
+        for nombre, tipo in columnas_nuevas.items():
+            if nombre not in existentes:
+                conn.execute(text(f'ALTER TABLE solicitudes_asistencia ADD COLUMN {nombre} {tipo}'))
 
 def create_app():
     app = Flask(__name__)
@@ -28,6 +44,7 @@ def create_app():
 
     with app.app_context():
         db.create_all()
+        _migrar_columnas_seguimiento()
         populate_database()
 
     # ------------------ AUTENTICACIÓN (LOGIN & REGISTRO) ------------------
@@ -545,7 +562,12 @@ def create_app():
         usuario_id = request.args.get('usuario_id', type=int)
         query = SolicitudAsistencia.query
         if proveedor_id:
-            query = query.filter_by(proveedor_id=proveedor_id)
+            # El proveedor ve las asistencias asignadas a él y cualquier solicitud pendiente de confirmación ('solicitada')
+            query = query.filter(
+                (SolicitudAsistencia.proveedor_id == proveedor_id) |
+                (SolicitudAsistencia.proveedor_id.is_(None)) |
+                (SolicitudAsistencia.estado == 'solicitada')
+            )
         if usuario_id:
             query = query.filter_by(usuario_id=usuario_id)
         asistencias = query.order_by(SolicitudAsistencia.id.desc()).all()
@@ -556,8 +578,16 @@ def create_app():
         data = request.json or {}
         v_id = data.get('vehiculo_id')
         usuario_id = data.get('usuario_id')
-        if not v_id or not usuario_id:
-            return jsonify({'error': 'vehiculo_id y usuario_id son requeridos'}), 400
+        if not v_id:
+            return jsonify({'error': 'vehiculo_id es requerido'}), 400
+
+        v = Vehiculo.query.get(v_id)
+        if not v:
+            return jsonify({'error': 'Vehículo no encontrado'}), 404
+
+        # Si el frontend no envió usuario_id explícito, se toma el propietario registrado del auto
+        if not usuario_id:
+            usuario_id = v.propietario_id
 
         user = User.query.get(usuario_id)
         if not user or user.rol != 'propietario':
@@ -566,15 +596,14 @@ def create_app():
                 'error': f'Acceso denegado: El usuario tiene rol "{rol_actual}". Solo los clientes con rol Propietario pueden solicitar auxilio vial SOS para sus vehículos.'
             }), 403
 
-        v = Vehiculo.query.get(v_id)
-        if not v:
-            return jsonify({'error': 'Vehículo no encontrado'}), 404
         if v.propietario_id != user.id:
             return jsonify({'error': 'Solo puedes solicitar asistencia para vehículos propios registrados a tu nombre.'}), 403
 
         tipo = data.get('tipo_asistencia', 'Mecánica Ligera')
         prov = ProveedorAsistencia.query.filter_by(estado='disponible').first()
 
+        lat = data.get('latitud')
+        lng = data.get('longitud')
         nueva_asistencia = SolicitudAsistencia(
             vehiculo_id=v_id,
             usuario_id=user.id,
@@ -582,9 +611,9 @@ def create_app():
             tipo_asistencia=tipo,
             descripcion=data.get('descripcion', 'Solicitud de auxilio vial'),
             direccion_incidente=data.get('direccion_incidente', 'Ubicación actual compartida por GPS'),
-            latitud=float(data.get('latitud', -34.6037)),
-            longitud=float(data.get('longitud', -58.3816)),
-            estado="solicitada" if not prov else "asignada",
+            latitud=float(lat) if lat is not None else -34.6037,
+            longitud=float(lng) if lng is not None else -58.3816,
+            estado="solicitada", # Arranca siempre en 'solicitada' hasta que el proveedor la confirme
             telefono_contacto=data.get('telefono_contacto', user.telefono or '+54 11 5566-7788'),
             tiempo_estimado_min=20
         )
@@ -596,16 +625,43 @@ def create_app():
     def update_asistencia(a_id):
         a = SolicitudAsistencia.query.get_or_404(a_id)
         data = request.json or {}
-        if 'estado' in data:
-            a.estado = data['estado']
-            if data['estado'] == 'finalizada':
-                a.fecha_cierre = datetime.utcnow()
         if 'proveedor_id' in data:
             a.proveedor_id = data['proveedor_id']
+            db.session.flush()
+        if 'estado' in data:
+            nuevo_estado = data['estado']
+            if nuevo_estado in ('asignada', 'en_camino') and a.movil_origen_latitud is None:
+                _definir_origen_movil(a)
+            if nuevo_estado == 'en_camino' and a.estado != 'en_camino':
+                a.fecha_en_camino = datetime.utcnow()
+            a.estado = nuevo_estado
+            if nuevo_estado == 'finalizada':
+                a.fecha_cierre = datetime.utcnow()
         if 'tiempo_estimado_min' in data:
             a.tiempo_estimado_min = int(data['tiempo_estimado_min'])
         db.session.commit()
         return jsonify(a.to_dict())
+
+    def _definir_origen_movil(a):
+        """Punto de partida simulado del móvil: la base del proveedor, o un punto
+        a ~3 km del incidente si la base queda demasiado lejos (ej. GPS fuera de AMBA)."""
+        prov = db.session.get(ProveedorAsistencia, a.proveedor_id) if a.proveedor_id else None
+        lat_inc, lng_inc = a.latitud, a.longitud
+        if prov and prov.latitud is not None:
+            base_lat, base_lng = prov.latitud, prov.longitud
+            if _distancia_km(base_lat, base_lng, lat_inc, lng_inc) <= 30:
+                a.movil_origen_latitud, a.movil_origen_longitud = base_lat, base_lng
+                return
+        angulo = math.radians((a.id * 67) % 360)
+        a.movil_origen_latitud = lat_inc + 0.027 * math.cos(angulo)
+        a.movil_origen_longitud = lng_inc + 0.027 * math.sin(angulo) / max(math.cos(math.radians(lat_inc)), 0.2)
+
+    def _distancia_km(lat1, lng1, lat2, lng2):
+        r = 6371.0
+        p1, p2 = math.radians(lat1), math.radians(lat2)
+        dp, dl = math.radians(lat2 - lat1), math.radians(lng2 - lng1)
+        h = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+        return 2 * r * math.asin(math.sqrt(h))
 
     # ------------------ GESTIONAR TALLERES (Super Admin) ------------------
     @app.route('/api/talleres', methods=['GET'])

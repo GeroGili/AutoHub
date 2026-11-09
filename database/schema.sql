@@ -1,5 +1,5 @@
 -- ==============================================================================
--- CarSOS - Schema de Base de Datos Relacional (DDL)
+-- AutoHub - Schema de Base de Datos Relacional (DDL)
 -- Plataforma Integral de Mantenimiento y Asistencia Vehicular
 -- Compatible con: PostgreSQL (Supabase, Neon, Railway, RDS), MySQL, SQLite
 -- ==============================================================================
@@ -143,7 +143,10 @@ CREATE TABLE IF NOT EXISTS solicitudes_asistencia (
     telefono_contacto VARCHAR(50) NOT NULL,
     tiempo_estimado_min INTEGER DEFAULT 20,
     fecha_solicitud TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    fecha_cierre TIMESTAMP
+    fecha_cierre TIMESTAMP,
+    movil_origen_latitud NUMERIC(10, 6), -- Punto de partida del móvil (seguimiento en mapa)
+    movil_origen_longitud NUMERIC(10, 6),
+    fecha_en_camino TIMESTAMP -- Momento en que el móvil salió hacia el incidente
 );
 
 -- 10. TABLA: Calificaciones y Reseñas

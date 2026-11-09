@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Car, Wrench, AlertTriangle, Shield, Plus, Clock, FileText, 
-  MapPin, CheckCircle, XCircle, Star, Phone, Gauge, Sparkles, AlertCircle, ArrowRight, User
+  MapPin, CheckCircle, XCircle, Star, Phone, Gauge, Sparkles, AlertCircle, ArrowRight, User, Navigation
 } from 'lucide-react';
 import { api } from '../api';
 import HistorialModal from '../components/HistorialModal';
@@ -9,6 +9,7 @@ import MaintenanceModal from '../components/MaintenanceModal';
 import QuoteModal from '../components/QuoteModal';
 import VehiclesModal from '../components/VehiclesModal';
 import RateModal from '../components/RateModal';
+import SosTrackingModal from '../components/SosTrackingModal';
 
 export default function PropietarioView({ currentUser, onOpenSos }) {
   const [vehiculos, setVehiculos] = useState([]);
@@ -23,6 +24,7 @@ export default function PropietarioView({ currentUser, onOpenSos }) {
   const [showAddVehicle, setShowAddVehicle] = useState(false);
   const [showQuoteModal, setShowQuoteModal] = useState(false);
   const [rateTarget, setRateTarget] = useState(null);
+  const [trackingSos, setTrackingSos] = useState(null);
 
   // Quick edit KM
   const [editingKmId, setEditingKmId] = useState(null);
@@ -31,6 +33,21 @@ export default function PropietarioView({ currentUser, onOpenSos }) {
   useEffect(() => {
     loadData();
   }, [currentUser]);
+
+  // Polling liviano de asistencias para que el banner SOS se actualice solo
+  useEffect(() => {
+    const timer = setInterval(refreshAsistencias, 8000);
+    return () => clearInterval(timer);
+  }, [currentUser]);
+
+  const refreshAsistencias = async () => {
+    try {
+      const aData = await api.getAsistencias(null, currentUser?.id || 1);
+      if (Array.isArray(aData)) setAsistencias(aData);
+    } catch (err) {
+      console.error(err);
+    }
+  };
 
   const loadData = async () => {
     try {
@@ -123,7 +140,11 @@ export default function PropietarioView({ currentUser, onOpenSos }) {
 
       {/* Alerta de Asistencia Activa (Si hay un SOS en curso) */}
       {activeSos && (
-        <div className="bg-gradient-to-r from-red-600 to-rose-700 rounded-2xl p-5 text-white shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4 animate-pulse">
+        <div className={`rounded-2xl p-5 text-white shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4 ${
+          activeSos.estado === 'solicitada'
+            ? 'bg-gradient-to-r from-amber-600 via-rose-700 to-red-700 animate-pulse'
+            : 'bg-gradient-to-r from-red-600 to-rose-700'
+        }`}>
           <div className="flex items-center gap-3">
             <div className="p-3 bg-white/20 rounded-xl">
               <AlertCircle className="w-6 h-6 text-white" />
@@ -133,25 +154,43 @@ export default function PropietarioView({ currentUser, onOpenSos }) {
                 <span className="text-xs font-extrabold uppercase bg-white/20 px-2 py-0.5 rounded">
                   Emergencia Activa ({activeSos.tipo_asistencia})
                 </span>
-                <span className="text-xs bg-red-950/60 px-2 py-0.5 rounded font-mono font-bold">
-                  {activeSos.estado.toUpperCase()}
+                <span className={`text-xs px-2.5 py-0.5 rounded font-mono font-bold ${
+                  activeSos.estado === 'solicitada'
+                    ? 'bg-amber-300 text-amber-950 font-black'
+                    : 'bg-red-950/60 text-white'
+                }`}>
+                  {activeSos.estado === 'solicitada' ? 'PENDIENTE DE CONFIRMACIÓN' : activeSos.estado.toUpperCase().replace('_', ' ')}
                 </span>
               </div>
               <h3 className="text-lg font-bold mt-1">
-                {activeSos.proveedor_nombre} está asignado a tu auxilio
+                {activeSos.estado === 'solicitada'
+                  ? 'Solicitud enviada • Aguardando confirmación del proveedor...'
+                  : `${activeSos.proveedor_nombre} aceptó tu solicitud de auxilio`}
               </h3>
               <p className="text-xs text-red-100">
-                Lugar: {activeSos.direccion_incidente} • Arribo estimado: {activeSos.tiempo_estimado_min} min
+                {activeSos.estado === 'solicitada'
+                  ? `Lugar: ${activeSos.direccion_incidente} • En espera de que el móvil confirme la salida`
+                  : `Lugar: ${activeSos.direccion_incidente} • Arribo estimado: ${activeSos.tiempo_estimado_min} min`}
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-3">
-            <a 
-              href={`tel:${activeSos.telefono_contacto}`} 
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setTrackingSos(activeSos)}
               className="flex items-center gap-2 bg-white text-red-600 font-extrabold px-4 py-2 rounded-xl text-xs shadow hover:bg-red-50 transition-colors"
             >
-              <Phone className="w-4 h-4" /> Contactar Auxilio
-            </a>
+              <Navigation className="w-4 h-4" /> Seguir en el mapa
+            </button>
+            {activeSos.estado !== 'solicitada' && activeSos.proveedor_telefono && (
+              <a
+                href={`tel:${activeSos.proveedor_telefono}`}
+                className="w-9 h-9 flex items-center justify-center bg-white/20 hover:bg-white/30 text-white rounded-xl border border-white/30 transition-colors"
+                title="Llamar al proveedor"
+              >
+                <Phone className="w-4 h-4" />
+              </a>
+            )}
           </div>
         </div>
       )}
@@ -435,6 +474,17 @@ export default function PropietarioView({ currentUser, onOpenSos }) {
           onSuccess={() => {
             setRateTarget(null);
             alert('¡Gracias por tu calificación!');
+          }}
+        />
+      )}
+
+      {trackingSos && (
+        <SosTrackingModal
+          asistencia={trackingSos}
+          vista="propietario"
+          onClose={() => {
+            setTrackingSos(null);
+            refreshAsistencias();
           }}
         />
       )}

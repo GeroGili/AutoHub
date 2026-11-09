@@ -293,12 +293,17 @@ class SolicitudAsistencia(db.Model):
     tiempo_estimado_min = db.Column(db.Integer, default=25)
     fecha_solicitud = db.Column(db.DateTime, default=datetime.utcnow)
     fecha_cierre = db.Column(db.DateTime, nullable=True)
+    # Seguimiento del móvil (simulado): punto de partida y momento en que salió hacia el incidente
+    movil_origen_latitud = db.Column(db.Float, nullable=True)
+    movil_origen_longitud = db.Column(db.Float, nullable=True)
+    fecha_en_camino = db.Column(db.DateTime, nullable=True)
 
     vehiculo = db.relationship('Vehiculo', backref=db.backref('asistencias', lazy=True))
     usuario = db.relationship('User', backref=db.backref('asistencias_solicitadas', lazy=True))
     proveedor = db.relationship('ProveedorAsistencia', backref=db.backref('asistencias_atendidas', lazy=True))
 
     def to_dict(self):
+        proveedor_confirmado = self.estado != 'solicitada' and self.proveedor is not None
         return {
             'id': self.id,
             'vehiculo_id': self.vehiculo_id,
@@ -306,8 +311,8 @@ class SolicitudAsistencia(db.Model):
             'usuario_id': self.usuario_id,
             'usuario_nombre': self.usuario.nombre_completo if self.usuario else 'N/A',
             'proveedor_id': self.proveedor_id,
-            'proveedor_nombre': self.proveedor.nombre if self.proveedor else 'Buscando auxilio cercano...',
-            'proveedor_telefono': self.proveedor.telefono if self.proveedor else None,
+            'proveedor_nombre': self.proveedor.nombre if proveedor_confirmado else 'Buscando auxilio cercano...',
+            'proveedor_telefono': self.proveedor.telefono if proveedor_confirmado else None,
             'tipo_asistencia': self.tipo_asistencia,
             'descripcion': self.descripcion,
             'direccion_incidente': self.direccion_incidente,
@@ -317,7 +322,39 @@ class SolicitudAsistencia(db.Model):
             'telefono_contacto': self.telefono_contacto,
             'tiempo_estimado_min': self.tiempo_estimado_min,
             'fecha_solicitud': self.fecha_solicitud.strftime('%Y-%m-%d %H:%M') if self.fecha_solicitud else None,
-            'fecha_cierre': self.fecha_cierre.strftime('%Y-%m-%d %H:%M') if self.fecha_cierre else None
+            'fecha_cierre': self.fecha_cierre.strftime('%Y-%m-%d %H:%M') if self.fecha_cierre else None,
+            'seguimiento': self.seguimiento_dict()
+        }
+
+    def seguimiento_dict(self):
+        """Datos para el mapa de seguimiento del móvil (simulación basada en el ETA)."""
+        if self.estado == 'solicitada':
+            return {
+                'origen_latitud': None,
+                'origen_longitud': None,
+                'segundos_en_camino': None,
+                'duracion_total_seg': (self.tiempo_estimado_min or 0) * 60,
+            }
+
+        origen_lat = self.movil_origen_latitud
+        origen_lng = self.movil_origen_longitud
+        if origen_lat is None or origen_lng is None:
+            if self.proveedor:
+                origen_lat, origen_lng = self.proveedor.latitud, self.proveedor.longitud
+            else:
+                origen_lat, origen_lng = None, None
+
+        segundos_en_camino = None
+        if self.estado == 'en_camino':
+            inicio = self.fecha_en_camino or self.fecha_solicitud
+            if inicio:
+                segundos_en_camino = max(0, int((datetime.utcnow() - inicio).total_seconds()))
+
+        return {
+            'origen_latitud': origen_lat,
+            'origen_longitud': origen_lng,
+            'segundos_en_camino': segundos_en_camino,
+            'duracion_total_seg': (self.tiempo_estimado_min or 0) * 60,
         }
 
 class Calificacion(db.Model):

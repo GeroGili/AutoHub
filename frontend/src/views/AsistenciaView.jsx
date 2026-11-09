@@ -4,6 +4,7 @@ import {
   MapPin, Shield, Check, XCircle, User, BatteryCharging, Fuel, Disc, Wrench
 } from 'lucide-react';
 import { api } from '../api';
+import SosTrackingModal from '../components/SosTrackingModal';
 
 const ESTADOS_ASISTENCIA = [
   { id: 'solicitada', label: 'Solicitada', color: 'bg-red-100 text-red-800' },
@@ -17,6 +18,7 @@ export default function AsistenciaView({ currentUser }) {
   const [asistencias, setAsistencias] = useState([]);
   const [proveedor, setProveedor] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [trackingSos, setTrackingSos] = useState(null);
 
   const provId = currentUser?.proveedor_id || 1;
 
@@ -46,7 +48,7 @@ export default function AsistenciaView({ currentUser }) {
     try {
       await api.updateAsistencia(id, { 
         estado: nuevoEstado,
-        proveedor_id: 1
+        proveedor_id: provId
       });
       loadData();
     } catch (err) {
@@ -138,11 +140,12 @@ export default function AsistenciaView({ currentUser }) {
                       {a.tipo_asistencia}
                     </span>
                     <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full uppercase ${
+                      a.estado === 'solicitada' ? 'bg-red-100 text-red-700 animate-pulse font-extrabold ring-1 ring-red-400' :
                       a.estado === 'en_camino' ? 'bg-blue-100 text-blue-800' :
                       a.estado === 'en_lugar' ? 'bg-indigo-100 text-indigo-800' :
                       'bg-amber-100 text-amber-800'
                     }`}>
-                      {a.estado.replace('_', ' ')}
+                      {a.estado === 'solicitada' ? 'NUEVA SOLICITUD (PENDIENTE)' : a.estado.replace('_', ' ')}
                     </span>
                     <span className="text-xs text-slate-400 font-medium">
                       Pedido a las: {a.fecha_solicitud}
@@ -193,7 +196,7 @@ export default function AsistenciaView({ currentUser }) {
                     {a.estado === 'solicitada' && (
                       <button
                         onClick={() => handleUpdateStatus(a.id, 'asignada')}
-                        className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow transition-colors flex items-center justify-center gap-1.5"
+                        className="w-full py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-black shadow-md shadow-emerald-600/30 transition-all flex items-center justify-center gap-1.5"
                       >
                         <Check className="w-4 h-4" /> Aceptar Emergencia
                       </button>
@@ -226,12 +229,21 @@ export default function AsistenciaView({ currentUser }) {
                       </button>
                     )}
 
-                    <a
-                      href={`tel:${a.telefono_contacto}`}
-                      className="w-full py-2 border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5"
-                    >
-                      <Phone className="w-3.5 h-3.5 text-blue-600" /> Llamar al Conductor
-                    </a>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setTrackingSos(a)}
+                        className="w-full py-2 border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5"
+                      >
+                        <MapPin className="w-3.5 h-3.5 text-red-600" /> Ver en mapa
+                      </button>
+                      <a
+                        href={`tel:${a.telefono_contacto}`}
+                        className="w-full py-2 border border-slate-300 hover:bg-slate-100 text-slate-700 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5"
+                      >
+                        <Phone className="w-3.5 h-3.5 text-blue-600" /> Llamar
+                      </a>
+                    </div>
                   </div>
                 </div>
 
@@ -273,6 +285,17 @@ export default function AsistenciaView({ currentUser }) {
           </table>
         </div>
       </div>
+
+      {trackingSos && (
+        <SosTrackingModal
+          asistencia={trackingSos}
+          vista="proveedor"
+          onClose={() => {
+            setTrackingSos(null);
+            loadData();
+          }}
+        />
+      )}
 
     </div>
   );

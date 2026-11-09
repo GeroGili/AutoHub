@@ -142,6 +142,7 @@ export default function App() {
       {showSosModal && (
         <SosModal
           vehiculos={vehiculos}
+          currentUser={currentUser}
           onClose={() => setShowSosModal(false)}
           onSuccess={() => {
             refreshVehiclesAndSos();

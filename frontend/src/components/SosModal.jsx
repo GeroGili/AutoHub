@@ -11,7 +11,7 @@ const TIPOS_AUXILIO = [
   { id: 'Choque', label: 'Siniestro Vial', icon: Key, desc: 'Choque' },
 ];
 
-export default function SosModal({ vehiculos, activeVehiculoId, onClose, onSuccess }) {
+export default function SosModal({ vehiculos, activeVehiculoId, currentUser, onClose, onSuccess }) {
   const [selectedVehiculoId, setSelectedVehiculoId] = useState(activeVehiculoId || (vehiculos[0]?.id || ''));
   const [tipo, setTipo] = useState('Grúa');
   const [direccion, setDireccion] = useState('');
@@ -110,6 +110,7 @@ export default function SosModal({ vehiculos, activeVehiculoId, onClose, onSucce
       setLoading(true);
       const res = await api.solicitarAsistencia({
         vehiculo_id: parseInt(selectedVehiculoId),
+        usuario_id: currentUser?.id,
         tipo_asistencia: tipo,
         direccion_incidente: direccion,
         descripcion: descripcion || `Auxilio solicitado: ${tipo}`,
@@ -158,30 +159,36 @@ export default function SosModal({ vehiculos, activeVehiculoId, onClose, onSucce
         <div className="p-6">
           {sosResult ? (
             <div className="text-center py-6 space-y-4">
-              <div className="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto ring-8 ring-emerald-50">
+              <div className="w-16 h-16 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto ring-8 ring-amber-50">
                 <CheckCircle2 className="w-10 h-10" />
               </div>
               <div>
-                <h3 className="text-xl font-bold text-slate-900">¡Asistencia Despachada!</h3>
+                <h3 className="text-xl font-bold text-slate-900">
+                  {sosResult.estado === 'solicitada' ? '¡Solicitud Recibida en Central!' : '¡Asistencia Despachada!'}
+                </h3>
                 <p className="text-sm text-slate-600 mt-1 max-w-md mx-auto">
-                  Tu solicitud ha sido recibida y asignada al proveedor más cercano disponible.
+                  {sosResult.estado === 'solicitada'
+                    ? 'Tu pedido fue transmitido al panel del proveedor de auxilio. Aguardando confirmación y despacho del móvil.'
+                    : 'Tu solicitud ha sido recibida y asignada al proveedor disponible.'}
                 </p>
               </div>
 
               <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-left space-y-3 text-sm">
                 <div className="flex justify-between items-center pb-2 border-b border-slate-200">
                   <span className="text-slate-500 font-medium">Estado actual:</span>
-                  <span className="bg-amber-100 text-amber-800 font-bold px-2.5 py-0.5 rounded-full text-xs uppercase">
-                    {sosResult.estado}
+                  <span className="bg-amber-100 text-amber-800 font-bold px-2.5 py-0.5 rounded-full text-xs uppercase animate-pulse">
+                    {sosResult.estado === 'solicitada' ? 'Esperando Aceptación del Móvil' : sosResult.estado}
                   </span>
                 </div>
                 <div className="flex justify-between items-center pb-2 border-b border-slate-200">
-                  <span className="text-slate-500 font-medium">Proveedor asignado:</span>
-                  <span className="font-bold text-slate-800">{sosResult.proveedor_nombre}</span>
+                  <span className="text-slate-500 font-medium">Proveedor de auxilio:</span>
+                  <span className="font-bold text-slate-800">
+                    {sosResult.estado === 'solicitada' ? 'Central de Auxilio (Pendiente confirmación)' : sosResult.proveedor_nombre}
+                  </span>
                 </div>
                 <div className="flex justify-between items-center pb-2 border-b border-slate-200">
                   <span className="text-slate-500 font-medium">Tiempo estimado de arribo:</span>
-                  <span className="font-extrabold text-blue-600">{sosResult.tiempo_estimado_min} minutos</span>
+                  <span className="font-extrabold text-blue-600">~{sosResult.tiempo_estimado_min} minutos</span>
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-slate-500 font-medium">Ubicación confirmada:</span>
