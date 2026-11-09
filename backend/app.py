@@ -42,10 +42,9 @@ def create_app():
 
     db.init_app(app)
 
-    with app.app_context():
-        db.create_all()
-        _migrar_columnas_seguimiento()
-        populate_database()
+
+    # La base de datos se administra desde Supabase.
+    # No modificar las tablas automáticamente al iniciar.
 
     # ------------------ AUTENTICACIÓN (LOGIN & REGISTRO) ------------------
     @app.route('/api/auth/login', methods=['POST'])
