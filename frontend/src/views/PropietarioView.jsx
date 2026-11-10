@@ -17,6 +17,9 @@ export default function PropietarioView({ currentUser, onOpenSos }) {
   const [asistencias, setAsistencias] = useState([]);
   const [talleres, setTalleres] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [notificaciones, setNotificaciones] = useState([]);
+  const [confirmandoVehiculoId, setConfirmandoVehiculoId] = useState(null);
+  const [errorNotificaciones, setErrorNotificaciones] = useState('');
 
   // Modals state
   const [selectedHistorialId, setSelectedHistorialId] = useState(null);
@@ -50,32 +53,60 @@ export default function PropietarioView({ currentUser, onOpenSos }) {
   };
 
   const loadData = async () => {
-  if (!currentUser?.id) {
-    setVehiculos([]);
-    setPresupuestos([]);
-    setAsistencias([]);
-    setLoading(false);
-    return;
-  }
-  try {
-    setLoading(true);
-    const ownerId = currentUser.id;
-    const [vData, pData, aData, tData] = await Promise.all([
-      api.getVehiculos(ownerId),
-      api.getPresupuestos(null, ownerId),
-      api.getAsistencias(null, ownerId),
-      api.getTalleres()
-    ]);
-    setVehiculos(vData);
-    setPresupuestos(pData);
-    setAsistencias(aData);
-    setTalleres(tData);
-  } catch (err) {
-    console.error(err);
-  } finally {
-    setLoading(false);
-  }
+    if (!currentUser?.id) {
+      setVehiculos([]);
+      setPresupuestos([]);
+      setAsistencias([]);
+      setNotificaciones([]);
+      setErrorNotificaciones('');
+      setLoading(false);
+      return;
+    }
+    try {
+      setLoading(true);
+      const ownerId = currentUser.id;
+      const [vData, pData, aData, tData] = await Promise.all([
+        api.getVehiculos(ownerId),
+        api.getPresupuestos(null, ownerId),
+        api.getAsistencias(null, ownerId),
+        api.getTalleres()
+      ]);
+      setVehiculos(vData);
+      setPresupuestos(pData);
+      setAsistencias(aData);
+      setTalleres(tData);
+      try {
+        const nData = await api.getNotificacionesMantenimiento(ownerId);
+        setNotificaciones(Array.isArray(nData) ? nData : []);
+        setErrorNotificaciones('');
+      } catch (err) {
+        console.error('Error al cargar notificaciones:', err);
+        setErrorNotificaciones('No se pudieron cargar los recordatorios de mantenimiento.');
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
   };
+
+  const handleRealizado = async (notificacion) => {
+  if (!currentUser?.id || confirmandoVehiculoId !== null) return;
+  setConfirmandoVehiculoId(notificacion.vehiculo_id);
+  setErrorNotificaciones('');
+  try {
+    const ids = notificacion.mantenimientos.map(m => m.mantenimiento_id);
+    await api.confirmarNotificacionesMantenimiento(currentUser.id, notificacion.vehiculo_id, ids);
+    setNotificaciones(prev => prev.filter(n => n.vehiculo_id !== notificacion.vehiculo_id));
+  } catch (err) {
+    console.error('Error al confirmar mantenimiento:', err);
+    setErrorNotificaciones('No se pudo guardar la confirmación. Intentá nuevamente.');
+  } finally {
+    setConfirmandoVehiculoId(null);
+  }
+};
+
+
 
   const handleUpdateKm = async (id) => {
     if (!newKmValue) return;
