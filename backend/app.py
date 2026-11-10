@@ -6,7 +6,7 @@ from flask_cors import CORS
 from sqlalchemy import inspect, text
 from models import (
     db, User, Taller, ProveedorAsistencia, Vehiculo,
-    Mantenimiento, Presupuesto, OrdenTrabajo,
+    Mantenimiento, NotificacionMantenimiento, Presupuesto, OrdenTrabajo,
     InventarioRepuesto, SolicitudAsistencia, Calificacion
 )
 from seed_data import populate_database
@@ -403,6 +403,74 @@ def create_app():
         db.session.add(nuevo_m)
         db.session.commit()
         return jsonify(nuevo_m.to_dict()), 201
+
+     # ------------------ NOTIFICACIONES DE MANTENIMIENTO ------------------
+    @app.route('/api/notificaciones-mantenimiento', methods=['GET'])
+    def get_notificaciones_mantenimiento():
+        usuario_id = request.args.get('usuario_id', type=int)
+        if not usuario_id:
+            return jsonify({'error': 'usuario_id es obligatorio'}), 400
+        vehiculos = Vehiculo.query.filter_by(propietario_id=usuario_id).all()
+        notificaciones = []
+        for v in vehiculos:
+            mantenimientos = Mantenimiento.query.filter_by(vehiculo_id=v.id).order_by(Mantenimiento.fecha.desc(), Mantenimiento.id.desc()).all()
+            ultimos_por_tipo = {}
+            for m in mantenimientos:
+                if m.tipo_servicio not in ultimos_por_tipo:
+                    ultimos_por_tipo[m.tipo_servicio] = m
+            pendientes = []
+            for m in ultimos_por_tipo.values():
+                if m.proximo_kilometraje is None:
+                    continue
+                diferencia = m.proximo_kilometraje - (v.kilometraje or 0)
+                if diferencia > 3000:
+                    continue
+                confirmado = NotificacionMantenimiento.query.filter_by(usuario_id=usuario_id, vehiculo_id=v.id, mantenimiento_id=m.id).first()
+                if confirmado:
+                    continue
+                pendientes.append({
+                    'mantenimiento_id': m.id,
+                    'tipo_servicio': m.tipo_servicio,
+                    'proximo_kilometraje': m.proximo_kilometraje,
+                    'kilometros_restantes': diferencia,
+                    'estado': 'vencido' if diferencia <= 0 else 'urgente' if diferencia <= 500 else 'proximo'
+                })
+            if pendientes:
+                notificaciones.append({
+                    'vehiculo_id': v.id,
+                    'vehiculo': f'{v.marca} {v.modelo}',
+                    'patente': v.patente,
+                    'kilometraje_actual': v.kilometraje,
+                    'mantenimientos': pendientes
+                })
+        return jsonify(notificaciones)
+
+    @app.route('/api/notificaciones-mantenimiento/realizado', methods=['POST'])
+    def confirmar_notificaciones_mantenimiento():
+        data = request.json or {}
+        usuario_id = data.get('usuario_id')
+        vehiculo_id = data.get('vehiculo_id')
+        ids = data.get('mantenimiento_ids')
+        if not isinstance(usuario_id, int) or not isinstance(vehiculo_id, int) or not isinstance(ids, list) or not ids:
+            return jsonify({'error': 'Datos de confirmación inválidos'}), 400
+        vehiculo = Vehiculo.query.filter_by(id=vehiculo_id, propietario_id=usuario_id).first()
+        if not vehiculo:
+            return jsonify({'error': 'Vehículo no encontrado para ese propietario'}), 404
+        if any(type(mid) is not int for mid in ids):
+            return jsonify({'error': 'Los IDs de mantenimiento deben ser enteros'}), 400
+        ids = list(set(ids))
+        mantenimientos = Mantenimiento.query.filter(Mantenimiento.id.in_(ids), Mantenimiento.vehiculo_id == vehiculo_id).all()
+        if len(mantenimientos) != len(ids):
+            return jsonify({'error': 'Uno o más mantenimientos no pertenecen al vehículo'}), 400
+        for m in mantenimientos:
+            existe = NotificacionMantenimiento.query.filter_by(usuario_id=usuario_id, vehiculo_id=vehiculo_id, mantenimiento_id=m.id).first()
+            if not existe:
+                db.session.add(NotificacionMantenimiento(usuario_id=usuario_id, vehiculo_id=vehiculo_id, mantenimiento_id=m.id))
+        db.session.commit()
+        return jsonify({'success': True, 'message': 'Notificaciones marcadas como realizadas'})
+
+
+    
 
     # ------------------ SOLICITAR / GESTIONAR PRESUPUESTOS ------------------
     @app.route('/api/presupuestos', methods=['GET'])
