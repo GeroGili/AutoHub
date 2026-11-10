@@ -169,6 +169,27 @@ class Mantenimiento(db.Model):
             'taller_nombre': self.taller_nombre
         }
 
+
+class NotificacionMantenimiento(db.Model):
+    __tablename__ = 'notificaciones_mantenimiento'
+    id = db.Column(db.Integer, primary_key=True)
+    usuario_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+    vehiculo_id = db.Column(db.Integer, db.ForeignKey('vehiculos.id', ondelete='CASCADE'), nullable=False)
+    mantenimiento_id = db.Column(db.Integer, db.ForeignKey('mantenimientos.id', ondelete='CASCADE'), nullable=False)
+    fecha_confirmacion = db.Column(db.DateTime, default=datetime.utcnow)
+    __table_args__ = (
+        db.UniqueConstraint('usuario_id', 'vehiculo_id', 'mantenimiento_id', name='uq_notificacion_mantenimiento'),
+    )
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'usuario_id': self.usuario_id,
+            'vehiculo_id': self.vehiculo_id,
+            'mantenimiento_id': self.mantenimiento_id,
+            'fecha_confirmacion': self.fecha_confirmacion.strftime('%Y-%m-%d %H:%M:%S') if self.fecha_confirmacion else None
+        }
+
+
 class Presupuesto(db.Model):
     __tablename__ = 'presupuestos'
     id = db.Column(db.Integer, primary_key=True)
