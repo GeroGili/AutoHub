@@ -233,22 +233,58 @@ export default function PropietarioView({ currentUser, onOpenSos }) {
         </div>
       )}
 
-      {/* Alertas de Kilometraje / Service Preventivo */}
-      <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3">
-        <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
-        <div className="flex-1 text-sm text-amber-900">
-          <span className="font-bold">Recordatorio de Service Preventivo (Ford Fiesta AC 452 XY):</span>
-          <p className="text-xs text-amber-800 mt-0.5">
-            Registra 69.200 KM actuales. Próximo cambio de correa y fluidos programado a los 70.000 KM (Restan solo 800 KM). ¡Solicitá presupuesto preventivo con anticipación!
-          </p>
+
+      {/* Notificaciones dinámicas de mantenimiento */}
+      {errorNotificaciones && (
+        <div role="alert" className="bg-red-50 border border-red-200 rounded-xl p-3 text-sm text-red-700">
+          {errorNotificaciones}
         </div>
-        <button
-          onClick={() => setShowQuoteModal(true)}
-          className="text-xs bg-amber-600 hover:bg-amber-700 text-white font-bold px-3 py-1.5 rounded-lg whitespace-nowrap shadow-sm transition-colors"
-        >
-          Pedir Turno
-        </button>
-      </div>
+      )}
+      {notificaciones.map((n) => (
+        <div key={n.vehiculo_id} className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-start gap-3">
+          <AlertTriangle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+          <div className="flex-1 text-sm text-amber-900">
+            <span className="font-bold">
+              Recordatorio de mantenimiento: {n.vehiculo} ({n.patente})
+            </span>
+            <p className="text-xs text-amber-800 mt-1">
+              Kilometraje registrado: {Number(n.kilometraje_actual || 0).toLocaleString('es-AR')} km.
+            </p>
+            <div className="mt-2 space-y-1">
+              {n.mantenimientos.map((m) => (
+                <p key={m.mantenimiento_id} className="text-xs text-amber-900">
+                  <span className="font-semibold">• {m.tipo_servicio}:</span>{' '}
+                  {m.kilometros_restantes <= 0
+                    ? `Service vencido por ${Math.abs(m.kilometros_restantes).toLocaleString('es-AR')} km.`
+                    : `Próximo a los ${Number(m.proximo_kilometraje).toLocaleString('es-AR')} km. Restan ${m.kilometros_restantes.toLocaleString('es-AR')} km.`}
+                </p>
+              ))}
+            </div>
+            <p className="text-[11px] text-amber-700 mt-2">
+              Recordatorio basado en el último kilometraje registrado en AutoHub.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setShowQuoteModal(true)}
+              className="text-xs bg-white border border-amber-300 text-amber-800 font-bold px-3 py-2 rounded-lg hover:bg-amber-100 transition-colors"
+            >
+              Pedir Presupuesto
+            </button>
+            <button
+              type="button"
+              onClick={() => handleRealizado(n)}
+              disabled={confirmandoVehiculoId !== null}
+              className="text-xs bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white font-bold px-3 py-2 rounded-lg flex items-center gap-1.5 transition-colors"
+            >
+              <CheckCircle className="w-4 h-4" />
+              {confirmandoVehiculoId === n.vehiculo_id ? 'Guardando...' : 'Realizado'}
+            </button>
+          </div>
+        </div>
+      ))}
+
 
       {/* Sección 1: Tus Vehículos */}
       <div>
