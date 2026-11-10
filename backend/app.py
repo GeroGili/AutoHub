@@ -29,19 +29,23 @@ def create_app():
     app = Flask(__name__)
     CORS(app)
 
-    # Support cloud Database URL (Postgres, MySQL, Supabase, Neon, Railway) or fallback to local SQLite
     cloud_db_url = os.environ.get('DATABASE_URL')
     if cloud_db_url:
         if cloud_db_url.startswith('postgres://'):
             cloud_db_url = cloud_db_url.replace('postgres://', 'postgresql://', 1)
         app.config['SQLALCHEMY_DATABASE_URI'] = cloud_db_url
+        app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
+            'pool_size': 1,
+            'max_overflow': 0,
+            'pool_timeout': 10,
+            'pool_recycle': 120,
+            'pool_pre_ping': True
+        }
     else:
         db_path = os.path.join(os.path.abspath(os.path.dirname(__file__)), 'autohub.db')
         app.config['SQLALCHEMY_DATABASE_URI'] = f'sqlite:///{db_path}'
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
-
     db.init_app(app)
-
 
     # La base de datos se administra desde Supabase.
     # No modificar las tablas automáticamente al iniciar.
