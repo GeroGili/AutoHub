@@ -23,7 +23,7 @@ export default function VehiclesModal({ currentUser, onClose, onSuccess }) {
       return;
   }
   if (currentUser.rol !== 'propietario') {
-      setError(Acceso restringido: Tu cuenta tiene rol "${currentUser.rol}". Solo los propietarios pueden registrar vehículos.);
+      setError('Acceso restringido: Tu cuenta tiene rol' "${currentUser.rol}". 'Solo los propietarios pueden registrar vehículos.');
       return;
   }
 
