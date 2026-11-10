@@ -33,6 +33,14 @@ export const api = {
     const res = await fetch(url);
     return res.json();
   },
+  async cambiarPassword(data) {
+    const res = await fetch(`${BASE_URL}/auth/cambiar-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
 
   // Stats
   async getStats() {

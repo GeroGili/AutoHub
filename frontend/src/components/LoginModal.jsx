@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import {
   Lock, User, Mail, Phone, Eye, EyeOff, Shield,
-  Building2, Wrench, Truck, AlertOctagon, CheckCircle2, ArrowRight, X
+  Building2, Wrench, Truck, AlertOctagon, CheckCircle2, ArrowRight, X, KeyRound
 } from 'lucide-react';
 import { api } from '../api';
+import CambioPasswordModal from './CambioPasswordModal';
 
 const QUICK_USERS = [
   {
@@ -65,6 +66,8 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [showCambioPassword, setShowCambioPassword] = useState(false);
+  const [aviso, setAviso] = useState('');
 
   // Register fields
   const [regNombre, setRegNombre] = useState('');
@@ -202,6 +205,12 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
             </div>
           )}
 
+          {aviso && tab === 'login' && (
+            <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold rounded-xl flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 flex-shrink-0" /> {aviso}
+            </div>
+          )}
+
           {tab === 'login' ? (
             <>
               {/* Formulario Login */}
@@ -245,9 +254,18 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
-                  <span className="text-[11px] text-slate-400 mt-1 block">
-                    (Contraseña demo general: <strong className="text-slate-700">autohub123</strong>)
-                  </span>
+                  <div className="flex items-center justify-between gap-2 mt-1">
+                    <span className="text-[11px] text-slate-400">
+                      (Contraseña demo general: <strong className="text-slate-700">autohub123</strong>)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => { setError(''); setAviso(''); setShowCambioPassword(true); }}
+                      className="text-[11px] font-bold text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 whitespace-nowrap"
+                    >
+                      <KeyRound className="w-3 h-3" /> ¿Querés cambiar tu contraseña?
+                    </button>
+                  </div>
                 </div>
 
                 <button
@@ -385,6 +403,20 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
         </div>
 
       </div>
+
+      {showCambioPassword && (
+        <CambioPasswordModal
+          emailInicial={email}
+          onClose={() => setShowCambioPassword(false)}
+          onSuccess={({ email: nuevoEmail, password: nuevaPassword }) => {
+            setShowCambioPassword(false);
+            setEmail(nuevoEmail);
+            setPassword(nuevaPassword);
+            setError('');
+            setAviso('Contraseña actualizada. Ya podés ingresar con la nueva.');
+          }}
+        />
+      )}
     </div>
   );
 }

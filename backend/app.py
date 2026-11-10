@@ -119,6 +119,30 @@ def create_app():
         #     'token': f'autohub_token_{user.id}_{int(datetime.utcnow().timestamp())}',
         #     'user': user.to_dict()})
 
+    @app.route('/api/auth/cambiar-password', methods=['POST'])
+    def auth_cambiar_password():
+        data = request.json or {}
+        email = (data.get('email') or '').strip().lower()
+        password_actual = data.get('password_actual') or ''
+        password_nueva = data.get('password_nueva') or ''
+
+        if not email or not password_actual or not password_nueva:
+            return jsonify({'error': 'Completá el email, la contraseña actual y la nueva contraseña.'}), 400
+
+        user = User.query.filter(db.func.lower(User.email) == email).first()
+        # Mismo mensaje si el email no existe o la clave es incorrecta: no revelamos qué emails están registrados
+        if not user or not user.check_password(password_actual):
+            return jsonify({'error': 'Email o contraseña actual incorrectos.'}), 401
+
+        if len(password_nueva) < 8:
+            return jsonify({'error': 'La nueva contraseña debe tener al menos 8 caracteres.'}), 400
+        if password_nueva == password_actual:
+            return jsonify({'error': 'La nueva contraseña debe ser distinta de la actual.'}), 400
+
+        user.set_password(password_nueva)
+        db.session.commit()
+        return jsonify({'success': True, 'message': 'Contraseña actualizada correctamente.'})
+
     @app.route('/api/auth/register', methods=['POST'])
     def auth_register():
         data = request.json or {}

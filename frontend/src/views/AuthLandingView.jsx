@@ -5,6 +5,7 @@ import {
   ArrowRight, ShieldCheck, KeyRound, Sparkles, Check
 } from 'lucide-react';
 import { api } from '../api';
+import CambioPasswordModal from '../components/CambioPasswordModal';
 
 const QUICK_USERS = [
   {
@@ -66,6 +67,8 @@ export default function AuthLandingView({ onLoginSuccess, onExploreCompetitors }
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [showCambioPassword, setShowCambioPassword] = useState(false);
+  const [aviso, setAviso] = useState('');
 
   // Register fields
   const [regNombre, setRegNombre] = useState('');
@@ -259,6 +262,12 @@ export default function AuthLandingView({ onLoginSuccess, onExploreCompetitors }
                 </div>
               )}
 
+              {aviso && tab === 'login' && (
+                <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold rounded-xl flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 flex-shrink-0" /> {aviso}
+                </div>
+              )}
+
               {tab === 'login' ? (
                 <form onSubmit={handleManualLogin} className="space-y-4">
                   <div>
@@ -298,6 +307,15 @@ export default function AuthLandingView({ onLoginSuccess, onExploreCompetitors }
                         className="absolute right-3.5 top-3 text-slate-400 hover:text-slate-600"
                       >
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                    <div className="flex justify-end mt-1.5">
+                      <button
+                        type="button"
+                        onClick={() => { setError(''); setAviso(''); setShowCambioPassword(true); }}
+                        className="text-[11px] font-bold text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1"
+                      >
+                        <KeyRound className="w-3 h-3" /> ¿Querés cambiar tu contraseña?
                       </button>
                     </div>
                   </div>
@@ -489,6 +507,20 @@ export default function AuthLandingView({ onLoginSuccess, onExploreCompetitors }
           })}
         </div>
       </div>
+
+      {showCambioPassword && (
+        <CambioPasswordModal
+          emailInicial={email}
+          onClose={() => setShowCambioPassword(false)}
+          onSuccess={({ email: nuevoEmail, password: nuevaPassword }) => {
+            setShowCambioPassword(false);
+            setEmail(nuevoEmail);
+            setPassword(nuevaPassword);
+            setError('');
+            setAviso('Contraseña actualizada. Ya podés ingresar con la nueva.');
+          }}
+        />
+      )}
 
     </div>
   );
