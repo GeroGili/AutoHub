@@ -18,15 +18,19 @@ export default function VehiclesModal({ currentUser, onClose, onSuccess }) {
     e.preventDefault();
     setError('');
 
-    if (currentUser && currentUser.rol !== 'propietario') {
-      setError(`Acceso restringido: Tu cuenta tiene rol "${currentUser.rol}". Solo los usuarios con rol Propietario pueden registrar vehículos a su nombre.`);
+  if (!currentUser?.id) {
+      setError('No se pudo identificar al usuario. Cerrá sesión e ingresá nuevamente.');
       return;
-    }
+  }
+  if (currentUser.rol !== 'propietario') {
+      setError(Acceso restringido: Tu cuenta tiene rol "${currentUser.rol}". Solo los propietarios pueden registrar vehículos.);
+      return;
+  }
 
     try {
       setLoading(true);
       const res = await api.addVehiculo({
-        propietario_id: currentUser?.id || 1,
+        propietario_id: currentUser?.id,
         marca,
         modelo,
         patente: patente.toUpperCase(),

@@ -42,7 +42,7 @@ export default function PropietarioView({ currentUser, onOpenSos }) {
 
   const refreshAsistencias = async () => {
     try {
-      const aData = await api.getAsistencias(null, currentUser?.id || 1);
+   const aData = currentUser?.id ? await api.getAsistencias(null, currentUser.id) : [];
       if (Array.isArray(aData)) setAsistencias(aData);
     } catch (err) {
       console.error(err);
@@ -50,24 +50,31 @@ export default function PropietarioView({ currentUser, onOpenSos }) {
   };
 
   const loadData = async () => {
-    try {
-      setLoading(true);
-      const ownerId = currentUser?.id || 1;
-      const [vData, pData, aData, tData] = await Promise.all([
-        api.getVehiculos(ownerId),
-        api.getPresupuestos(null, ownerId),
-        api.getAsistencias(null, ownerId),
-        api.getTalleres()
-      ]);
-      setVehiculos(vData);
-      setPresupuestos(pData);
-      setAsistencias(aData);
-      setTalleres(tData);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
+  if (!currentUser?.id) {
+    setVehiculos([]);
+    setPresupuestos([]);
+    setAsistencias([]);
+    setLoading(false);
+    return;
+  }
+  try {
+    setLoading(true);
+    const ownerId = currentUser.id;
+    const [vData, pData, aData, tData] = await Promise.all([
+      api.getVehiculos(ownerId),
+      api.getPresupuestos(null, ownerId),
+      api.getAsistencias(null, ownerId),
+      api.getTalleres()
+    ]);
+    setVehiculos(vData);
+    setPresupuestos(pData);
+    setAsistencias(aData);
+    setTalleres(tData);
+  } catch (err) {
+    console.error(err);
+  } finally {
+    setLoading(false);
+  }
   };
 
   const handleUpdateKm = async (id) => {
@@ -446,13 +453,14 @@ export default function PropietarioView({ currentUser, onOpenSos }) {
       )}
 
       {showAddVehicle && (
-        <VehiclesModal
-          onClose={() => setShowAddVehicle(false)}
-          onSuccess={() => {
-            loadData();
-            setShowAddVehicle(false);
-          }}
-        />
+          <VehiclesModal
+              currentUser={currentUser}
+              onClose={() => setShowAddVehicle(false)}
+              onSuccess={() => {
+                  loadData();
+                  setShowAddVehicle(false);
+              }}
+          />
       )}
 
       {showQuoteModal && (
