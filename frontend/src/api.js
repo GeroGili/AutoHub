@@ -105,6 +105,28 @@ export const api = {
     return res.json();
   },
 
+  // Notificaciones de Mantenimiento
+  async getNotificacionesMantenimiento(usuarioId) {
+    const res = await fetch(`${BASE_URL}/notificaciones-mantenimiento?usuario_id=${usuarioId}`);
+    if (!res.ok) throw new Error('No se pudieron obtener las notificaciones');
+    return res.json();
+  },
+  async confirmarNotificacionesMantenimiento(usuarioId, vehiculoId, mantenimientoIds) {
+    const res = await fetch(`${BASE_URL}/notificaciones-mantenimiento/realizado`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        usuario_id: usuarioId,
+        vehiculo_id: vehiculoId,
+        mantenimiento_ids: mantenimientoIds
+      })
+    });
+    if (!res.ok) throw new Error('No se pudo confirmar la notificación');
+    return res.json();
+  },
+
+
+
   // Presupuestos
   async getPresupuestos(tallerId = null, propietarioId = null) {
     let params = [];
