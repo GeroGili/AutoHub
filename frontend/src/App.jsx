@@ -91,7 +91,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800">
-      
+
       {/* Top Navigation Bar with Role Switcher & Login Status */}
       <Navbar
         currentRole={currentRole}
@@ -163,8 +163,8 @@ export default function App() {
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
             <div className="md:col-span-2 space-y-3">
               <div className="flex items-center gap-2">
-                <span className="text-xl font-black text-white">Car</span>
-                <span className="text-xl font-black text-red-500">SOS</span>
+                <span className="text-xl font-black text-white">Auto</span>
+                <span className="text-xl font-black text-blue-500">Hub</span>
                 <span className="text-[10px] bg-red-950 text-red-400 font-extrabold px-1.5 py-0.5 rounded border border-red-800">
                   ACCESO PROTEGIDO
                 </span>
@@ -196,8 +196,8 @@ export default function App() {
                   <div className="text-slate-300">
                     <div>Logueado como: <strong className="text-white">{currentUser.nombre_completo}</strong></div>
                     <div className="text-[11px] text-blue-400">Rol: {currentUser.rol}</div>
-                    <button 
-                      onClick={handleLogout} 
+                    <button
+                      onClick={handleLogout}
                       className="mt-2 text-red-400 hover:text-red-300 font-bold block"
                     >
                       Cerrar Sesión
@@ -214,7 +214,7 @@ export default function App() {
 
           <div className="pt-6 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-500">
             <div>
-              © 2026 AutoHub Inc. Todos los derechos reservados.
+              © 2026 AutoHub.
             </div>
             <div className="flex items-center gap-4">
               <span className="flex items-center gap-1"><HeartHandshake className="w-3.5 h-3.5 text-red-500" /> Seguridad, Privacidad y Trazabilidad Vial</span>
