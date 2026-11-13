@@ -157,8 +157,8 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="text-xl font-black">Car</span>
-                <span className="text-xl font-black text-red-500">SOS</span>
+                <span className="text-xl font-black">Auto</span>
+                <span className="text-xl font-black text-blue-500">Hub</span>
                 <span className="text-[10px] bg-red-950 text-red-400 font-extrabold px-1.5 py-0.5 rounded ml-1 border border-red-800">
                   AUTENTICACIÓN
                 </span>
@@ -181,8 +181,8 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
           <button
             onClick={() => { setTab('login'); setError(''); }}
             className={`flex-1 py-3 text-xs font-bold transition-colors border-b-2 ${tab === 'login'
-                ? 'border-blue-600 text-blue-600 bg-white'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+              ? 'border-blue-600 text-blue-600 bg-white'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
               }`}
           >
             Iniciar Sesión
@@ -190,8 +190,8 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
           <button
             onClick={() => { setTab('register'); setError(''); }}
             className={`flex-1 py-3 text-xs font-bold transition-colors border-b-2 ${tab === 'register'
-                ? 'border-blue-600 text-blue-600 bg-white'
-                : 'border-transparent text-slate-500 hover:text-slate-800'
+              ? 'border-blue-600 text-blue-600 bg-white'
+              : 'border-transparent text-slate-500 hover:text-slate-800'
               }`}
           >
             Crear Cuenta Nueva
