@@ -4,6 +4,7 @@ from datetime import datetime
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from sqlalchemy import inspect, text
+from sqlalchemy.pool import NullPool
 from models import (
     db, User, Taller, ProveedorAsistencia, Vehiculo,
     Mantenimiento, NotificacionMantenimiento, Presupuesto, OrdenTrabajo,
@@ -35,11 +36,7 @@ def create_app():
             cloud_db_url = cloud_db_url.replace('postgres://', 'postgresql://', 1)
         app.config['SQLALCHEMY_DATABASE_URI'] = cloud_db_url
         app.config['SQLALCHEMY_ENGINE_OPTIONS'] = {
-            'pool_size': 1,
-            'max_overflow': 0,
-            'pool_timeout': 10,
-            'pool_recycle': 120,
-            'pool_pre_ping': True
+            'poolclass': NullPool
         }
     else:
         db_path = os.path.join(os.path.abspath(os.path.dirname(__file__)), 'autohub.db')
@@ -47,31 +44,39 @@ def create_app():
     app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
     db.init_app(app)
 
+    @app.teardown_appcontext
+    def shutdown_session(exception=None):
+        db.session.remove()
+
     # La base de datos se administra desde Supabase.
     # No modificar las tablas automáticamente al iniciar.
 
     # ------------------ AUTENTICACIÓN (LOGIN & REGISTRO) ------------------
     @app.route('/api/auth/login', methods=['POST'])
     def auth_login():
-        data = request.json or {}
-        email = (data.get('email') or '').strip().lower()
-        password = data.get('password', '')
+        try:
+            data = request.json or {}
+            email = (data.get('email') or '').strip().lower()
+            password = data.get('password', '')
 
-        if not email or not password:
-            return jsonify({'error': 'Debe ingresar email y contraseña'}), 400
+            if not email or not password:
+                return jsonify({'error': 'Debe ingresar email y contraseña'}), 400
 
-        user = User.query.filter_by(email=email).first()
+            user = User.query.filter(db.func.lower(User.email) == email).first()
 
-        if not user or not user.check_password(password):
-            return jsonify({'error': 'Credenciales inválidas. Verifique email y contraseña.'}), 401
+            if not user or not user.check_password(password):
+                return jsonify({'error': 'Credenciales inválidas. Verifique email y contraseña.'}), 401
 
-        # Return user details and simulated auth token
-        return jsonify({
-            'success': True,
-            'message': f'Bienvenido {user.nombre_completo}',
-            'token': f'autohub_token_{user.id}_{int(datetime.utcnow().timestamp())}',
-            'user': user.to_dict()
-        })
+            # Return user details and simulated auth token
+            return jsonify({
+                'success': True,
+                'message': f'Bienvenido {user.nombre_completo}',
+                'token': f'autohub_token_{user.id}_{int(datetime.utcnow().timestamp())}',
+                'user': user.to_dict()
+            })
+        except Exception as e:
+            db.session.rollback()
+            return jsonify({'error': f'Error en el servidor al iniciar sesión: {str(e)}'}), 500
 
     # ── GOOGLE OAUTH ─────────────────────────────────────────────────────────────
     # ESTADO: PENDIENTE DE ACTIVACIÓN
@@ -177,7 +182,8 @@ def create_app():
             email=email,
             telefono=telefono,
             rol=rol,
-            avatar=None
+            avatar=None,
+            fecha_creacion=datetime.utcnow()
         )
         nuevo_user.set_password(password)
 
@@ -887,7 +893,8 @@ def create_app():
             telefono=admin_telefono,
             rol='admin_taller',
             taller_id=nuevo_t.id,
-            avatar=None
+            avatar=None,
+            fecha_creacion=datetime.utcnow()
         )
         nuevo_admin.set_password(admin_password)
         db.session.add(nuevo_admin)

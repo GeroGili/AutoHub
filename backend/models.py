@@ -28,6 +28,13 @@ class User(db.Model):
         return check_password_hash(self.password_hash, password)
 
     def to_dict(self):
+        fecha_str = None
+        if self.fecha_creacion:
+            fecha_str = (
+                self.fecha_creacion.strftime('%Y-%m-%d %H:%M')
+                if hasattr(self.fecha_creacion, 'strftime')
+                else str(self.fecha_creacion)
+            )
         return {
             'id': self.id,
             'username': self.username,
@@ -38,7 +45,7 @@ class User(db.Model):
             'taller_id': self.taller_id,
             'proveedor_id': self.proveedor_id,
             'avatar': self.avatar,
-            'fecha_creacion': self.fecha_creacion.strftime('%Y-%m-%d %H:%M') if self.fecha_creacion else None
+            'fecha_creacion': fecha_str
         }
 
 class Taller(db.Model):
@@ -58,7 +65,10 @@ class Taller(db.Model):
     longitud = db.Column(db.Float, default=-58.3816)
 
     def to_dict(self):
-        admin_user = User.query.filter_by(taller_id=self.id, rol='admin_taller').first()
+        try:
+            admin_user = User.query.filter_by(taller_id=self.id, rol='admin_taller').first()
+        except Exception:
+            admin_user = None
         return {
             'id': self.id,
             'nombre': self.nombre,
