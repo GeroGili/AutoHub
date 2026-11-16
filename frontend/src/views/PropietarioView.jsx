@@ -10,6 +10,7 @@ import QuoteModal from '../components/QuoteModal';
 import VehiclesModal from '../components/VehiclesModal';
 import RateModal from '../components/RateModal';
 import SosTrackingModal from '../components/SosTrackingModal';
+import MapaEstablecimientos from '../components/MapaEstablecimientos';
 
 export default function PropietarioView({ currentUser, onOpenSos }) {
   const [vehiculos, setVehiculos] = useState([]);
@@ -479,6 +480,9 @@ export default function PropietarioView({ currentUser, onOpenSos }) {
           </div>
         )}
       </div>
+
+      {/* Mapa de establecimientos aprobados */}
+      <MapaEstablecimientos talleres={talleres} onPedirPresupuesto={() => setShowQuoteModal(true)} />
 
       {/* Sección 3: Calificar Talleres y Asistencias */}
       <div className="bg-slate-900 text-white rounded-2xl p-6 shadow-md flex flex-col sm:flex-row items-center justify-between gap-4">
