@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Building2, Wrench, Package, FileText, CheckCircle2, Clock, 
-  AlertTriangle, Plus, Search, DollarSign, UserCheck, ChevronRight, Eye, ShieldAlert
+  AlertTriangle, Plus, Search, DollarSign, UserCheck, ChevronRight, Eye, EyeOff, ShieldAlert, Users, Mail, Phone, Lock
 } from 'lucide-react';
 import { api } from '../api';
 import HistorialModal from '../components/HistorialModal';
@@ -23,6 +23,18 @@ export default function AdminTallerView({ currentUser }) {
   const [selectedHistorialId, setSelectedHistorialId] = useState(null);
   const [showNewOrdenModal, setShowNewOrdenModal] = useState(false);
   const [showNewRepuestoModal, setShowNewRepuestoModal] = useState(false);
+  const [showNewMecanicoModal, setShowNewMecanicoModal] = useState(false);
+
+  // Form New Mecanico
+  const [mecNombre, setMecNombre] = useState('');
+  const [mecUsername, setMecUsername] = useState('');
+  const [mecEmail, setMecEmail] = useState('');
+  const [mecTelefono, setMecTelefono] = useState('');
+  const [mecPassword, setMecPassword] = useState('autohub123');
+  const [showMecPass, setShowMecPass] = useState(false);
+  const [mecError, setMecError] = useState('');
+  const [mecLoading, setMecLoading] = useState(false);
+  const [mecExito, setMecExito] = useState('');
 
   // Form New Orden
   const [newOrdenVehiculoId, setNewOrdenVehiculoId] = useState('');
@@ -60,7 +72,7 @@ export default function AdminTallerView({ currentUser }) {
         api.getPresupuestos(tallerId),
         api.getInventario(tallerId),
         api.getVehiculos(),
-        api.getUsers('mecanico'),
+        api.getUsers('mecanico', tallerId),
         api.getTalleres()
       ]);
       setOrdenes(oData);
@@ -156,6 +168,39 @@ export default function AdminTallerView({ currentUser }) {
       loadData();
     } catch (err) {
       console.error(err);
+    }
+  };
+
+  const handleCreateMecanico = async (e) => {
+    e.preventDefault();
+    setMecError('');
+    try {
+      setMecLoading(true);
+      const res = await api.addMecanico({
+        admin_user_id: currentUser?.id || 2,
+        nombre_completo: mecNombre,
+        username: mecUsername,
+        email: mecEmail,
+        telefono: mecTelefono,
+        password: mecPassword
+      });
+      if (res.error) {
+        setMecError(res.error);
+        return;
+      }
+      setShowNewMecanicoModal(false);
+      setMecNombre('');
+      setMecUsername('');
+      setMecEmail('');
+      setMecTelefono('');
+      setMecPassword('autohub123');
+      setMecExito(`Mecánico "${res.nombre_completo}" (@${res.username}) dado de alta y vinculado a ${nombreTaller} (ID #${tallerId}).`);
+      loadData();
+    } catch (err) {
+      console.error(err);
+      setMecError('Error de conexión al intentar registrar el mecánico.');
+    } finally {
+      setMecLoading(false);
     }
   };
 
@@ -261,6 +306,16 @@ export default function AdminTallerView({ currentUser }) {
           }`}
         >
           <Search className="w-4 h-4" /> Trazabilidad Vehicular Clientes
+        </button>
+        <button
+          onClick={() => setActiveTab('mecanicos')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+            activeTab === 'mecanicos'
+              ? 'bg-blue-600 text-white shadow-md'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          <Users className="w-4 h-4" /> Mecánicos del Taller ({mecanicos.length})
         </button>
       </div>
 
@@ -582,6 +637,73 @@ export default function AdminTallerView({ currentUser }) {
         </div>
       )}
 
+      {/* TAB 5: EQUIPO DE MECÁNICOS DEL TALLER */}
+      {activeTab === 'mecanicos' && (
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">Equipo Técnico de Mecánicos ({nombreTaller})</h2>
+              <p className="text-xs text-slate-500">
+                Los mecánicos dados de alta desde aquí se vinculan automáticamente al taller ID #{tallerId}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => { setMecError(''); setMecExito(''); setShowNewMecanicoModal(true); }}
+              className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-md transition-colors"
+            >
+              <Plus className="w-4 h-4" /> Dar de Alta Mecánico
+            </button>
+          </div>
+
+          {mecExito && (
+            <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold rounded-xl flex items-center justify-between">
+              <span>✓ {mecExito}</span>
+              <button onClick={() => setMecExito('')} className="text-emerald-600 hover:text-emerald-900 font-black">✕</button>
+            </div>
+          )}
+
+          {mecanicos.length === 0 ? (
+            <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-slate-400 text-xs">
+              Aún no hay mecánicos registrados en este taller. Usá el botón &ldquo;+ Dar de Alta Mecánico&rdquo; para agregar el primero.
+            </div>
+          ) : (
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase">
+                  <tr>
+                    <th className="p-3.5">ID</th>
+                    <th className="p-3.5">Nombre Completo</th>
+                    <th className="p-3.5">Usuario</th>
+                    <th className="p-3.5">Email de Acceso</th>
+                    <th className="p-3.5">Teléfono</th>
+                    <th className="p-3.5">Taller Asignado</th>
+                    <th className="p-3.5">Fecha de Alta</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {mecanicos.map((m) => (
+                    <tr key={m.id} className="hover:bg-slate-50/70">
+                      <td className="p-3.5 font-mono font-bold text-slate-500">#{m.id}</td>
+                      <td className="p-3.5 font-bold text-slate-900">{m.nombre_completo}</td>
+                      <td className="p-3.5 font-mono text-blue-700 font-semibold">@{m.username}</td>
+                      <td className="p-3.5 text-slate-600">{m.email}</td>
+                      <td className="p-3.5 text-slate-600">{m.telefono || 'Sin informar'}</td>
+                      <td className="p-3.5">
+                        <span className="bg-blue-50 text-blue-700 border border-blue-200 font-bold px-2.5 py-0.5 rounded-full text-[11px]">
+                          {nombreTaller} (ID #{m.taller_id})
+                        </span>
+                      </td>
+                      <td className="p-3.5 text-slate-400 font-mono text-[11px]">{m.fecha_creacion || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Modal Historial */}
       {selectedHistorialId && (
         <HistorialModal
@@ -791,6 +913,145 @@ export default function AdminTallerView({ currentUser }) {
                   className="w-2/3 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow"
                 >
                   Guardar en Inventario
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Nuevo Mecánico del Taller */}
+      {showNewMecanicoModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+            <div className="bg-slate-900 text-white p-5 flex justify-between items-center">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center text-amber-400">
+                  <Wrench className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-base leading-tight">Dar de Alta Mecánico</h3>
+                  <p className="text-[11px] text-slate-400">
+                    Se asignará a {nombreTaller} (ID #{tallerId})
+                  </p>
+                </div>
+              </div>
+              <button onClick={() => setShowNewMecanicoModal(false)} className="text-slate-400 hover:text-white">✕</button>
+            </div>
+
+            <form onSubmit={handleCreateMecanico} className="p-6 space-y-4">
+              {mecError && (
+                <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs font-bold rounded-xl">
+                  {mecError}
+                </div>
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  Nombre Completo *
+                </label>
+                <input
+                  type="text"
+                  placeholder="Ej: Lucas Gómez"
+                  value={mecNombre}
+                  onChange={(e) => setMecNombre(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                  required
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                    Usuario (Username) *
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Ej: mecanico_lucas"
+                    value={mecUsername}
+                    onChange={(e) => setMecUsername(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono font-semibold focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                    Teléfono *
+                  </label>
+                  <div className="relative">
+                    <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                    <input
+                      type="text"
+                      placeholder="+54 11 6789-0123"
+                      value={mecTelefono}
+                      onChange={(e) => setMecTelefono(e.target.value)}
+                      className="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                      required
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  Email de Inicio de Sesión *
+                </label>
+                <div className="relative">
+                  <Mail className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                  <input
+                    type="email"
+                    placeholder="lucas.mecanica@tallersanmartin.com.ar"
+                    value={mecEmail}
+                    onChange={(e) => setMecEmail(e.target.value)}
+                    className="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    required
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  Contraseña Inicial *
+                </label>
+                <div className="relative">
+                  <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                  <input
+                    type={showMecPass ? 'text' : 'password'}
+                    placeholder="Contraseña de acceso"
+                    value={mecPassword}
+                    onChange={(e) => setMecPassword(e.target.value)}
+                    className="w-full pl-8 pr-9 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowMecPass(!showMecPass)}
+                    className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-600"
+                  >
+                    {showMecPass ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                  </button>
+                </div>
+              </div>
+
+              <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-[11px] text-blue-900 flex items-center justify-between">
+                <span>Rol: <strong>mecanico</strong></span>
+                <span>Taller asignado: <strong>#{tallerId} ({nombreTaller})</strong></span>
+              </div>
+
+              <div className="pt-2 flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowNewMecanicoModal(false)}
+                  className="w-1/3 py-2.5 border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={mecLoading}
+                  className="w-2/3 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow disabled:opacity-50"
+                >
+                  {mecLoading ? 'Guardando...' : 'Registrar Mecánico'}
                 </button>
               </div>
             </form>

@@ -344,7 +344,6 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold"
                   >
                     <option value="propietario">Propietario de Vehículo</option>
-                    <option value="mecanico">Mecánico</option>
                     <option value="provedor_asistencia">Auxilio / Grúa</option>
                   </select>
                 </div>

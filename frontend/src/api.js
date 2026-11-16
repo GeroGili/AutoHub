@@ -49,9 +49,20 @@ export const api = {
   },
 
   // Users
-  async getUsers(rol = null) {
-    const url = rol ? `${BASE_URL}/users?rol=${rol}` : `${BASE_URL}/users`;
+  async getUsers(rol = null, tallerId = null) {
+    let params = [];
+    if (rol) params.push(`rol=${rol}`);
+    if (tallerId) params.push(`taller_id=${tallerId}`);
+    const url = `${BASE_URL}/users${params.length ? '?' + params.join('&') : ''}`;
     const res = await fetch(url);
+    return res.json();
+  },
+  async addMecanico(data) {
+    const res = await fetch(`${BASE_URL}/mecanicos`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
     return res.json();
   },
 

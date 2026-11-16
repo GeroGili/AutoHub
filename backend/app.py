@@ -162,6 +162,8 @@ def create_app():
 
         if rol == 'admin_taller':
             return jsonify({'error': 'El alta de talleres mecánicos y sus administradores la realiza exclusivamente el Super Administrador.'}), 403
+        if rol == 'mecanico':
+            return jsonify({'error': 'El alta de mecánicos la realiza exclusivamente el Administrador de cada Taller.'}), 403
 
         if User.query.filter_by(username=username).first():
             return jsonify({'error': f'El nombre de usuario "{username}" ya está registrado'}), 400
@@ -204,11 +206,57 @@ def create_app():
     @app.route('/api/users', methods=['GET'])
     def get_users():
         rol = request.args.get('rol')
+        taller_id = request.args.get('taller_id', type=int)
         query = User.query
         if rol:
             query = query.filter_by(rol=rol)
+        if taller_id:
+            query = query.filter_by(taller_id=taller_id)
         users = query.all()
         return jsonify([u.to_dict() for u in users])
+
+    @app.route('/api/mecanicos', methods=['POST'])
+    def add_mecanico():
+        data = request.json or {}
+        admin_user_id = data.get('admin_user_id')
+        admin_user = db.session.get(User, int(admin_user_id)) if admin_user_id else None
+
+        if not admin_user or admin_user.rol != 'admin_taller':
+            return jsonify({'error': 'Acceso denegado: Solo el Administrador de un Taller puede crear mecánicos para su propio taller.'}), 403
+
+        taller_id = admin_user.taller_id or 1
+
+        username = (data.get('username') or '').strip()
+        nombre_completo = (data.get('nombre_completo') or '').strip()
+        email = (data.get('email') or '').strip().lower()
+        telefono = (data.get('telefono') or '').strip()
+        password = data.get('password') or ''
+
+        if not username or not nombre_completo or not email or not password:
+            return jsonify({'error': 'Nombre completo, usuario, email y contraseña son obligatorios.'}), 400
+
+        if User.query.filter(db.func.lower(User.username) == username.lower()).first():
+            return jsonify({'error': f'El nombre de usuario "{username}" ya está registrado.'}), 400
+
+        if User.query.filter(db.func.lower(User.email) == email).first():
+            return jsonify({'error': f'El email "{email}" ya está registrado.'}), 400
+
+        nuevo_mecanico = User(
+            username=username,
+            nombre_completo=nombre_completo,
+            email=email,
+            telefono=telefono,
+            rol='mecanico',
+            taller_id=taller_id,
+            proveedor_id=None,
+            avatar=None,
+            fecha_creacion=datetime.utcnow()
+        )
+        nuevo_mecanico.set_password(password)
+        db.session.add(nuevo_mecanico)
+        db.session.commit()
+
+        return jsonify(nuevo_mecanico.to_dict()), 201
 
     @app.route('/api/users/<int:user_id>', methods=['GET'])
     def get_user(user_id):

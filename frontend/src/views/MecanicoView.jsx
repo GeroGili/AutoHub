@@ -12,6 +12,7 @@ export default function MecanicoView({ currentUser }) {
   const [diagnostico, setDiagnostico] = useState('');
   const [repuestosUsados, setRepuestosUsados] = useState('');
   const [estado, setEstado] = useState('');
+  const [tallerActual, setTallerActual] = useState(null);
 
   const tallerId = currentUser?.taller_id || 1;
 
@@ -22,12 +23,16 @@ export default function MecanicoView({ currentUser }) {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [oData, iData] = await Promise.all([
+      const [oData, iData, tData] = await Promise.all([
         api.getOrdenes(tallerId),
-        api.getInventario(tallerId)
+        api.getInventario(tallerId),
+        api.getTalleres()
       ]);
       setOrdenes(oData);
       setInventario(iData);
+      if (Array.isArray(tData)) {
+        setTallerActual(tData.find((t) => t.id === tallerId) || tData[0] || null);
+      }
       if (oData.length > 0 && !selectedOrden) {
         selectOrder(oData[0]);
       }
@@ -94,9 +99,13 @@ export default function MecanicoView({ currentUser }) {
               <span className="bg-amber-500/20 text-amber-300 text-xs font-bold px-2 py-0.5 rounded-full border border-amber-500/30">
                 Puesto de Taller & Rampa
               </span>
-              <span className="text-xs text-slate-400">Taller Mecánico San Martín</span>
+              <span className="text-xs text-slate-400">
+                {tallerActual?.nombre || `Taller #${tallerId}`}
+              </span>
             </div>
-            <h1 className="text-2xl font-black mt-0.5">Lucas Gómez (Mecánico Especialista)</h1>
+            <h1 className="text-2xl font-black mt-0.5">
+              {currentUser?.nombre_completo || 'Mecánico'} (Mecánico Especialista)
+            </h1>
             <p className="text-xs text-slate-400">
               Gestión de diagnóstico técnico, tareas en curso e imputación de repuestos del stock.
             </p>

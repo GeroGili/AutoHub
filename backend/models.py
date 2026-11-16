@@ -37,7 +37,8 @@ class User(db.Model):
             'rol': self.rol,
             'taller_id': self.taller_id,
             'proveedor_id': self.proveedor_id,
-            'avatar': self.avatar
+            'avatar': self.avatar,
+            'fecha_creacion': self.fecha_creacion.strftime('%Y-%m-%d %H:%M') if self.fecha_creacion else None
         }
 
 class Taller(db.Model):
