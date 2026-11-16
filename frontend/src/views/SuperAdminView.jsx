@@ -1,15 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Shield, Building2, Star, Users, Car, CheckCircle, 
-  XCircle, AlertTriangle, Eye, Activity, Sparkles, Filter
+  XCircle, AlertTriangle, Eye, Activity, Sparkles, Filter, Plus
 } from 'lucide-react';
 import { api } from '../api';
+import CrearTallerModal from '../components/CrearTallerModal';
 
 export default function SuperAdminView() {
   const [stats, setStats] = useState(null);
   const [talleres, setTalleres] = useState([]);
   const [calificaciones, setCalificaciones] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [showCrearTallerModal, setShowCrearTallerModal] = useState(false);
+  const [mensajeExito, setMensajeExito] = useState('');
 
   useEffect(() => {
     loadData();
@@ -124,25 +127,42 @@ export default function SuperAdminView() {
 
       {/* Caso de Uso: GESTIONAR TALLERES */}
       <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-slate-100">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-100">
           <div>
             <h2 className="text-lg font-bold text-slate-900">
               Gestión y Habilitación de Talleres Mecánicos
             </h2>
             <p className="text-xs text-slate-500">
-              Autorización, verificación de CUIT y control de establecimientos en el ecosistema
+              Autorización, verificación de CUIT y creación de establecimientos con su usuario administrador
             </p>
           </div>
-          <span className="text-xs bg-slate-100 text-slate-700 px-3 py-1 rounded-xl font-bold">
-            Total Talleres: {talleres.length}
-          </span>
+          <div className="flex items-center gap-2.5">
+            <span className="text-xs bg-slate-100 text-slate-700 px-3 py-1.5 rounded-xl font-bold">
+              Total Talleres: {talleres.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => { setMensajeExito(''); setShowCrearTallerModal(true); }}
+              className="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs font-black shadow-md shadow-indigo-600/20 transition-all active:scale-95"
+            >
+              <Plus className="w-4 h-4" /> Dar de Alta Taller y Admin
+            </button>
+          </div>
         </div>
+
+        {mensajeExito && (
+          <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold rounded-xl flex items-center justify-between">
+            <span>✓ {mensajeExito}</span>
+            <button onClick={() => setMensajeExito('')} className="text-emerald-600 hover:text-emerald-900 font-black">✕</button>
+          </div>
+        )}
 
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider">
               <tr>
                 <th className="p-3.5">Nombre del Taller</th>
+                <th className="p-3.5">Administrador Asignado</th>
                 <th className="p-3.5">CUIT</th>
                 <th className="p-3.5">Especialidad</th>
                 <th className="p-3.5">Dirección / Teléfono</th>
@@ -154,7 +174,22 @@ export default function SuperAdminView() {
             <tbody className="divide-y divide-slate-100">
               {talleres.map((t) => (
                 <tr key={t.id} className="hover:bg-slate-50/70 transition-colors">
-                  <td className="p-3.5 font-bold text-slate-900">{t.nombre}</td>
+                  <td className="p-3.5">
+                    <div className="font-bold text-slate-900">{t.nombre}</div>
+                    <div className="text-[10px] text-slate-400">{t.horario_atencion}</div>
+                  </td>
+                  <td className="p-3.5">
+                    {t.admin_usuario ? (
+                      <div>
+                        <div className="font-bold text-indigo-900">{t.admin_usuario.nombre_completo}</div>
+                        <div className="text-[10px] text-slate-500 font-mono">
+                          @{t.admin_usuario.username} • {t.admin_usuario.email}
+                        </div>
+                      </div>
+                    ) : (
+                      <span className="text-[11px] text-slate-400 italic">Sin admin asignado</span>
+                    )}
+                  </td>
                   <td className="p-3.5 font-mono text-slate-600">{t.cuit || 'N/A'}</td>
                   <td className="p-3.5 text-slate-700">{t.especialidad}</td>
                   <td className="p-3.5 text-slate-500">
@@ -258,6 +293,19 @@ export default function SuperAdminView() {
           ))}
         </div>
       </div>
+
+      {showCrearTallerModal && (
+        <CrearTallerModal
+          onClose={() => setShowCrearTallerModal(false)}
+          onSuccess={(nuevoTaller) => {
+            setShowCrearTallerModal(false);
+            setMensajeExito(
+              `Taller "${nuevoTaller.nombre}" creado con éxito junto a su administrador (${nuevoTaller.admin_usuario?.email || 'asignado'}).`
+            );
+            loadData();
+          }}
+        />
+      )}
 
     </div>
   );

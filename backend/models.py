@@ -57,6 +57,7 @@ class Taller(db.Model):
     longitud = db.Column(db.Float, default=-58.3816)
 
     def to_dict(self):
+        admin_user = User.query.filter_by(taller_id=self.id, rol='admin_taller').first()
         return {
             'id': self.id,
             'nombre': self.nombre,
@@ -66,11 +67,18 @@ class Taller(db.Model):
             'cuit': self.cuit,
             'especialidad': self.especialidad,
             'estado': self.estado,
-            'calificacion_promedio': round(self.calificacion_promedio, 1),
-            'total_calificaciones': self.total_calificaciones,
+            'calificacion_promedio': round(self.calificacion_promedio, 1) if self.calificacion_promedio is not None else 4.8,
+            'total_calificaciones': self.total_calificaciones if self.total_calificaciones is not None else 0,
             'horario_atencion': self.horario_atencion,
             'latitud': self.latitud,
-            'longitud': self.longitud
+            'longitud': self.longitud,
+            'admin_usuario': {
+                'id': admin_user.id,
+                'username': admin_user.username,
+                'nombre_completo': admin_user.nombre_completo,
+                'email': admin_user.email,
+                'telefono': admin_user.telefono
+            } if admin_user else None
         }
 
 class ProveedorAsistencia(db.Model):

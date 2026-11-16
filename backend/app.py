@@ -160,6 +160,9 @@ def create_app():
         if not username or not email or not password or not nombre:
             return jsonify({'error': 'Todos los campos obligatorios deben completarse'}), 400
 
+        if rol == 'admin_taller':
+            return jsonify({'error': 'El alta de talleres mecánicos y sus administradores la realiza exclusivamente el Super Administrador.'}), 403
+
         if User.query.filter_by(username=username).first():
             return jsonify({'error': f'El nombre de usuario "{username}" ya está registrado'}), 400
 
@@ -771,17 +774,77 @@ def create_app():
     @app.route('/api/talleres', methods=['POST'])
     def add_taller():
         data = request.json or {}
+        nombre = (data.get('nombre') or '').strip()
+        direccion = (data.get('direccion') or '').strip()
+        telefono = (data.get('telefono') or '').strip()
+        email = (data.get('email') or '').strip()
+
+        if not nombre or not direccion or not telefono or not email:
+            return jsonify({'error': 'Nombre, dirección, teléfono y email del taller son obligatorios.'}), 400
+
+        # Datos del usuario administrador del taller
+        admin_username = (data.get('admin_username') or '').strip()
+        admin_nombre = (data.get('admin_nombre') or '').strip()
+        admin_email = (data.get('admin_email') or '').strip().lower()
+        admin_password = data.get('admin_password') or ''
+        admin_telefono = (data.get('admin_telefono') or telefono).strip()
+
+        if not admin_username or not admin_nombre or not admin_email or not admin_password:
+            return jsonify({'error': 'Debés completar nombre, usuario, email y contraseña para el administrador del taller.'}), 400
+
+        if User.query.filter(db.func.lower(User.username) == admin_username.lower()).first():
+            return jsonify({'error': f'El nombre de usuario "{admin_username}" ya está en uso.'}), 400
+
+        if User.query.filter(db.func.lower(User.email) == admin_email).first():
+            return jsonify({'error': f'El email "{admin_email}" ya está registrado para otro usuario.'}), 400
+
+        try:
+            calif_prom = float(data.get('calificacion_promedio', 4.9))
+            calif_prom = max(1.0, min(5.0, calif_prom))
+        except (TypeError, ValueError):
+            calif_prom = 4.9
+
+        try:
+            total_calif = max(0, int(data.get('total_calificaciones', 0)))
+        except (TypeError, ValueError):
+            total_calif = 0
+
+        try:
+            lat = float(data.get('latitud', -34.6037))
+            lng = float(data.get('longitud', -58.3816))
+        except (TypeError, ValueError):
+            lat, lng = -34.6037, -58.3816
+
         nuevo_t = Taller(
-            nombre=data.get('nombre'),
-            direccion=data.get('direccion'),
-            telefono=data.get('telefono'),
-            email=data.get('email'),
-            cuit=data.get('cuit'),
-            especialidad=data.get('especialidad', 'Mecánica General'),
-            estado="pendiente" # Needs Super admin verification
+            nombre=nombre,
+            direccion=direccion,
+            telefono=telefono,
+            email=email,
+            cuit=(data.get('cuit') or '').strip(),
+            especialidad=(data.get('especialidad') or 'Mecánica General').strip(),
+            estado=data.get('estado', 'aprobado'),
+            calificacion_promedio=calif_prom,
+            total_calificaciones=total_calif,
+            horario_atencion=(data.get('horario_atencion') or 'Lun a Vie 08:00 - 18:30 / Sáb 08:30 - 13:00').strip(),
+            latitud=lat,
+            longitud=lng
         )
         db.session.add(nuevo_t)
+        db.session.flush()  # Genera nuevo_t.id antes de crear el usuario
+
+        nuevo_admin = User(
+            username=admin_username,
+            nombre_completo=admin_nombre,
+            email=admin_email,
+            telefono=admin_telefono,
+            rol='admin_taller',
+            taller_id=nuevo_t.id,
+            avatar=None
+        )
+        nuevo_admin.set_password(admin_password)
+        db.session.add(nuevo_admin)
         db.session.commit()
+
         return jsonify(nuevo_t.to_dict()), 201
 
     @app.route('/api/talleres/<int:t_id>', methods=['PUT'])

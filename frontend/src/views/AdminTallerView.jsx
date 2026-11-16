@@ -44,6 +44,7 @@ export default function AdminTallerView({ currentUser }) {
   const [quotingPresupuestoId, setQuotingPresupuestoId] = useState(null);
   const [quoteMonto, setQuoteMonto] = useState('');
   const [quoteDetalle, setQuoteDetalle] = useState('');
+  const [tallerActual, setTallerActual] = useState(null);
 
   const tallerId = currentUser?.taller_id || 1;
 
@@ -54,18 +55,23 @@ export default function AdminTallerView({ currentUser }) {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [oData, pData, iData, vData, uData] = await Promise.all([
+      const [oData, pData, iData, vData, uData, tData] = await Promise.all([
         api.getOrdenes(tallerId),
         api.getPresupuestos(tallerId),
         api.getInventario(tallerId),
         api.getVehiculos(),
-        api.getUsers('mecanico')
+        api.getUsers('mecanico'),
+        api.getTalleres()
       ]);
       setOrdenes(oData);
       setPresupuestos(pData);
       setInventario(iData);
       setVehiculos(vData);
       setMecanicos(uData);
+      if (Array.isArray(tData)) {
+        const encontrado = tData.find((t) => t.id === tallerId) || tData[0] || null;
+        setTallerActual(encontrado);
+      }
     } catch (err) {
       console.error(err);
     } finally {
@@ -79,7 +85,7 @@ export default function AdminTallerView({ currentUser }) {
 
     try {
       await api.addOrden({
-        taller_id: 1,
+        taller_id: tallerId,
         vehiculo_id: parseInt(newOrdenVehiculoId),
         mecanico_id: newOrdenMecanicoId ? parseInt(newOrdenMecanicoId) : null,
         descripcion_problema: newOrdenProblema,
@@ -135,7 +141,7 @@ export default function AdminTallerView({ currentUser }) {
     e.preventDefault();
     try {
       await api.addInventario({
-        taller_id: 1,
+        taller_id: tallerId,
         codigo: repCodigo,
         nombre: repNombre,
         categoria: repCategoria,
@@ -158,6 +164,15 @@ export default function AdminTallerView({ currentUser }) {
   const presupuestosPendientes = presupuestos.filter(p => p.estado === 'pendiente').length;
   const stockCritico = inventario.filter(i => i.stock_actual <= i.stock_minimo).length;
 
+  const nombreTaller = tallerActual?.nombre || 'Taller Mecánico';
+  const palabrasSignificativas = nombreTaller
+    .split(/\s+/)
+    .filter((w) => !['taller', 'mecánico', 'mecanico', 'de', 'del', 'la', 'el', 'y'].includes(w.toLowerCase()));
+  const siglasTaller = (palabrasSignificativas.length >= 2
+    ? palabrasSignificativas[0][0] + palabrasSignificativas[1][0]
+    : (palabrasSignificativas[0] || nombreTaller).slice(0, 2)
+  ).toUpperCase();
+
   return (
     <div className="space-y-6 pb-12">
       
@@ -165,18 +180,23 @@ export default function AdminTallerView({ currentUser }) {
       <div className="bg-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
           <div className="w-16 h-16 rounded-2xl bg-blue-600 flex items-center justify-center text-white font-black text-2xl shadow-lg shadow-blue-500/30">
-            SM
+            {siglasTaller}
           </div>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <span className="bg-blue-500/20 text-blue-300 text-xs font-bold px-2 py-0.5 rounded-full border border-blue-400/30">
-                Taller Oficial Verificado
+                {tallerActual?.estado === 'pendiente' ? 'Taller en Revisión' : 'Taller Oficial Verificado'}
               </span>
-              <span className="text-xs text-slate-400">CUIT: 30-71458921-8</span>
+              <span className="text-xs text-slate-400">CUIT: {tallerActual?.cuit || 'Sin informar'}</span>
+              {tallerActual?.especialidad && (
+                <span className="text-xs text-blue-300/80 hidden sm:inline">• {tallerActual.especialidad}</span>
+              )}
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black mt-1">Taller Mecánico San Martín</h1>
+            <h1 className="text-2xl sm:text-3xl font-black mt-1">{nombreTaller}</h1>
             <p className="text-xs text-slate-300">
-              Admin: <strong>Martín Rodríguez</strong> • Av. San Martín 2850, CABA • Tel: +54 11 4522-8900
+              Admin: <strong>{currentUser?.nombre_completo || tallerActual?.admin_usuario?.nombre_completo || 'Administrador'}</strong>
+              {tallerActual?.direccion ? ` • ${tallerActual.direccion}` : ''}
+              {tallerActual?.telefono ? ` • Tel: ${tallerActual.telefono}` : ''}
             </p>
           </div>
         </div>
