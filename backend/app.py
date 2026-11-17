@@ -354,6 +354,8 @@ def create_app():
 
         timeline = []
         for m in mantenimientos:
+            taller_obj = db.session.get(Taller, m.taller_id) if m.taller_id else None
+            mec_m = User.query.filter_by(taller_id=m.taller_id, rol='mecanico').first() if m.taller_id else None
             timeline.append({
                 'id': f'm_{m.id}',
                 'tipo': 'Mantenimiento Preventivo',
@@ -362,24 +364,87 @@ def create_app():
                 'fecha': m.fecha,
                 'kilometraje': m.kilometraje,
                 'costo': m.costo,
-                'entidad': m.taller_nombre,
+                'entidad': taller_obj.nombre if taller_obj else m.taller_nombre,
                 'estado': 'Completado',
-                'icono': 'wrench'
+                'icono': 'wrench',
+                'mecanico_nombre': mec_m.nombre_completo if mec_m else 'Técnico de Service Oficial',
+                'detalles': {
+                    'codigo_referencia': f'SRV-2026-{m.id:04d}',
+                    'tipo_intervencion': m.tipo_servicio,
+                    'mecanico_nombre': mec_m.nombre_completo if mec_m else 'Técnico de Service Oficial',
+                    'mecanico_username': mec_m.username if mec_m else None,
+                    'mecanico_email': mec_m.email if mec_m else None,
+                    'mecanico_telefono': mec_m.telefono if mec_m else None,
+                    'taller_nombre': taller_obj.nombre if taller_obj else m.taller_nombre,
+                    'taller_direccion': taller_obj.direccion if taller_obj else None,
+                    'taller_telefono': taller_obj.telefono if taller_obj else None,
+                    'taller_cuit': taller_obj.cuit if taller_obj else None,
+                    'problema_reportado': f'Mantenimiento preventivo programado: {m.tipo_servicio}',
+                    'trabajo_realizado': m.descripcion or m.tipo_servicio,
+                    'repuestos_usados': 'Insumos y fluidos incluidos en el service preventivo',
+                    'kilometraje': m.kilometraje,
+                    'proximo_kilometraje': m.proximo_kilometraje,
+                    'costo_mano_obra': None,
+                    'costo_repuestos': None,
+                    'costo_total': m.costo,
+                    'estado': 'Completado',
+                    'fecha_ingreso': m.fecha,
+                    'fecha_estimada': 'Completado en el día',
+                    'fecha_finalizacion': m.fecha
+                }
             })
 
         for o in ordenes:
+            mec_o = o.mecanico
+            if not mec_o and o.taller_id:
+                mec_o = User.query.filter_by(taller_id=o.taller_id, rol='mecanico').first()
+            fecha_ing_str = (
+                o.fecha_ingreso.strftime('%Y-%m-%d')
+                if hasattr(o.fecha_ingreso, 'strftime')
+                else str(o.fecha_ingreso or 'N/A')
+            )
+            fecha_fin_str = (
+                o.fecha_finalizacion.strftime('%Y-%m-%d %H:%M')
+                if hasattr(o.fecha_finalizacion, 'strftime')
+                else (str(o.fecha_finalizacion) if o.fecha_finalizacion else None)
+            )
             timeline.append({
                 'id': f'o_{o.id}',
                 'tipo': 'Orden de Taller',
                 'titulo': f'Orden {o.numero_orden}',
                 'descripcion': f'Diagnóstico: {o.diagnostico or o.descripcion_problema}',
-                'fecha': o.fecha_ingreso.strftime('%Y-%m-%d') if o.fecha_ingreso else 'N/A',
+                'fecha': fecha_ing_str,
                 'kilometraje': None,
                 'costo': o.costo_total,
                 'entidad': o.taller.nombre if o.taller else 'Taller',
                 'estado': o.estado,
                 'repuestos': o.repuestos_usados,
-                'icono': 'tool'
+                'icono': 'tool',
+                'mecanico_nombre': mec_o.nombre_completo if mec_o else 'Sin asignar',
+                'detalles': {
+                    'codigo_referencia': o.numero_orden,
+                    'tipo_intervencion': 'Orden de Trabajo en Taller',
+                    'mecanico_nombre': mec_o.nombre_completo if mec_o else 'Sin asignar',
+                    'mecanico_username': mec_o.username if mec_o else None,
+                    'mecanico_email': mec_o.email if mec_o else None,
+                    'mecanico_telefono': mec_o.telefono if mec_o else None,
+                    'taller_nombre': o.taller.nombre if o.taller else 'Taller',
+                    'taller_direccion': o.taller.direccion if o.taller else None,
+                    'taller_telefono': o.taller.telefono if o.taller else None,
+                    'taller_cuit': o.taller.cuit if o.taller else None,
+                    'problema_reportado': o.descripcion_problema or 'Revisión técnica solicitada por el cliente',
+                    'trabajo_realizado': o.diagnostico or 'En revisión y diagnóstico técnico por el especialista',
+                    'repuestos_usados': o.repuestos_usados or 'Sin repuestos adicionales registrados',
+                    'kilometraje': v.kilometraje,
+                    'proximo_kilometraje': None,
+                    'costo_mano_obra': o.costo_mano_obra,
+                    'costo_repuestos': o.costo_repuestos,
+                    'costo_total': o.costo_total,
+                    'estado': o.estado,
+                    'fecha_ingreso': fecha_ing_str,
+                    'fecha_estimada': o.fecha_estimada,
+                    'fecha_finalizacion': fecha_fin_str
+                }
             })
 
         for a in asistencias:
