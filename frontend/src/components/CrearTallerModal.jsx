@@ -5,28 +5,43 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 
-export default function CrearTallerModal({ onClose, onSuccess }) {
+export default function CrearTallerModal({ tallerEditar = null, onClose, onSuccess }) {
+  const esEdicion = Boolean(tallerEditar);
+  const adminPrevio = tallerEditar?.admin_usuario || null;
+
   // Campos de la tabla public.talleres
-  const [nombre, setNombre] = useState('');
-  const [cuit, setCuit] = useState('');
-  const [especialidad, setEspecialidad] = useState('Inyección Electrónica, Frenos y Distribución');
-  const [direccion, setDireccion] = useState('');
-  const [telefono, setTelefono] = useState('');
-  const [email, setEmail] = useState('');
-  const [horarioAtencion, setHorarioAtencion] = useState('Lun a Vie 08:00 - 18:30 / Sáb 08:30 - 13:00');
-  const [estado, setEstado] = useState('aprobado');
-  const [calificacionPromedio, setCalificacionPromedio] = useState('4.9');
-  const [totalCalificaciones, setTotalCalificaciones] = useState('0');
-  const [latitud, setLatitud] = useState('-34.594200');
-  const [longitud, setLongitud] = useState('-58.468200');
+  const [nombre, setNombre] = useState(tallerEditar?.nombre || '');
+  const [cuit, setCuit] = useState(tallerEditar?.cuit || '');
+  const [especialidad, setEspecialidad] = useState(
+    tallerEditar?.especialidad || 'Inyección Electrónica, Frenos y Distribución'
+  );
+  const [direccion, setDireccion] = useState(tallerEditar?.direccion || '');
+  const [telefono, setTelefono] = useState(tallerEditar?.telefono || '');
+  const [email, setEmail] = useState(tallerEditar?.email || '');
+  const [horarioAtencion, setHorarioAtencion] = useState(
+    tallerEditar?.horario_atencion || 'Lun a Vie 08:00 - 18:30 / Sáb 08:30 - 13:00'
+  );
+  const [estado, setEstado] = useState(tallerEditar?.estado || 'aprobado');
+  const [calificacionPromedio, setCalificacionPromedio] = useState(
+    tallerEditar?.calificacion_promedio != null ? String(tallerEditar.calificacion_promedio) : '4.9'
+  );
+  const [totalCalificaciones, setTotalCalificaciones] = useState(
+    tallerEditar?.total_calificaciones != null ? String(tallerEditar.total_calificaciones) : '0'
+  );
+  const [latitud, setLatitud] = useState(
+    tallerEditar?.latitud != null ? String(tallerEditar.latitud) : '-34.594200'
+  );
+  const [longitud, setLongitud] = useState(
+    tallerEditar?.longitud != null ? String(tallerEditar.longitud) : '-58.468200'
+  );
   const [buscandoCoord, setBuscandoCoord] = useState(false);
 
   // Campos del Usuario Administrador del Taller (tabla public.users)
-  const [adminNombre, setAdminNombre] = useState('');
-  const [adminUsername, setAdminUsername] = useState('');
-  const [adminEmail, setAdminEmail] = useState('');
-  const [adminTelefono, setAdminTelefono] = useState('');
-  const [adminPassword, setAdminPassword] = useState('autohub123');
+  const [adminNombre, setAdminNombre] = useState(adminPrevio?.nombre_completo || '');
+  const [adminUsername, setAdminUsername] = useState(adminPrevio?.username || '');
+  const [adminEmail, setAdminEmail] = useState(adminPrevio?.email || '');
+  const [adminTelefono, setAdminTelefono] = useState(adminPrevio?.telefono || '');
+  const [adminPassword, setAdminPassword] = useState(esEdicion ? '' : 'autohub123');
   const [showPass, setShowPass] = useState(false);
 
   const [loading, setLoading] = useState(false);
@@ -63,7 +78,7 @@ export default function CrearTallerModal({ onClose, onSuccess }) {
 
     try {
       setLoading(true);
-      const res = await api.addTaller({
+      const payload = {
         nombre,
         direccion,
         telefono,
@@ -81,7 +96,11 @@ export default function CrearTallerModal({ onClose, onSuccess }) {
         admin_email: adminEmail,
         admin_telefono: adminTelefono || telefono,
         admin_password: adminPassword,
-      });
+      };
+
+      const res = esEdicion
+        ? await api.updateTaller(tallerEditar.id, payload)
+        : await api.addTaller(payload);
 
       if (res.error) {
         setError(res.error);
@@ -91,7 +110,7 @@ export default function CrearTallerModal({ onClose, onSuccess }) {
       onSuccess?.(res);
     } catch (err) {
       console.error(err);
-      setError('Error de conexión al intentar registrar el taller y su administrador.');
+      setError('Error de conexión al intentar guardar el taller.');
     } finally {
       setLoading(false);
     }
@@ -109,10 +128,10 @@ export default function CrearTallerModal({ onClose, onSuccess }) {
             </div>
             <div>
               <span className="text-[10px] uppercase font-extrabold tracking-widest text-indigo-300 bg-indigo-950/80 px-2 py-0.5 rounded border border-indigo-700/50">
-                Alta Oficial Super Admin
+                {esEdicion ? 'Edición Super Admin' : 'Alta Oficial Super Admin'}
               </span>
               <h2 className="text-xl font-black mt-0.5">
-                Nuevo Taller Mecánico y Usuario Administrador
+                {esEdicion ? `Modificar Taller: ${tallerEditar.nombre}` : 'Nuevo Taller Mecánico y Usuario Administrador'}
               </h2>
             </div>
           </div>
@@ -358,7 +377,9 @@ export default function CrearTallerModal({ onClose, onSuccess }) {
               <div className="flex items-center gap-2">
                 <User className="w-4 h-4 text-indigo-600" />
                 <h3 className="text-xs font-black uppercase tracking-wider text-indigo-950">
-                  2. Usuario Administrador Asignado a este Taller
+                  {esEdicion && !adminPrevio
+                    ? '2. Asignar Usuario Administrador (Opcional)'
+                    : '2. Usuario Administrador Asignado a este Taller'}
                 </h3>
               </div>
               <span className="text-[10px] font-bold bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full">
@@ -369,7 +390,7 @@ export default function CrearTallerModal({ onClose, onSuccess }) {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                  Nombre y Apellido del Responsable *
+                  Nombre y Apellido del Responsable {(!esEdicion || adminPrevio) ? '*' : ''}
                 </label>
                 <input
                   type="text"
@@ -377,13 +398,13 @@ export default function CrearTallerModal({ onClose, onSuccess }) {
                   onChange={(e) => setAdminNombre(e.target.value)}
                   placeholder="Ej: Martín Rodríguez"
                   className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                  required
+                  required={!esEdicion || Boolean(adminPrevio)}
                 />
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                  Nombre de Usuario (Username) *
+                  Nombre de Usuario (Username) {(!esEdicion || adminPrevio) ? '*' : ''}
                 </label>
                 <input
                   type="text"
@@ -391,7 +412,7 @@ export default function CrearTallerModal({ onClose, onSuccess }) {
                   onChange={(e) => setAdminUsername(e.target.value)}
                   placeholder="Ej: admin_sanmartin"
                   className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-mono font-semibold focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                  required
+                  required={!esEdicion || Boolean(adminPrevio)}
                 />
               </div>
             </div>
@@ -399,7 +420,7 @@ export default function CrearTallerModal({ onClose, onSuccess }) {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                  Email de Inicio de Sesión *
+                  Email de Inicio de Sesión {(!esEdicion || adminPrevio) ? '*' : ''}
                 </label>
                 <input
                   type="email"
@@ -407,7 +428,7 @@ export default function CrearTallerModal({ onClose, onSuccess }) {
                   onChange={(e) => setAdminEmail(e.target.value)}
                   placeholder="martin@tallersanmartin.com.ar"
                   className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                  required
+                  required={!esEdicion || Boolean(adminPrevio)}
                 />
               </div>
 
@@ -426,7 +447,7 @@ export default function CrearTallerModal({ onClose, onSuccess }) {
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                  Contraseña Inicial *
+                  {esEdicion ? 'Nueva Contraseña (Opcional)' : 'Contraseña Inicial *'}
                 </label>
                 <div className="relative">
                   <Lock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
@@ -434,9 +455,9 @@ export default function CrearTallerModal({ onClose, onSuccess }) {
                     type={showPass ? 'text' : 'password'}
                     value={adminPassword}
                     onChange={(e) => setAdminPassword(e.target.value)}
-                    placeholder="Contraseña de acceso"
+                    placeholder={esEdicion ? 'Dejar vacío para no cambiar' : 'Contraseña de acceso'}
                     className="w-full pl-8 pr-9 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                    required
+                    required={!esEdicion}
                   />
                   <button
                     type="button"
@@ -469,7 +490,7 @@ export default function CrearTallerModal({ onClose, onSuccess }) {
               ) : (
                 <>
                   <CheckCircle2 className="w-4 h-4" />
-                  Crear Taller y Generar Admin
+                  {esEdicion ? 'Guardar Cambios' : 'Crear Taller y Generar Admin'}
                 </>
               )}
             </button>

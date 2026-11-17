@@ -971,12 +971,115 @@ def create_app():
     def update_taller(t_id):
         t = Taller.query.get_or_404(t_id)
         data = request.json or {}
-        if 'estado' in data:
-            t.estado = data['estado'] # 'aprobado', 'suspendido', 'pendiente'
+
+        if 'estado' in data and data['estado'] in ('aprobado', 'pendiente', 'suspendido'):
+            t.estado = data['estado']
         if 'nombre' in data:
-            t.nombre = data['nombre']
+            nombre = (data.get('nombre') or '').strip()
+            if not nombre:
+                return jsonify({'error': 'El nombre del taller no puede estar vacío.'}), 400
+            t.nombre = nombre
+        if 'direccion' in data:
+            direccion = (data.get('direccion') or '').strip()
+            if not direccion:
+                return jsonify({'error': 'La dirección del taller no puede estar vacía.'}), 400
+            t.direccion = direccion
+        if 'telefono' in data:
+            telefono = (data.get('telefono') or '').strip()
+            if not telefono:
+                return jsonify({'error': 'El teléfono del taller no puede estar vacío.'}), 400
+            t.telefono = telefono
+        if 'email' in data:
+            email = (data.get('email') or '').strip()
+            if not email:
+                return jsonify({'error': 'El email del taller no puede estar vacío.'}), 400
+            t.email = email
+        if 'cuit' in data:
+            t.cuit = (data.get('cuit') or '').strip()
         if 'especialidad' in data:
-            t.especialidad = data['especialidad']
+            t.especialidad = (data.get('especialidad') or 'Mecánica General').strip()
+        if 'horario_atencion' in data:
+            t.horario_atencion = (data.get('horario_atencion') or '').strip()
+        if 'calificacion_promedio' in data:
+            try:
+                calif = float(data['calificacion_promedio'])
+                t.calificacion_promedio = max(1.0, min(5.0, calif))
+            except (TypeError, ValueError):
+                pass
+        if 'total_calificaciones' in data:
+            try:
+                t.total_calificaciones = max(0, int(data['total_calificaciones']))
+            except (TypeError, ValueError):
+                pass
+        if 'latitud' in data:
+            try:
+                t.latitud = float(data['latitud'])
+            except (TypeError, ValueError):
+                pass
+        if 'longitud' in data:
+            try:
+                t.longitud = float(data['longitud'])
+            except (TypeError, ValueError):
+                pass
+
+        # Gestión opcional del usuario administrador vinculado al taller
+        tiene_campos_admin = any(
+            k in data for k in ('admin_nombre', 'admin_username', 'admin_email', 'admin_password', 'admin_telefono')
+        )
+        if tiene_campos_admin:
+            admin_nombre = (data.get('admin_nombre') or '').strip()
+            admin_username = (data.get('admin_username') or '').strip()
+            admin_email = (data.get('admin_email') or '').strip().lower()
+            admin_telefono = (data.get('admin_telefono') or t.telefono or '').strip()
+            admin_password = data.get('admin_password') or ''
+
+            admin_actual = User.query.filter_by(taller_id=t.id, rol='admin_taller').first()
+
+            if admin_actual:
+                if admin_username:
+                    otro_u = User.query.filter(
+                        db.func.lower(User.username) == admin_username.lower(),
+                        User.id != admin_actual.id
+                    ).first()
+                    if otro_u:
+                        return jsonify({'error': f'El nombre de usuario "{admin_username}" ya está en uso.'}), 400
+                    admin_actual.username = admin_username
+                if admin_email:
+                    otro_e = User.query.filter(
+                        db.func.lower(User.email) == admin_email,
+                        User.id != admin_actual.id
+                    ).first()
+                    if otro_e:
+                        return jsonify({'error': f'El email "{admin_email}" ya está registrado para otro usuario.'}), 400
+                    admin_actual.email = admin_email
+                if admin_nombre:
+                    admin_actual.nombre_completo = admin_nombre
+                if 'admin_telefono' in data:
+                    admin_actual.telefono = admin_telefono
+                if admin_password:
+                    admin_actual.set_password(admin_password)
+            elif admin_nombre or admin_username or admin_email or admin_password:
+                # Taller sin administrador previo: si completaron alguno, exigir todos para crearlo
+                if not admin_nombre or not admin_username or not admin_email or not admin_password:
+                    return jsonify({'error': 'Para asignar un administrador nuevo completá nombre, usuario, email y contraseña.'}), 400
+                if User.query.filter(db.func.lower(User.username) == admin_username.lower()).first():
+                    return jsonify({'error': f'El nombre de usuario "{admin_username}" ya está en uso.'}), 400
+                if User.query.filter(db.func.lower(User.email) == admin_email).first():
+                    return jsonify({'error': f'El email "{admin_email}" ya está registrado para otro usuario.'}), 400
+
+                nuevo_admin = User(
+                    username=admin_username,
+                    nombre_completo=admin_nombre,
+                    email=admin_email,
+                    telefono=admin_telefono,
+                    rol='admin_taller',
+                    taller_id=t.id,
+                    avatar=None,
+                    fecha_creacion=datetime.utcnow()
+                )
+                nuevo_admin.set_password(admin_password)
+                db.session.add(nuevo_admin)
+
         db.session.commit()
         return jsonify(t.to_dict())
 

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Shield, Building2, Star, Users, Car, CheckCircle, 
-  XCircle, AlertTriangle, Eye, Activity, Sparkles, Filter, Plus
+  XCircle, AlertTriangle, Eye, Activity, Sparkles, Filter, Plus, Pencil
 } from 'lucide-react';
 import { api } from '../api';
 import CrearTallerModal from '../components/CrearTallerModal';
@@ -12,6 +12,7 @@ export default function SuperAdminView() {
   const [calificaciones, setCalificaciones] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showCrearTallerModal, setShowCrearTallerModal] = useState(false);
+  const [tallerAEditar, setTallerAEditar] = useState(null);
   const [mensajeExito, setMensajeExito] = useState('');
 
   useEffect(() => {
@@ -210,15 +211,7 @@ export default function SuperAdminView() {
                     </span>
                   </td>
                   <td className="p-3.5 text-center">
-                    <div className="flex items-center justify-center gap-1.5">
-                      {t.estado !== 'aprobado' && (
-                        <button
-                          onClick={() => handleUpdateTallerEstado(t.id, 'aprobado')}
-                          className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold transition-colors"
-                        >
-                          Aprobar
-                        </button>
-                      )}
+                    <div className="flex flex-wrap items-center justify-center gap-1.5">
                       {t.estado === 'aprobado' && (
                         <button
                           onClick={() => handleUpdateTallerEstado(t.id, 'suspendido')}
@@ -227,14 +220,45 @@ export default function SuperAdminView() {
                           Suspender
                         </button>
                       )}
-                      {t.estado === 'suspendido' && (
-                        <button
-                          onClick={() => handleUpdateTallerEstado(t.id, 'aprobado')}
-                          className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-bold transition-colors"
-                        >
-                          Reactivar
-                        </button>
+                      {t.estado === 'pendiente' && (
+                        <>
+                          <button
+                            onClick={() => handleUpdateTallerEstado(t.id, 'aprobado')}
+                            className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold transition-colors"
+                          >
+                            Aprobar
+                          </button>
+                          <button
+                            onClick={() => handleUpdateTallerEstado(t.id, 'suspendido')}
+                            className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-[11px] font-bold transition-colors"
+                          >
+                            Suspender
+                          </button>
+                        </>
                       )}
+                      {t.estado === 'suspendido' && (
+                        <>
+                          <button
+                            onClick={() => handleUpdateTallerEstado(t.id, 'aprobado')}
+                            className="px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-[11px] font-bold transition-colors"
+                          >
+                            Reactivar
+                          </button>
+                          <button
+                            onClick={() => handleUpdateTallerEstado(t.id, 'pendiente')}
+                            className="px-2.5 py-1 bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-300 rounded-lg text-[11px] font-bold transition-colors"
+                          >
+                            Pendiente
+                          </button>
+                        </>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => { setMensajeExito(''); setTallerAEditar(t); }}
+                        className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-lg text-[11px] font-bold transition-colors inline-flex items-center gap-1"
+                      >
+                        <Pencil className="w-3 h-3" /> Modificar
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -294,13 +318,21 @@ export default function SuperAdminView() {
         </div>
       </div>
 
-      {showCrearTallerModal && (
+      {(showCrearTallerModal || tallerAEditar) && (
         <CrearTallerModal
-          onClose={() => setShowCrearTallerModal(false)}
-          onSuccess={(nuevoTaller) => {
+          tallerEditar={tallerAEditar}
+          onClose={() => {
             setShowCrearTallerModal(false);
+            setTallerAEditar(null);
+          }}
+          onSuccess={(tallerGuardado) => {
+            const fueEdicion = Boolean(tallerAEditar);
+            setShowCrearTallerModal(false);
+            setTallerAEditar(null);
             setMensajeExito(
-              `Taller "${nuevoTaller.nombre}" creado con éxito junto a su administrador (${nuevoTaller.admin_usuario?.email || 'asignado'}).`
+              fueEdicion
+                ? `Taller "${tallerGuardado.nombre}" actualizado correctamente.`
+                : `Taller "${tallerGuardado.nombre}" creado con éxito junto a su administrador (${tallerGuardado.admin_usuario?.email || 'asignado'}).`
             );
             loadData();
           }}
