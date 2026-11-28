@@ -1,4 +1,4 @@
-// Traducción de los pasos de OSRM (motor de rutas de OpenStreetMap) a indicaciones
+// Traducción de los pasos de Mapbox Directions API a indicaciones
 // estilo GPS en español rioplatense, y cálculo del paso actual según el avance.
 
 const DIRECCION = {

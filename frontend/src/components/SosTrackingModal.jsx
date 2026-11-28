@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { MapContainer, TileLayer, Marker, Polyline, Tooltip, useMap } from 'react-leaflet';
-import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
-import { Phone, Navigation, Clock, MapPin, Truck, CheckCircle2, LocateFixed, ExternalLink,
-  CornerUpRight, CornerUpLeft, ArrowUpRight, ArrowUpLeft, ArrowUp, Undo2, RotateCw, Flag, ChevronDown, Route } from 'lucide-react';
+import mapboxgl from 'mapbox-gl';
+import 'mapbox-gl/dist/mapbox-gl.css';
+import {
+  Phone, Navigation, Clock, MapPin, Truck, CheckCircle2, LocateFixed, ExternalLink,
+  CornerUpRight, CornerUpLeft, ArrowUpRight, ArrowUpLeft, ArrowUp, Undo2, RotateCw, Flag, ChevronDown, Route,
+} from 'lucide-react';
 import { api } from '../api';
+import { MAPBOX_TOKEN, MAPBOX_STYLE, obtenerRutaMapbox } from '../config/mapbox';
 import {
   normalizarPasos, indicePasoActual, calleActual, resumenVia, formatDistancia,
 } from '../utils/instruccionesRuta';
@@ -21,12 +23,11 @@ const ICONOS_MANIOBRA = {
   salida: Navigation,
 };
 
-// Seguimiento en mapa del auxilio SOS (estilo Uber / Rappi).
+// Seguimiento en mapa del auxilio SOS (estilo Uber / Rappi) con Mapbox.
 // La posición del móvil es SIMULADA: avanza sobre la ruta según el tiempo transcurrido
 // desde que pasó a "en_camino" y el ETA cargado por el proveedor.
 
 const POLL_MS = 5000;
-const OSRM_URL = 'https://router.project-osrm.org/route/v1/driving';
 
 const PASOS = [
   { id: 'solicitada', label: 'Solicitado' },
@@ -39,50 +40,46 @@ const SVG_ATTRS = 'xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="
 const TRUCK_SVG = `<svg ${SVG_ATTRS} width="22" height="22"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>`;
 const CAR_SVG = `<svg ${SVG_ATTRS} width="20" height="20"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/></svg>`;
 
-const crearIconoIncidente = (buscando) => L.divIcon({
-  className: '',
-  iconSize: [44, 44],
-  iconAnchor: [22, 22],
-  html: `
-    <div style="position:relative;width:44px;height:44px;display:flex;align-items:center;justify-content:center;">
-      ${buscando ? '<span class="animate-ping" style="position:absolute;inset:0;border-radius:9999px;background:rgba(239,68,68,0.45);"></span>' : ''}
-      <span style="position:relative;width:38px;height:38px;border-radius:9999px;background:#dc2626;color:#fff;display:flex;align-items:center;justify-content:center;border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.35);">${CAR_SVG}</span>
-    </div>`,
-});
-
-// Ícono de la grúa con una flecha que gira según el rumbo (como un GPS).
-// Se cachea por rumbo redondeado a 10° para no recrear el ícono en cada tick.
-const cacheIconosMovil = new Map();
-const crearIconoMovil = (rumbo) => {
-  const r = (Math.round(rumbo / 10) * 10) % 360;
-  if (!cacheIconosMovil.has(r)) {
-    cacheIconosMovil.set(r, L.divIcon({
-      className: '',
-      iconSize: [60, 60],
-      iconAnchor: [30, 30],
-      html: `
-        <div style="position:relative;width:60px;height:60px;">
-          <div style="position:absolute;inset:0;transform:rotate(${r}deg);">
-            <div style="position:absolute;left:50%;top:0;transform:translateX(-50%);width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-bottom:11px solid #2563eb;filter:drop-shadow(0 1px 1px rgba(0,0,0,.4));"></div>
-          </div>
-          <div style="position:absolute;left:8px;top:8px;width:44px;height:44px;border-radius:14px;background:#0f172a;color:#fbbf24;display:flex;align-items:center;justify-content:center;border:3px solid #fff;box-shadow:0 6px 16px rgba(0,0,0,.4);">
-            ${TRUCK_SVG}
-          </div>
-        </div>`,
-    }));
-  }
-  return cacheIconosMovil.get(r);
+const crearElementoIncidente = (buscando, etiqueta) => {
+  const el = document.createElement('div');
+  el.title = etiqueta;
+  el.style.cssText = 'position:relative;width:44px;height:44px;display:flex;align-items:center;justify-content:center;';
+  el.innerHTML = `
+    ${buscando ? '<span class="animate-ping" style="position:absolute;inset:0;border-radius:9999px;background:rgba(239,68,68,0.45);"></span>' : ''}
+    <span style="position:relative;width:38px;height:38px;border-radius:9999px;background:#dc2626;color:#fff;display:flex;align-items:center;justify-content:center;border:3px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,.35);">${CAR_SVG}</span>
+  `;
+  return el;
 };
 
-// Flechita en cada punto de giro, apuntando hacia donde sigue la ruta
-const crearIconoManiobra = (rumbo, hecho) => L.divIcon({
-  className: '',
-  iconSize: [22, 22],
-  iconAnchor: [11, 11],
-  html: `
-    <div style="width:22px;height:22px;border-radius:9999px;background:${hecho ? '#94a3b8' : '#fff'};border:2px solid ${hecho ? '#64748b' : '#2563eb'};display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.3);">
-      <svg ${SVG_ATTRS} width="13" height="13" style="transform:rotate(${Math.round(rumbo)}deg);color:${hecho ? '#fff' : '#2563eb'};stroke-width:3"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
-    </div>`,
+const crearElementoMovil = (titulo) => {
+  const el = document.createElement('div');
+  el.title = titulo || 'Móvil de auxilio';
+  el.style.cssText = 'position:relative;width:60px;height:60px;';
+  el.innerHTML = `
+    <div data-flecha="1" style="position:absolute;inset:0;transform:rotate(0deg);transition:transform 0.3s linear;">
+      <div style="position:absolute;left:50%;top:0;transform:translateX(-50%);width:0;height:0;border-left:8px solid transparent;border-right:8px solid transparent;border-bottom:11px solid #2563eb;filter:drop-shadow(0 1px 1px rgba(0,0,0,.4));"></div>
+    </div>
+    <div style="position:absolute;left:8px;top:8px;width:44px;height:44px;border-radius:14px;background:#0f172a;color:#fbbf24;display:flex;align-items:center;justify-content:center;border:3px solid #fff;box-shadow:0 6px 16px rgba(0,0,0,.4);">
+      ${TRUCK_SVG}
+    </div>
+  `;
+  return el;
+};
+
+const crearElementoManiobra = (rumbo, hecho, texto) => {
+  const el = document.createElement('div');
+  el.title = texto;
+  el.style.cssText = `width:22px;height:22px;border-radius:9999px;background:${hecho ? '#94a3b8' : '#fff'};border:2px solid ${hecho ? '#64748b' : '#2563eb'};display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.3);cursor:pointer;`;
+  el.innerHTML = `<svg ${SVG_ATTRS} width="13" height="13" style="transform:rotate(${Math.round(rumbo)}deg);color:${hecho ? '#fff' : '#2563eb'};stroke-width:3"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>`;
+  return el;
+};
+
+const aGeoJsonLinea = (puntos) => ({
+  type: 'FeatureCollection',
+  features:
+    puntos && puntos.length >= 2
+      ? [{ type: 'Feature', geometry: { type: 'LineString', coordinates: puntos.map(([lat, lng]) => [lng, lat]) } }]
+      : [],
 });
 
 // ---------- utilidades geográficas ----------
@@ -95,7 +92,6 @@ const haversineKm = ([lat1, lng1], [lat2, lng2]) => {
   return 2 * R * Math.asin(Math.sqrt(h));
 };
 
-// Rumbo en grados (0 = norte, 90 = este) entre dos puntos
 const rumboEntre = ([lat1, lng1], [lat2, lng2]) => {
   const toRad = (d) => (d * Math.PI) / 180;
   const y = Math.sin(toRad(lng2 - lng1)) * Math.cos(toRad(lat2));
@@ -103,7 +99,6 @@ const rumboEntre = ([lat1, lng1], [lat2, lng2]) => {
   return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 };
 
-// Devuelve el punto a una fracción `t` (0..1) del recorrido + índice del tramo
 const puntoEnRuta = (ruta, acumulado, t) => {
   if (ruta.length === 1 || t <= 0) return { punto: ruta[0], indice: 0 };
   const total = acumulado[acumulado.length - 1];
@@ -124,37 +119,23 @@ const formatTiempo = (seg) => {
   return `${Math.ceil(seg / 60)} min`;
 };
 
-// Ajusta el encuadre del mapa solo cuando cambian los puntos clave (no en cada tick)
-function AjustarVista({ puntos, version }) {
-  const map = useMap();
-  useEffect(() => {
-    const validos = puntos.filter(Boolean);
-    if (validos.length === 1) map.setView(validos[0], 15);
-    if (validos.length > 1) map.fitBounds(L.latLngBounds(validos), { padding: [60, 60], maxZoom: 16 });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, version]);
-  return null;
-}
-
-function AsignarMapa({ setMapa }) {
-  const map = useMap();
-  useEffect(() => {
-    setMapa(map);
-  }, [map, setMapa]);
-  return null;
-}
-
 export default function SosTrackingModal({ asistencia: inicial, vista = 'propietario', onClose }) {
   const [asistencia, setAsistencia] = useState(inicial);
   const [recibidoEn, setRecibidoEn] = useState(() => Date.now());
   const [ahora, setAhora] = useState(() => Date.now());
   const [ruta, setRuta] = useState(null);
-  const [pasos, setPasos] = useState(null); // indicaciones giro a giro (null si no hay ruta detallada)
-  const [distanciaOsrm, setDistanciaOsrm] = useState(0); // metros totales según OSRM
-  const [mapa, setMapa] = useState(null);
+  const [pasos, setPasos] = useState(null);
+  const [distanciaRuta, setDistanciaRuta] = useState(0); // metros totales según Mapbox Directions
   const [verPasos, setVerPasos] = useState(false);
   const [versionVista, setVersionVista] = useState(0);
+  const [mapaListo, setMapaListo] = useState(false);
+
   const rutaKeyRef = useRef(null);
+  const mapContainerRef = useRef(null);
+  const mapRef = useRef(null);
+  const markerDestinoRef = useRef(null);
+  const markerMovilRef = useRef(null);
+  const markersManiobraRef = useRef([]);
 
   const esProveedor = vista === 'proveedor';
   const seg = asistencia.seguimiento || {};
@@ -195,7 +176,7 @@ export default function SosTrackingModal({ asistencia: inicial, vista = 'propiet
     return () => clearInterval(timer);
   }, []);
 
-  // Ruta por calles (OSRM / OpenStreetMap), con fallback a línea recta
+  // Ruta por calles (Mapbox Directions API), con fallback a línea recta
   useEffect(() => {
     if (!origen || !destino) return;
     const key = `${origen.join(',')}|${destino.join(',')}`;
@@ -203,18 +184,14 @@ export default function SosTrackingModal({ asistencia: inicial, vista = 'propiet
     rutaKeyRef.current = key;
     const controller = new AbortController();
     const recta = [origen, destino];
-    fetch(`${OSRM_URL}/${origen[1]},${origen[0]};${destino[1]},${destino[0]}?overview=full&geometries=geojson&steps=true`, {
-      signal: controller.signal,
-    })
-      .then((r) => r.json())
-      .then((data) => {
-        const rutaOsrm = data?.routes?.[0];
-        const coords = rutaOsrm?.geometry?.coordinates;
+    obtenerRutaMapbox(origen, destino, controller.signal)
+      .then((rutaMapbox) => {
+        const coords = rutaMapbox?.geometry?.coordinates;
         if (coords?.length > 1) {
           setRuta(coords.map(([lng, lat]) => [lat, lng]));
-          const lista = normalizarPasos(rutaOsrm);
+          const lista = normalizarPasos(rutaMapbox);
           setPasos(lista.length ? lista : null);
-          setDistanciaOsrm(rutaOsrm.distance || 0);
+          setDistanciaRuta(rutaMapbox.distance || 0);
         } else {
           setRuta(recta);
           setPasos(null);
@@ -256,20 +233,25 @@ export default function SosTrackingModal({ asistencia: inicial, vista = 'propiet
     segundosRestantes = 0;
   }
 
-  const mostrarMovil = rutaActual && ['asignada', 'en_camino', 'en_lugar'].includes(estado);
+  const mostrarMovil = Boolean(rutaActual && ['asignada', 'en_camino', 'en_lugar'].includes(estado));
   const { punto: posMovil, indice } = rutaActual ? puntoEnRuta(rutaActual, acumulado, progreso) : { punto: null, indice: 0 };
-  const recorrido = rutaActual && estado === 'en_camino' ? [...rutaActual.slice(0, indice + 1), posMovil] : null;
-  const pendiente = rutaActual ? (estado === 'en_camino' ? [posMovil, ...rutaActual.slice(indice + 1)] : rutaActual) : null;
+  const recorrido = useMemo(
+    () => (rutaActual && estado === 'en_camino' && posMovil ? [...rutaActual.slice(0, indice + 1), posMovil] : null),
+    [rutaActual, estado, indice, posMovil]
+  );
+  const pendiente = useMemo(
+    () => (rutaActual ? (estado === 'en_camino' && posMovil ? [posMovil, ...rutaActual.slice(indice + 1)] : rutaActual) : null),
+    [rutaActual, estado, indice, posMovil]
+  );
   const distanciaRestante = distanciaTotal * (1 - progreso);
 
   // ---------- indicaciones estilo GPS ----------
   const enRecorrido = ['asignada', 'en_camino', 'en_lugar'].includes(estado);
-  const metrosRecorridos = progreso * distanciaOsrm;
+  const metrosRecorridos = progreso * distanciaRuta;
   const idxPaso = pasos ? indicePasoActual(pasos, metrosRecorridos) : 0;
   const proximoPaso = pasos ? pasos[Math.min(idxPaso + 1, pasos.length - 1)] : null;
   const metrosHastaManiobra = proximoPaso ? Math.max(0, proximoPaso.inicio - metrosRecorridos) : 0;
   const llego = progreso >= 1 || estado === 'en_lugar';
-  // Antes de salir, el cartel muestra el primer paso ("Salí por …")
   const pasoCartel = !pasos ? null : llego ? pasos[pasos.length - 1] : estado === 'asignada' ? pasos[0] : proximoPaso;
   const calleAhora = pasos && estado === 'en_camino' && !llego ? calleActual(pasos, idxPaso) : '';
   const via = useMemo(() => (pasos ? resumenVia(pasos) : []), [pasos]);
@@ -279,8 +261,143 @@ export default function SosTrackingModal({ asistencia: inicial, vista = 'propiet
   const IconoCartel = pasoCartel ? ICONOS_MANIOBRA[pasoCartel.icono] || ArrowUp : null;
 
   const irAPaso = (paso) => {
-    if (mapa && paso.ubicacion) mapa.flyTo(paso.ubicacion, 17, { duration: 0.8 });
+    if (mapRef.current && paso.ubicacion) {
+      mapRef.current.flyTo({ center: [paso.ubicacion[1], paso.ubicacion[0]], zoom: 17, duration: 800 });
+    }
   };
+
+  // Inicializar Mapbox una vez cuando hay destino y token
+  useEffect(() => {
+    if (!MAPBOX_TOKEN || !destino || !mapContainerRef.current) return;
+    mapboxgl.accessToken = MAPBOX_TOKEN;
+
+    const map = new mapboxgl.Map({
+      container: mapContainerRef.current,
+      style: MAPBOX_STYLE,
+      center: [destino[1], destino[0]],
+      zoom: 14,
+    });
+    mapRef.current = map;
+
+    map.on('load', () => {
+      map.addSource('ruta-recorrido', { type: 'geojson', data: aGeoJsonLinea(null) });
+      map.addLayer({
+        id: 'ruta-recorrido-layer',
+        type: 'line',
+        source: 'ruta-recorrido',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#94a3b8', 'line-width': 5, 'line-dasharray': [1.5, 1.8] },
+      });
+
+      map.addSource('ruta-pendiente', { type: 'geojson', data: aGeoJsonLinea(null) });
+      map.addLayer({
+        id: 'ruta-pendiente-layer',
+        type: 'line',
+        source: 'ruta-pendiente',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#2563eb', 'line-width': 6, 'line-opacity': 0.9 },
+      });
+
+      setMapaListo(true);
+      map.resize();
+    });
+
+    const observador = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => map.resize()) : null;
+    observador?.observe(mapContainerRef.current);
+
+    return () => {
+      observador?.disconnect();
+      setMapaListo(false);
+      markerDestinoRef.current?.remove();
+      markerDestinoRef.current = null;
+      markerMovilRef.current?.remove();
+      markerMovilRef.current = null;
+      markersManiobraRef.current.forEach((m) => m.remove());
+      markersManiobraRef.current = [];
+      map.remove();
+      mapRef.current = null;
+    };
+    // Solo inicializar al montar si existe destino
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [Boolean(destino)]);
+
+  // Encuadre inicial / recentrado manual / cambio de estado
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !destino) return;
+    if (mostrarMovil && origen) {
+      const bounds = new mapboxgl.LngLatBounds();
+      bounds.extend([destino[1], destino[0]]);
+      bounds.extend([origen[1], origen[0]]);
+      map.fitBounds(bounds, { padding: { top: 90, bottom: 55, left: 55, right: 55 }, maxZoom: 16, duration: 600 });
+    } else {
+      map.easeTo({ center: [destino[1], destino[0]], zoom: 15, duration: 500 });
+    }
+  }, [versionVista, estado, destino, origen, mostrarMovil]);
+
+  // Marcador del incidente (destino)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !destino) return;
+    markerDestinoRef.current?.remove();
+    const el = crearElementoIncidente(estado === 'solicitada', esProveedor ? 'Conductor' : 'Tu ubicación');
+    markerDestinoRef.current = new mapboxgl.Marker({ element: el, anchor: 'center' })
+      .setLngLat([destino[1], destino[0]])
+      .addTo(map);
+  }, [destino, estado, esProveedor, mapaListo]);
+
+  // Marcador de la grúa (se mueve y rota en cada tick sin recrearse)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    if (!mostrarMovil || !posMovil) {
+      markerMovilRef.current?.remove();
+      markerMovilRef.current = null;
+      return;
+    }
+
+    if (!markerMovilRef.current) {
+      const el = crearElementoMovil(asistencia.proveedor_nombre);
+      markerMovilRef.current = new mapboxgl.Marker({ element: el, anchor: 'center' })
+        .setLngLat([posMovil[1], posMovil[0]])
+        .addTo(map);
+    } else {
+      markerMovilRef.current.setLngLat([posMovil[1], posMovil[0]]);
+    }
+
+    const flecha = markerMovilRef.current.getElement().querySelector('[data-flecha="1"]');
+    if (flecha) flecha.style.transform = `rotate(${Math.round(rumboMovil)}deg)`;
+  }, [mostrarMovil, posMovil, rumboMovil, asistencia.proveedor_nombre, mapaListo]);
+
+  // Puntos de maniobra / giro sobre el mapa
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    markersManiobraRef.current.forEach((m) => m.remove());
+    markersManiobraRef.current = [];
+
+    if (!mostrarMovil || !pasos) return;
+
+    pasos.forEach((p, idx) => {
+      if (!p.ubicacion || p.tipo === 'arrive' || p.tipo === 'depart') return;
+      const el = crearElementoManiobra(p.rumbo, idx < idxPaso, p.texto);
+      el.addEventListener('click', () => irAPaso(p));
+      const m = new mapboxgl.Marker({ element: el, anchor: 'center' })
+        .setLngLat([p.ubicacion[1], p.ubicacion[0]])
+        .addTo(map);
+      markersManiobraRef.current.push(m);
+    });
+  }, [mostrarMovil, pasos, idxPaso, mapaListo]);
+
+  // Líneas de ruta (recorrido y pendiente)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapaListo) return;
+    map.getSource('ruta-recorrido')?.setData(aGeoJsonLinea(recorrido));
+    map.getSource('ruta-pendiente')?.setData(aGeoJsonLinea(mostrarMovil ? pendiente : null));
+  }, [mapaListo, recorrido, pendiente, mostrarMovil]);
 
   // ---------- textos ----------
   const pasoActual = Math.max(0, PASOS.findIndex((p) => p.id === estado));
@@ -294,8 +411,8 @@ export default function SosTrackingModal({ asistencia: inicial, vista = 'propiet
   }[estado] || 'Seguimiento del auxilio';
 
   const telefono = esProveedor ? asistencia.telefono_contacto : asistencia.proveedor_telefono;
-  const urlRutaOsm = origen && destino
-    ? `https://www.openstreetmap.org/directions?engine=fossgis_osrm_car&route=${origen[0]},${origen[1]};${destino[0]},${destino[1]}`
+  const urlRutaExterna = origen && destino
+    ? `https://www.google.com/maps/dir/?api=1&origin=${origen[0]},${origen[1]}&destination=${destino[0]},${destino[1]}&travelmode=driving`
     : null;
 
   return (
@@ -322,46 +439,12 @@ export default function SosTrackingModal({ asistencia: inicial, vista = 'propiet
 
         {/* Mapa */}
         <div className="relative flex-1 min-h-0">
-          {destino ? (
-            <MapContainer center={destino} zoom={14} className="w-full h-full" zoomControl={false}>
-              <TileLayer
-                attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-              />
-              <AjustarVista puntos={[destino, mostrarMovil ? origen : null]} version={`${versionVista}-${estado}`} />
-              <AsignarMapa setMapa={setMapa} />
-
-              {recorrido && <Polyline positions={recorrido} pathOptions={{ color: '#94a3b8', weight: 5, dashArray: '6 8' }} />}
-              {pendiente && mostrarMovil && <Polyline positions={pendiente} pathOptions={{ color: '#2563eb', weight: 6, opacity: 0.9 }} />}
-
-              {/* Puntos de giro en el mapa */}
-              {mostrarMovil && pasos && pasos.map((p, idx) => {
-                if (!p.ubicacion || p.tipo === 'arrive' || p.tipo === 'depart') return null;
-                const hecho = idx < idxPaso;
-                return (
-                  <Marker
-                    key={idx}
-                    position={p.ubicacion}
-                    icon={crearIconoManiobra(p.rumbo, hecho)}
-                    eventHandlers={{ click: () => irAPaso(p) }}
-                  >
-                    <Tooltip direction="top" offset={[0, -12]}>
-                      <span className="font-bold text-xs">{p.texto}</span>
-                    </Tooltip>
-                  </Marker>
-                );
-              })}
-
-              <Marker position={destino} icon={crearIconoIncidente(estado === 'solicitada')}>
-                <Tooltip direction="top" offset={[0, -20]}>{esProveedor ? 'Conductor' : 'Tu ubicación'}</Tooltip>
-              </Marker>
-
-              {mostrarMovil && posMovil && (
-                <Marker position={posMovil} icon={crearIconoMovil(rumboMovil)} zIndexOffset={1000}>
-                  <Tooltip direction="top" offset={[0, -20]}>{asistencia.proveedor_nombre}</Tooltip>
-                </Marker>
-              )}
-            </MapContainer>
+          {!MAPBOX_TOKEN ? (
+            <div className="w-full h-full flex items-center justify-center text-sm text-slate-600 bg-slate-100 p-6 text-center">
+              Falta configurar <code className="mx-1 font-mono font-bold">VITE_MAPBOX_TOKEN</code> para visualizar el mapa de Mapbox.
+            </div>
+          ) : destino ? (
+            <div ref={mapContainerRef} className="w-full h-full" />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-sm text-slate-500 bg-slate-100">
               No hay coordenadas GPS para este incidente.
@@ -370,7 +453,7 @@ export default function SosTrackingModal({ asistencia: inicial, vista = 'propiet
 
           {/* Cartel flotante de navegación estilo GPS */}
           {enRecorrido && pasoCartel && (
-            <div className="absolute top-3 left-3 right-14 sm:right-auto z-[500] max-w-sm bg-slate-900/95 text-white rounded-2xl p-3 shadow-2xl border border-slate-700/80 backdrop-blur-md animate-in fade-in slide-in-from-top-2 duration-300">
+            <div className="absolute top-3 left-3 right-14 sm:right-auto z-10 max-w-sm bg-slate-900/95 text-white rounded-2xl p-3 shadow-2xl border border-slate-700/80 backdrop-blur-md animate-in fade-in slide-in-from-top-2 duration-300">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center flex-shrink-0 shadow-md">
                   {IconoCartel && <IconoCartel className="w-5 h-5 stroke-[2.5]" />}
@@ -387,11 +470,11 @@ export default function SosTrackingModal({ asistencia: inicial, vista = 'propiet
             </div>
           )}
 
-          {destino && (
+          {destino && MAPBOX_TOKEN && (
             <button
               type="button"
               onClick={() => setVersionVista((v) => v + 1)}
-              className="absolute top-3 right-3 z-[500] bg-white text-slate-700 hover:text-blue-600 shadow-lg rounded-xl p-2.5 border border-slate-200 transition-colors"
+              className="absolute top-3 right-3 z-10 bg-white text-slate-700 hover:text-blue-600 shadow-lg rounded-xl p-2.5 border border-slate-200 transition-colors"
               title="Recentrar mapa"
             >
               <LocateFixed className="w-5 h-5" />
@@ -399,7 +482,7 @@ export default function SosTrackingModal({ asistencia: inicial, vista = 'propiet
           )}
 
           {estado === 'solicitada' && (
-            <div className="absolute top-3 left-3 z-[500] bg-white/95 shadow-lg rounded-xl px-3 py-2 text-xs font-bold text-slate-700 flex items-center gap-2">
+            <div className="absolute top-3 left-3 z-10 bg-white/95 shadow-lg rounded-xl px-3 py-2 text-xs font-bold text-slate-700 flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping" />
               Buscando móvil disponible…
             </div>
@@ -556,14 +639,14 @@ export default function SosTrackingModal({ asistencia: inicial, vista = 'propiet
             </div>
           </div>
 
-          {esProveedor && urlRutaOsm && ['asignada', 'en_camino'].includes(estado) && (
+          {esProveedor && urlRutaExterna && ['asignada', 'en_camino'].includes(estado) && (
             <a
-              href={urlRutaOsm}
+              href={urlRutaExterna}
               target="_blank"
               rel="noopener noreferrer"
               className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors"
             >
-              <ExternalLink className="w-4 h-4" /> Abrir ruta en OpenStreetMap
+              <ExternalLink className="w-4 h-4" /> Abrir navegación GPS externa
             </a>
           )}
         </div>
@@ -571,4 +654,3 @@ export default function SosTrackingModal({ asistencia: inicial, vista = 'propiet
     </div>
   );
 }
-

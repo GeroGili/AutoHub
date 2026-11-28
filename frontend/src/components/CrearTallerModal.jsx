@@ -4,6 +4,7 @@ import {
   Lock, Eye, EyeOff, Navigation, CheckCircle2, X, Wrench
 } from 'lucide-react';
 import { api } from '../api';
+import { buscarCoordenadasPorDireccion } from '../config/mapbox';
 
 export default function CrearTallerModal({ tallerEditar = null, onClose, onSuccess }) {
   const esEdicion = Boolean(tallerEditar);
@@ -55,18 +56,16 @@ export default function CrearTallerModal({ tallerEditar = null, onClose, onSucce
     setError('');
     setBuscandoCoord(true);
     try {
-      const q = encodeURIComponent(direccion.trim());
-      const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${q}`);
-      const data = await res.json();
-      if (Array.isArray(data) && data.length > 0) {
-        setLatitud(parseFloat(data[0].lat).toFixed(6));
-        setLongitud(parseFloat(data[0].lon).toFixed(6));
+      const resultado = await buscarCoordenadasPorDireccion(direccion.trim());
+      if (resultado) {
+        setLatitud(resultado.lat.toFixed(6));
+        setLongitud(resultado.lng.toFixed(6));
       } else {
         setError('No se encontraron coordenadas exactas para esa dirección. Podés ingresarlas manualmente.');
       }
     } catch (err) {
       console.error(err);
-      setError('No se pudo consultar el geocodificador en este momento.');
+      setError('No se pudo consultar el geocodificador de Mapbox en este momento.');
     } finally {
       setBuscandoCoord(false);
     }

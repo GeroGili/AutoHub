@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AlertCircle, Truck, Wrench, BatteryCharging, Disc, Fuel, Key, MapPin, Phone, Send, CheckCircle2, Navigation } from 'lucide-react';
 import { api } from '../api';
+import { obtenerDireccionPorCoordenadas } from '../config/mapbox';
 
 const TIPOS_AUXILIO = [
   { id: 'Grúa', label: 'Grúa de Remolque', icon: Truck, desc: 'Avería grave, vehículo inmovilizado' },
@@ -39,40 +40,8 @@ export default function SosModal({ vehiculos, activeVehiculoId, currentUser, onC
       setLongitud(lon);
 
       try {
-        const response = await fetch(
-          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&addressdetails=1`
-        );
-
-        const data = await response.json();
-        const address = data.address || {};
-
-        const calle =
-          address.road ||
-          address.pedestrian ||
-          address.residential ||
-          '';
-
-        const altura = address.house_number || '';
-
-        const localidad =
-          address.suburb ||
-          address.neighbourhood ||
-          address.city_district ||
-          address.city ||
-          address.town ||
-          '';
-
-        const provincia = address.state || '';
-
-        const direccionCompleta = [
-          `${calle} ${altura}`.trim(),
-          localidad,
-          provincia
-        ]
-          .filter(Boolean)
-          .join(', ');
-
-        setDireccion(direccionCompleta || data.display_name);
+        const direccionCompleta = await obtenerDireccionPorCoordenadas(lat, lon);
+        setDireccion(direccionCompleta);
       } catch (error) {
         console.error('Error al obtener la dirección:', error);
         setDireccion(`${lat}, ${lon}`);
