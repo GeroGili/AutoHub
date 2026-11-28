@@ -275,7 +275,8 @@ export default function SosTrackingModal({ asistencia: inicial, vista = 'propiet
       container: mapContainerRef.current,
       style: MAPBOX_STYLE,
       center: [destino[1], destino[0]],
-      zoom: 14,
+      zoom: 15,
+      pitch: 45,
     });
     mapRef.current = map;
 

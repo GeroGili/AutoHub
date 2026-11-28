@@ -1,7 +1,7 @@
 // Configuración y helpers de Mapbox (Mapas, Directions API y Geocoding API).
 
 export const MAPBOX_TOKEN = (import.meta.env.VITE_MAPBOX_TOKEN || '').trim();
-export const MAPBOX_STYLE = 'mapbox://styles/mapbox/streets-v12';
+export const MAPBOX_STYLE = 'mapbox://styles/mapbox/standard';
 
 const GEOCODING_V6 = 'https://api.mapbox.com/search/geocode/v6';
 const DIRECTIONS_V5 = 'https://api.mapbox.com/directions/v5/mapbox/driving';

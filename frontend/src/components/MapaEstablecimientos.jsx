@@ -158,6 +158,7 @@ export default function MapaEstablecimientos({ talleres = [], onPedirPresupuesto
       style: MAPBOX_STYLE,
       center: CENTRO_AMBA,
       zoom: 11,
+      pitch: 35,
       scrollZoom: false,
     });
     map.addControl(new mapboxgl.NavigationControl({ showCompass: true }), 'top-right');
