@@ -1,0 +1,530 @@
+from datetime import datetime
+from django.db import transaction
+from django.db.models import F
+from rest_framework import status
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+from accounts.models import User
+from vehiculos.models import Vehiculo
+from asistencias.models import ProveedorAsistencia, SolicitudAsistencia
+from .models import Taller, Presupuesto, OrdenTrabajo, InventarioRepuesto, Calificacion
+
+
+# ---------------- PRESUPUESTOS ----------------
+@api_view(['GET', 'POST'])
+def presupuestos_list_create(request):
+    if request.method == 'GET':
+        taller_id = request.query_params.get('taller_id')
+        propietario_id = request.query_params.get('propietario_id')
+        qs = Presupuesto.objects.select_related('vehiculo', 'propietario', 'taller').all()
+        if taller_id:
+            qs = qs.filter(taller_id=taller_id)
+        if propietario_id:
+            qs = qs.filter(propietario_id=propietario_id)
+        return Response([p.to_dict() for p in qs.order_by('-id')], status=status.HTTP_200_OK)
+
+    data = request.data or {}
+    propietario_id = data.get('propietario_id')
+    vehiculo_id = data.get('vehiculo_id')
+    taller_id = data.get('taller_id')
+
+    propietario = User.objects.filter(id=propietario_id).first() if propietario_id else None
+    if not propietario or propietario.rol != 'propietario':
+        return Response(
+            {'error': 'Solo los clientes propietarios pueden solicitar presupuestos.'},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    vehiculo = Vehiculo.objects.filter(id=vehiculo_id, propietario_id=propietario.id).first()
+    if not vehiculo:
+        return Response(
+            {'error': 'El vehículo seleccionado no te pertenece.'},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    nuevo = Presupuesto.objects.create(
+        vehiculo_id=vehiculo.id,
+        propietario_id=propietario.id,
+        taller_id=taller_id,
+        descripcion_problema=data.get('descripcion_problema') or '',
+        estado='pendiente',
+        fecha_solicitud=datetime.utcnow(),
+    )
+    return Response(nuevo.to_dict(), status=status.HTTP_201_CREATED)
+
+
+@api_view(['PUT'])
+def presupuesto_update(request, p_id):
+    p = Presupuesto.objects.select_related('vehiculo', 'propietario', 'taller').filter(id=p_id).first()
+    if not p:
+        return Response({'error': 'Presupuesto no encontrado'}, status=status.HTTP_404_NOT_FOUND)
+
+    data = request.data or {}
+    if 'monto_estimado' in data:
+        p.monto_estimado = float(data['monto_estimado'])
+    if 'detalle_items' in data:
+        p.detalle_items = data['detalle_items']
+    if 'estado' in data:
+        p.estado = data['estado']
+    p.fecha_respuesta = datetime.utcnow()
+    p.save()
+    return Response(p.to_dict(), status=status.HTTP_200_OK)
+
+
+# ---------------- ÓRDENES DE TRABAJO ----------------
+@api_view(['GET', 'POST'])
+def ordenes_list_create(request):
+    if request.method == 'GET':
+        taller_id = request.query_params.get('taller_id')
+        mecanico_id = request.query_params.get('mecanico_id')
+        qs = OrdenTrabajo.objects.select_related('vehiculo', 'taller', 'mecanico').all()
+        if taller_id:
+            qs = qs.filter(taller_id=taller_id)
+        if mecanico_id:
+            qs = qs.filter(mecanico_id=mecanico_id)
+        return Response([o.to_dict() for o in qs.order_by('-id')], status=status.HTTP_200_OK)
+
+    data = request.data or {}
+    vehiculo_id = data.get('vehiculo_id')
+    taller_id = data.get('taller_id')
+    if not vehiculo_id or not taller_id:
+        return Response(
+            {'error': 'vehiculo_id y taller_id son obligatorios'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    count = OrdenTrabajo.objects.count() + 1
+    numero_orden = f"OT-{datetime.utcnow().year}-{count:05d}"
+
+    mano_obra = float(data.get('costo_mano_obra') or 0)
+    repuestos = float(data.get('costo_repuestos') or 0)
+    nueva = OrdenTrabajo.objects.create(
+        numero_orden=numero_orden,
+        vehiculo_id=vehiculo_id,
+        taller_id=taller_id,
+        mecanico_id=data.get('mecanico_id'),
+        descripcion_problema=data.get('descripcion_problema') or 'Ingreso a taller',
+        estado=data.get('estado') or 'Ingresado',
+        costo_mano_obra=mano_obra,
+        costo_repuestos=repuestos,
+        costo_total=mano_obra + repuestos,
+        fecha_ingreso=datetime.utcnow(),
+        fecha_estimada=data.get('fecha_estimada') or datetime.utcnow().strftime('%Y-%m-%d'),
+    )
+    return Response(nueva.to_dict(), status=status.HTTP_201_CREATED)
+
+
+@api_view(['PUT'])
+def orden_update(request, o_id):
+    o = OrdenTrabajo.objects.select_related('vehiculo', 'taller', 'mecanico').filter(id=o_id).first()
+    if not o:
+        return Response({'error': 'Orden no encontrada'}, status=status.HTTP_404_NOT_FOUND)
+
+    data = request.data or {}
+    if 'estado' in data:
+        o.estado = data['estado']
+        if o.estado in ('Finalizado', 'Entregado'):
+            o.fecha_finalizacion = datetime.utcnow()
+    if 'diagnostico' in data:
+        o.diagnostico = data['diagnostico']
+    if 'mecanico_id' in data:
+        o.mecanico_id = data['mecanico_id']
+    if 'costo_mano_obra' in data:
+        o.costo_mano_obra = float(data['costo_mano_obra'])
+    if 'costo_repuestos' in data:
+        o.costo_repuestos = float(data['costo_repuestos'])
+    if 'repuestos_usados' in data:
+        o.repuestos_usados = data['repuestos_usados']
+    if 'fecha_estimada' in data:
+        o.fecha_estimada = data['fecha_estimada']
+
+    o.costo_total = (o.costo_mano_obra or 0) + (o.costo_repuestos or 0)
+    o.save()
+    return Response(o.to_dict(), status=status.HTTP_200_OK)
+
+
+# ---------------- INVENTARIO REPUESTOS ----------------
+@api_view(['GET', 'POST'])
+def inventario_list_create(request):
+    if request.method == 'GET':
+        taller_id = request.query_params.get('taller_id')
+        qs = InventarioRepuesto.objects.all()
+        if taller_id:
+            qs = qs.filter(taller_id=taller_id)
+        return Response([i.to_dict() for i in qs.order_by('nombre')], status=status.HTTP_200_OK)
+
+    data = request.data or {}
+    item = InventarioRepuesto.objects.create(
+        taller_id=data.get('taller_id') or 1,
+        codigo=data.get('codigo') or f"REP-{InventarioRepuesto.objects.count() + 100}",
+        nombre=data.get('nombre') or 'Repuesto Genérico',
+        categoria=data.get('categoria') or 'Mantenimiento',
+        stock_actual=int(data.get('stock_actual') or 0),
+        stock_minimo=int(data.get('stock_minimo') or 5),
+        precio_unitario=float(data.get('precio_unitario') or 0),
+        ubicacion=data.get('ubicacion') or 'Estante Central',
+    )
+    return Response(item.to_dict(), status=status.HTTP_201_CREATED)
+
+
+@api_view(['PUT'])
+def inventario_update(request, item_id):
+    item = InventarioRepuesto.objects.filter(id=item_id).first()
+    if not item:
+        return Response({'error': 'Item no encontrado'}, status=status.HTTP_404_NOT_FOUND)
+
+    data = request.data or {}
+    if 'stock_actual' in data:
+        item.stock_actual = int(data['stock_actual'])
+    if 'stock_minimo' in data:
+        item.stock_minimo = int(data['stock_minimo'])
+    if 'precio_unitario' in data:
+        item.precio_unitario = float(data['precio_unitario'])
+    if 'ubicacion' in data:
+        item.ubicacion = data['ubicacion']
+    if 'nombre' in data:
+        item.nombre = data['nombre']
+    item.save()
+    return Response(item.to_dict(), status=status.HTTP_200_OK)
+
+
+# ---------------- TALLERES ----------------
+@api_view(['GET', 'POST'])
+def talleres_list_create(request):
+    if request.method == 'GET':
+        estado = request.query_params.get('estado')
+        qs = Taller.objects.all()
+        if estado:
+            qs = qs.filter(estado=estado)
+        return Response([t.to_dict() for t in qs.order_by('id')], status=status.HTTP_200_OK)
+
+    data = request.data or {}
+    nombre = (data.get('nombre') or '').strip()
+    direccion = (data.get('direccion') or '').strip()
+    telefono = (data.get('telefono') or '').strip()
+    email = (data.get('email') or '').strip()
+    cuit = (data.get('cuit') or '').strip() or None
+    especialidad = (data.get('especialidad') or 'Mecánica Integral').strip()
+    horario = (data.get('horario_atencion') or 'Lun a Vie 08:00 - 18:00').strip()
+    estado = data.get('estado') or 'aprobado'
+
+    if not all([nombre, direccion, telefono, email]):
+        return Response(
+            {'error': 'Faltan datos obligatorios del taller (nombre, dirección, teléfono, email).'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    admin_data = data.get('admin_usuario') or {}
+    admin_nombre = (admin_data.get('nombre_completo') or '').strip()
+    admin_username = (admin_data.get('username') or '').strip()
+    admin_email = (admin_data.get('email') or '').strip()
+    admin_password = admin_data.get('password') or ''
+    admin_telefono = (admin_data.get('telefono') or telefono).strip()
+
+    if not all([admin_nombre, admin_username, admin_email, admin_password]):
+        return Response(
+            {'error': 'Faltan datos obligatorios del usuario administrador del taller.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if len(admin_password) < 6:
+        return Response(
+            {'error': 'La contraseña del administrador debe tener al menos 6 caracteres.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if User.objects.filter(username__iexact=admin_username).exists():
+        return Response(
+            {'error': f"El nombre de usuario '{admin_username}' ya está en uso."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if User.objects.filter(email__iexact=admin_email).exists():
+        return Response(
+            {'error': f"Ya existe una cuenta registrada con el email '{admin_email}'."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        calif = float(data.get('calificacion_promedio') if data.get('calificacion_promedio') is not None else 4.8)
+        total_calif = int(data.get('total_calificaciones') if data.get('total_calificaciones') is not None else 0)
+        lat = float(data.get('latitud') if data.get('latitud') is not None else -34.6037)
+        lng = float(data.get('longitud') if data.get('longitud') is not None else -58.3816)
+    except (TypeError, ValueError):
+        return Response(
+            {'error': 'Coordenadas o calificación inválidas.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if not (1.0 <= calif <= 5.0):
+        return Response(
+            {'error': 'La calificación promedio debe estar entre 1.0 y 5.0.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if total_calif < 0:
+        return Response(
+            {'error': 'El total de reseñas no puede ser negativo.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        with transaction.atomic():
+            nuevo_taller = Taller.objects.create(
+                nombre=nombre,
+                direccion=direccion,
+                telefono=telefono,
+                email=email,
+                cuit=cuit,
+                especialidad=especialidad,
+                estado=estado,
+                horario_atencion=horario,
+                calificacion_promedio=round(calif, 1),
+                total_calificaciones=total_calif,
+                latitud=lat,
+                longitud=lng,
+            )
+
+            nuevo_admin = User(
+                username=admin_username,
+                nombre_completo=admin_nombre,
+                email=admin_email,
+                telefono=admin_telefono,
+                rol='admin_taller',
+                taller_id=nuevo_taller.id,
+                proveedor_id=None,
+                fecha_creacion=datetime.utcnow(),
+            )
+            nuevo_admin.set_password(admin_password)
+            nuevo_admin.save()
+
+        return Response(
+            {
+                'success': True,
+                'message': f"Taller '{nuevo_taller.nombre}' y administrador '{nuevo_admin.username}' creados exitosamente.",
+                'taller': nuevo_taller.to_dict(),
+            },
+            status=status.HTTP_201_CREATED,
+        )
+    except Exception:
+        return Response(
+            {'error': 'No se pudo crear el taller en la base de datos.'},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
+
+
+@api_view(['PUT'])
+def taller_update(request, t_id):
+    t = Taller.objects.filter(id=t_id).first()
+    if not t:
+        return Response({'error': 'Taller no encontrado'}, status=status.HTTP_404_NOT_FOUND)
+
+    data = request.data or {}
+    if 'estado' in data:
+        t.estado = data['estado']
+    if 'nombre' in data:
+        nombre = (data.get('nombre') or '').strip()
+        if not nombre:
+            return Response({'error': 'El nombre del taller es obligatorio.'}, status=status.HTTP_400_BAD_REQUEST)
+        t.nombre = nombre
+    if 'direccion' in data:
+        direccion = (data.get('direccion') or '').strip()
+        if not direccion:
+            return Response({'error': 'La dirección del taller es obligatoria.'}, status=status.HTTP_400_BAD_REQUEST)
+        t.direccion = direccion
+    if 'telefono' in data:
+        telefono = (data.get('telefono') or '').strip()
+        if not telefono:
+            return Response({'error': 'El teléfono del taller es obligatorio.'}, status=status.HTTP_400_BAD_REQUEST)
+        t.telefono = telefono
+    if 'email' in data:
+        email = (data.get('email') or '').strip()
+        if not email:
+            return Response({'error': 'El email del taller es obligatorio.'}, status=status.HTTP_400_BAD_REQUEST)
+        t.email = email
+    if 'cuit' in data:
+        t.cuit = (data.get('cuit') or '').strip() or None
+    if 'especialidad' in data:
+        t.especialidad = (data.get('especialidad') or 'Mecánica Integral').strip()
+    if 'horario_atencion' in data:
+        t.horario_atencion = (data.get('horario_atencion') or 'Lun a Vie 08:00 - 18:00').strip()
+    if 'latitud' in data and data['latitud'] is not None:
+        try:
+            t.latitud = float(data['latitud'])
+        except (TypeError, ValueError):
+            return Response({'error': 'Latitud inválida.'}, status=status.HTTP_400_BAD_REQUEST)
+    if 'longitud' in data and data['longitud'] is not None:
+        try:
+            t.longitud = float(data['longitud'])
+        except (TypeError, ValueError):
+            return Response({'error': 'Longitud inválida.'}, status=status.HTTP_400_BAD_REQUEST)
+    if 'calificacion_promedio' in data and data['calificacion_promedio'] is not None:
+        try:
+            calif = float(data['calificacion_promedio'])
+        except (TypeError, ValueError):
+            return Response({'error': 'Calificación inválida.'}, status=status.HTTP_400_BAD_REQUEST)
+        if not (1.0 <= calif <= 5.0):
+            return Response(
+                {'error': 'La calificación promedio debe estar entre 1.0 y 5.0.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        t.calificacion_promedio = round(calif, 1)
+    if 'total_calificaciones' in data and data['total_calificaciones'] is not None:
+        try:
+            total_c = int(data['total_calificaciones'])
+        except (TypeError, ValueError):
+            return Response({'error': 'Total de reseñas inválido.'}, status=status.HTTP_400_BAD_REQUEST)
+        if total_c < 0:
+            return Response(
+                {'error': 'El total de reseñas no puede ser negativo.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        t.total_calificaciones = total_c
+
+    admin_data = data.get('admin_usuario')
+    if isinstance(admin_data, dict):
+        admin_actual = User.objects.filter(taller_id=t.id, rol='admin_taller').first()
+        admin_nombre = (admin_data.get('nombre_completo') or '').strip()
+        admin_username = (admin_data.get('username') or '').strip()
+        admin_email = (admin_data.get('email') or '').strip()
+        admin_password = admin_data.get('password') or ''
+        admin_telefono = (admin_data.get('telefono') or t.telefono).strip()
+
+        if admin_actual:
+            if not all([admin_nombre, admin_username, admin_email]):
+                return Response(
+                    {'error': 'Nombre, usuario y email del administrador son obligatorios.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if User.objects.filter(username__iexact=admin_username).exclude(id=admin_actual.id).exists():
+                return Response(
+                    {'error': f"El nombre de usuario '{admin_username}' ya está en uso."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if User.objects.filter(email__iexact=admin_email).exclude(id=admin_actual.id).exists():
+                return Response(
+                    {'error': f"Ya existe una cuenta registrada con el email '{admin_email}'."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if admin_password and len(admin_password) < 6:
+                return Response(
+                    {'error': 'La nueva contraseña del administrador debe tener al menos 6 caracteres.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            admin_actual.nombre_completo = admin_nombre
+            admin_actual.username = admin_username
+            admin_actual.email = admin_email
+            admin_actual.telefono = admin_telefono
+            if admin_password:
+                admin_actual.set_password(admin_password)
+            admin_actual.save()
+        elif any([admin_nombre, admin_username, admin_email, admin_password]):
+            if not all([admin_nombre, admin_username, admin_email, admin_password]):
+                return Response(
+                    {'error': 'Completá todos los datos del administrador para vincularlo.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if len(admin_password) < 6:
+                return Response(
+                    {'error': 'La contraseña del administrador debe tener al menos 6 caracteres.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if User.objects.filter(username__iexact=admin_username).exists():
+                return Response(
+                    {'error': f"El nombre de usuario '{admin_username}' ya está en uso."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if User.objects.filter(email__iexact=admin_email).exists():
+                return Response(
+                    {'error': f"Ya existe una cuenta registrada con el email '{admin_email}'."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            nuevo_admin = User(
+                username=admin_username,
+                nombre_completo=admin_nombre,
+                email=admin_email,
+                telefono=admin_telefono,
+                rol='admin_taller',
+                taller_id=t.id,
+                proveedor_id=None,
+                fecha_creacion=datetime.utcnow(),
+            )
+            nuevo_admin.set_password(admin_password)
+            nuevo_admin.save()
+
+    t.save()
+    return Response(
+        {
+            'success': True,
+            'message': f"Taller '{t.nombre}' actualizado exitosamente.",
+            'taller': t.to_dict(),
+        },
+        status=status.HTTP_200_OK,
+    )
+
+
+# ---------------- CALIFICACIONES ----------------
+@api_view(['GET', 'POST'])
+def calificaciones_list_create(request):
+    if request.method == 'GET':
+        taller_id = request.query_params.get('taller_id')
+        tipo = request.query_params.get('tipo')
+        qs = Calificacion.objects.select_related('usuario', 'taller', 'proveedor').all()
+        if taller_id:
+            qs = qs.filter(taller_id=taller_id)
+        if tipo:
+            qs = qs.filter(tipo_entidad=tipo)
+        return Response([c.to_dict() for c in qs.order_by('-id')], status=status.HTTP_200_OK)
+
+    data = request.data or {}
+    c = Calificacion.objects.create(
+        usuario_id=data.get('usuario_id') or 1,
+        taller_id=data.get('taller_id'),
+        proveedor_id=data.get('proveedor_id'),
+        tipo_entidad=data.get('tipo_entidad') or 'taller',
+        puntuacion=int(data.get('puntuacion') or 5),
+        comentario=data.get('comentario') or '',
+        fecha=datetime.utcnow(),
+        moderado=True,
+        reportado=False,
+    )
+    return Response(c.to_dict(), status=status.HTTP_201_CREATED)
+
+
+@api_view(['PUT'])
+def calificacion_moderar(request, c_id):
+    c = Calificacion.objects.select_related('usuario', 'taller', 'proveedor').filter(id=c_id).first()
+    if not c:
+        return Response({'error': 'Calificación no encontrada'}, status=status.HTTP_404_NOT_FOUND)
+
+    data = request.data or {}
+    if 'moderado' in data:
+        c.moderado = bool(data['moderado'])
+    if 'reportado' in data:
+        c.reportado = bool(data['reportado'])
+    c.save()
+    return Response(c.to_dict(), status=status.HTTP_200_OK)
+
+
+# ---------------- DASHBOARD STATS ----------------
+@api_view(['GET'])
+def dashboard_stats(request):
+    return Response(
+        {
+            'total_vehiculos': Vehiculo.objects.count(),
+            'total_talleres': Taller.objects.count(),
+            'talleres_pendientes': Taller.objects.filter(estado='pendiente').count(),
+            'total_ordenes': OrdenTrabajo.objects.count(),
+            'ordenes_activas': OrdenTrabajo.objects.exclude(estado__in=['Finalizado', 'Entregado']).count(),
+            'total_asistencias': SolicitudAsistencia.objects.count(),
+            'asistencias_activas': SolicitudAsistencia.objects.filter(
+                estado__in=['solicitada', 'asignada', 'en_camino']
+            ).count(),
+            'total_usuarios': User.objects.count(),
+            'total_repuestos': InventarioRepuesto.objects.count(),
+            'repuestos_bajo_stock': InventarioRepuesto.objects.filter(
+                stock_actual__lte=F('stock_minimo')
+            ).count(),
+        },
+        status=status.HTTP_200_OK,
+    )

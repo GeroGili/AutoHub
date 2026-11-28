@@ -3,7 +3,7 @@
   "services": {
     "backend": {
       "root": "backend",
-      "framework": "flask"
+      "framework": "django"
     },
     "frontend": {
       "root": "frontend",

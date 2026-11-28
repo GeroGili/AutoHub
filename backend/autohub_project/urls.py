@@ -1,0 +1,46 @@
+from django.contrib import admin
+from django.urls import path, re_path
+from accounts import views as accounts_views
+from vehiculos import views as vehiculos_views
+from talleres import views as talleres_views
+from asistencias import views as asistencias_views
+
+urlpatterns = [
+    path('admin/', admin.site.urls),
+
+    # Auth & Users (accounts)
+    re_path(r'^api/auth/login/?$', accounts_views.login_view),
+    re_path(r'^api/auth/google/?$', accounts_views.google_login),
+    re_path(r'^api/auth/cambiar-password/?$', accounts_views.cambiar_password),
+    re_path(r'^api/auth/register/?$', accounts_views.register_view),
+    re_path(r'^api/auth/me/?$', accounts_views.me_view),
+    re_path(r'^api/users/?$', accounts_views.users_list),
+    re_path(r'^api/mecanicos/?$', accounts_views.add_mecanico),
+    re_path(r'^api/users/(?P<user_id>\d+)/?$', accounts_views.user_detail),
+
+    # Vehículos, Historial, Mantenimientos & Notificaciones (vehiculos)
+    re_path(r'^api/vehiculos/?$', vehiculos_views.vehiculos_list_create),
+    re_path(r'^api/vehiculos/(?P<v_id>\d+)/?$', vehiculos_views.vehiculo_detail),
+    re_path(r'^api/historial/(?P<v_id>\d+)/?$', vehiculos_views.historial_vehiculo),
+    re_path(r'^api/mantenimientos/?$', vehiculos_views.mantenimientos_list_create),
+    re_path(r'^api/notificaciones-mantenimiento/?$', vehiculos_views.notificaciones_mantenimiento),
+    re_path(r'^api/notificaciones-mantenimiento/realizado/?$', vehiculos_views.notificaciones_mantenimiento_realizado),
+
+    # Talleres, Presupuestos, Órdenes, Inventario, Calificaciones & Dashboard (talleres)
+    re_path(r'^api/presupuestos/?$', talleres_views.presupuestos_list_create),
+    re_path(r'^api/presupuestos/(?P<p_id>\d+)/?$', talleres_views.presupuesto_update),
+    re_path(r'^api/ordenes/?$', talleres_views.ordenes_list_create),
+    re_path(r'^api/ordenes/(?P<o_id>\d+)/?$', talleres_views.orden_update),
+    re_path(r'^api/inventario/?$', talleres_views.inventario_list_create),
+    re_path(r'^api/inventario/(?P<item_id>\d+)/?$', talleres_views.inventario_update),
+    re_path(r'^api/talleres/?$', talleres_views.talleres_list_create),
+    re_path(r'^api/talleres/(?P<t_id>\d+)/?$', talleres_views.taller_update),
+    re_path(r'^api/calificaciones/?$', talleres_views.calificaciones_list_create),
+    re_path(r'^api/calificaciones/(?P<c_id>\d+)/moderar/?$', talleres_views.calificacion_moderar),
+    re_path(r'^api/dashboard/stats/?$', talleres_views.dashboard_stats),
+
+    # Asistencias SOS & Proveedores (asistencias)
+    re_path(r'^api/asistencias/?$', asistencias_views.asistencias_list_create),
+    re_path(r'^api/asistencias/(?P<a_id>\d+)/?$', asistencias_views.asistencia_update),
+    re_path(r'^api/proveedores/?$', asistencias_views.proveedores_list),
+]
