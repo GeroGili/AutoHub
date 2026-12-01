@@ -108,104 +108,152 @@ def historial_vehiculo(request, v_id):
 
     timeline = []
     for m in mantenimientos:
-        mec_nombre = m.usuario.nombre_completo if m.usuario_id and m.usuario else 'Técnico certificado'
+        taller_obj = m.taller if m.taller_id else None
+        mec_m = (
+            User.objects.filter(taller_id=m.taller_id, rol='mecanico').order_by('id').first()
+            if m.taller_id
+            else None
+        )
+        taller_nombre = taller_obj.nombre if taller_obj else m.taller_nombre
+        mec_nombre = mec_m.nombre_completo if mec_m else 'Técnico de Service Oficial'
         timeline.append({
-            'id': f"M-{m.id}",
+            'id': f"m_{m.id}",
             'tipo': 'Mantenimiento Preventivo',
             'titulo': m.tipo_servicio,
             'descripcion': m.descripcion,
             'fecha': m.fecha,
             'kilometraje': m.kilometraje,
             'costo': m.costo,
-            'taller': m.taller_nombre,
+            'entidad': taller_nombre,
+            'estado': 'Completado',
             'icono': 'wrench',
+            'mecanico_nombre': mec_nombre,
             'detalles': {
-                'origen': 'mantenimiento',
-                'taller': m.taller_nombre,
-                'mecanico': mec_nombre,
-                'tipo_servicio': m.tipo_servicio,
-                'fecha': m.fecha,
+                'codigo_referencia': f"SRV-2026-{m.id:04d}",
+                'tipo_intervencion': m.tipo_servicio,
+                'mecanico_nombre': mec_nombre,
+                'mecanico_username': mec_m.username if mec_m else None,
+                'mecanico_email': mec_m.email if mec_m else None,
+                'mecanico_telefono': mec_m.telefono if mec_m else None,
+                'taller_nombre': taller_nombre,
+                'taller_direccion': taller_obj.direccion if taller_obj else None,
+                'taller_telefono': taller_obj.telefono if taller_obj else None,
+                'taller_cuit': taller_obj.cuit if taller_obj else None,
+                'problema_reportado': f"Mantenimiento preventivo programado: {m.tipo_servicio}",
+                'trabajo_realizado': m.descripcion or m.tipo_servicio,
+                'repuestos_usados': 'Insumos y fluidos incluidos en el service preventivo',
                 'kilometraje': m.kilometraje,
                 'proximo_kilometraje': m.proximo_kilometraje,
-                'descripcion': m.descripcion,
+                'costo_mano_obra': None,
+                'costo_repuestos': None,
                 'costo_total': m.costo,
+                'estado': 'Completado',
+                'fecha_ingreso': m.fecha,
+                'fecha_estimada': 'Completado en el día',
+                'fecha_finalizacion': m.fecha,
             },
         })
 
     for o in ordenes:
-        taller_nombre = o.taller.nombre if o.taller_id and o.taller else 'Taller'
-        mec_nombre = o.mecanico.nombre_completo if o.mecanico_id and o.mecanico else 'Sin asignar'
-        fecha_str = o.fecha_ingreso.strftime('%Y-%m-%d') if hasattr(o.fecha_ingreso, 'strftime') else str(o.fecha_ingreso or '')[:10]
+        mec_o = o.mecanico if o.mecanico_id else None
+        if not mec_o and o.taller_id:
+            mec_o = User.objects.filter(taller_id=o.taller_id, rol='mecanico').order_by('id').first()
+        taller_obj = o.taller if o.taller_id else None
+        taller_nombre = taller_obj.nombre if taller_obj else 'Taller'
+        mec_nombre = mec_o.nombre_completo if mec_o else 'Sin asignar'
+        fecha_ing_str = (
+            o.fecha_ingreso.strftime('%Y-%m-%d')
+            if hasattr(o.fecha_ingreso, 'strftime')
+            else str(o.fecha_ingreso or 'N/A')[:10]
+        )
+        fecha_fin_str = (
+            o.fecha_finalizacion.strftime('%Y-%m-%d %H:%M')
+            if hasattr(o.fecha_finalizacion, 'strftime')
+            else (str(o.fecha_finalizacion) if o.fecha_finalizacion else None)
+        )
         timeline.append({
-            'id': f"OT-{o.id}",
+            'id': f"o_{o.id}",
             'tipo': 'Orden de Taller',
-            'titulo': f"{o.numero_orden} - {o.estado}",
-            'descripcion': o.diagnostico or o.descripcion_problema,
-            'fecha': fecha_str,
+            'titulo': f"Orden {o.numero_orden}",
+            'descripcion': f"Diagnóstico: {o.diagnostico or o.descripcion_problema}",
+            'fecha': fecha_ing_str,
             'kilometraje': None,
             'costo': o.costo_total,
-            'taller': taller_nombre,
+            'entidad': taller_nombre,
+            'estado': o.estado,
+            'repuestos': o.repuestos_usados,
             'icono': 'tool',
+            'mecanico_nombre': mec_nombre,
             'detalles': {
-                'origen': 'orden',
-                'numero_orden': o.numero_orden,
-                'estado': o.estado,
-                'taller': taller_nombre,
-                'mecanico': mec_nombre,
-                'problema': o.descripcion_problema,
-                'diagnostico': o.diagnostico,
-                'repuestos_usados': o.repuestos_usados,
+                'codigo_referencia': o.numero_orden,
+                'tipo_intervencion': 'Orden de Trabajo en Taller',
+                'mecanico_nombre': mec_nombre,
+                'mecanico_username': mec_o.username if mec_o else None,
+                'mecanico_email': mec_o.email if mec_o else None,
+                'mecanico_telefono': mec_o.telefono if mec_o else None,
+                'taller_nombre': taller_nombre,
+                'taller_direccion': taller_obj.direccion if taller_obj else None,
+                'taller_telefono': taller_obj.telefono if taller_obj else None,
+                'taller_cuit': taller_obj.cuit if taller_obj else None,
+                'problema_reportado': o.descripcion_problema or 'Revisión técnica solicitada por el cliente',
+                'trabajo_realizado': o.diagnostico or 'En revisión y diagnóstico técnico por el especialista',
+                'repuestos_usados': o.repuestos_usados or 'Sin repuestos adicionales registrados',
+                'kilometraje': v.kilometraje,
+                'proximo_kilometraje': None,
                 'costo_mano_obra': o.costo_mano_obra,
                 'costo_repuestos': o.costo_repuestos,
                 'costo_total': o.costo_total,
-                'fecha_ingreso': o.fecha_ingreso.strftime('%Y-%m-%d %H:%M') if hasattr(o.fecha_ingreso, 'strftime') else str(o.fecha_ingreso),
+                'estado': o.estado,
+                'fecha_ingreso': fecha_ing_str,
                 'fecha_estimada': o.fecha_estimada,
-                'fecha_finalizacion': o.fecha_finalizacion.strftime('%Y-%m-%d %H:%M') if hasattr(o.fecha_finalizacion, 'strftime') else o.fecha_finalizacion,
+                'fecha_finalizacion': fecha_fin_str,
             },
         })
 
     for a in asistencias:
-        prov_nombre = a.proveedor.nombre if a.proveedor_id and a.proveedor else 'Auxilio Mecánico'
-        fecha_str = a.fecha_solicitud.strftime('%Y-%m-%d') if hasattr(a.fecha_solicitud, 'strftime') else str(a.fecha_solicitud or '')[:10]
+        prov_nombre = a.proveedor.nombre if a.proveedor_id and a.proveedor else 'Proveedor Asistencia'
+        fecha_str = (
+            a.fecha_solicitud.strftime('%Y-%m-%d')
+            if hasattr(a.fecha_solicitud, 'strftime')
+            else str(a.fecha_solicitud or 'N/A')[:10]
+        )
         timeline.append({
-            'id': f"SOS-{a.id}",
+            'id': f"a_{a.id}",
             'tipo': 'Asistencia SOS',
-            'titulo': f"Auxilio: {a.tipo_asistencia.upper()} ({a.estado})",
-            'descripcion': a.descripcion or a.direccion_incidente,
+            'titulo': f"Emergencia: {a.tipo_asistencia}",
+            'descripcion': f"Ubicación: {a.direccion_incidente}. Detalle: {a.descripcion or 'Auxilio solicitado'}",
             'fecha': fecha_str,
             'kilometraje': None,
-            'costo': 0,
-            'taller': prov_nombre,
-            'icono': 'alert',
+            'costo': 0.0,
+            'entidad': prov_nombre,
+            'estado': (a.estado or '').capitalize(),
+            'icono': 'alert-circle',
         })
 
-    timeline.sort(key=lambda x: str(x['fecha'] or ''), reverse=True)
+    timeline.sort(key=lambda x: str(x.get('fecha', '')), reverse=True)
 
     alertas = []
     for m in mantenimientos:
-        if m.proximo_kilometraje and (m.proximo_kilometraje - v.kilometraje) <= 1500:
-            restante = m.proximo_kilometraje - v.kilometraje
-            alertas.append({
-                'servicio': m.tipo_servicio,
-                'proximo_km': m.proximo_kilometraje,
-                'km_restantes': restante,
-                'urgente': restante <= 500,
-                'mensaje': (
-                    f"Service '{m.tipo_servicio}' vencido hace {abs(restante)} km"
-                    if restante < 0
-                    else f"Próximo '{m.tipo_servicio}' en {restante} km"
-                ),
-            })
+        if m.proximo_kilometraje and v.kilometraje:
+            diferencia_km = m.proximo_kilometraje - v.kilometraje
+            if diferencia_km <= 1500:
+                alertas.append({
+                    'tipo': 'alerta_service',
+                    'mensaje': f"Próximo service recomendado ({m.tipo_servicio}) en {max(0, diferencia_km)} km (A los {m.proximo_kilometraje:,} km).",
+                    'urgente': diferencia_km <= 500,
+                })
 
-    costo_total_acumulado = sum((m.costo or 0) for m in mantenimientos) + sum((o.costo_total or 0) for o in ordenes)
+    gasto_total = sum((m.costo or 0) for m in mantenimientos) + sum((o.costo_total or 0) for o in ordenes)
     return Response(
         {
             'vehiculo': v.to_dict(),
             'timeline': timeline,
             'alertas': alertas,
             'resumen': {
-                'total_intervenciones': len(timeline),
-                'costo_total_acumulado': costo_total_acumulado,
+                'total_servicios': len(mantenimientos),
+                'total_reparaciones': len(ordenes),
+                'total_asistencias': len(asistencias),
+                'gasto_total_acumulado': gasto_total,
             },
         },
         status=status.HTTP_200_OK,
@@ -259,7 +307,7 @@ def mantenimientos_list_create(request):
 def notificaciones_mantenimiento(request):
     usuario_id = request.query_params.get('usuario_id')
     if not usuario_id:
-        return Response({'error': 'Falta parámetro usuario_id'}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({'error': 'usuario_id es obligatorio'}, status=status.HTTP_400_BAD_REQUEST)
 
     vehiculos = list(Vehiculo.objects.filter(propietario_id=usuario_id))
     confirmadas = set()
@@ -270,64 +318,41 @@ def notificaciones_mantenimiento(request):
     except Exception:
         confirmadas = set()
 
-    alertas_vehiculos = []
+    notificaciones = []
     for v in vehiculos:
         mants = list(Mantenimiento.objects.filter(vehiculo_id=v.id).order_by('-fecha', '-id'))
         ultimo_por_tipo = {}
         for m in mants:
-            clave = (m.tipo_servicio or '').strip().lower()
-            if clave not in ultimo_por_tipo:
-                ultimo_por_tipo[clave] = m
+            if m.tipo_servicio not in ultimo_por_tipo:
+                ultimo_por_tipo[m.tipo_servicio] = m
 
-        pendientes = [
-            m for m in ultimo_por_tipo.values()
-            if m.id not in confirmadas
-            and m.proximo_kilometraje is not None
-            and (m.proximo_kilometraje - v.kilometraje) <= 3000
-        ]
-
-        if not pendientes:
-            continue
-
-        items = []
-        for m in pendientes:
-            restante = m.proximo_kilometraje - v.kilometraje
-            items.append({
+        pendientes = []
+        for m in ultimo_por_tipo.values():
+            if m.proximo_kilometraje is None:
+                continue
+            diferencia = m.proximo_kilometraje - (v.kilometraje or 0)
+            if diferencia > 3000:
+                continue
+            if m.id in confirmadas:
+                continue
+            pendientes.append({
                 'mantenimiento_id': m.id,
-                'servicio': m.tipo_servicio,
-                'ultimo_fecha': m.fecha,
-                'ultimo_km': m.kilometraje,
-                'proximo_km': m.proximo_kilometraje,
-                'km_restantes': restante,
-                'urgente': restante <= 500,
-                'vencido': restante < 0,
-                'mensaje': (
-                    f"{m.tipo_servicio} vencido hace {abs(restante):,} km".replace(',', '.')
-                    if restante < 0
-                    else f"{m.tipo_servicio} en {restante:,} km".replace(',', '.')
-                ),
+                'tipo_servicio': m.tipo_servicio,
+                'proximo_kilometraje': m.proximo_kilometraje,
+                'kilometros_restantes': diferencia,
+                'estado': 'vencido' if diferencia <= 0 else 'urgente' if diferencia <= 500 else 'proximo',
             })
 
-        items.sort(key=lambda i: i['km_restantes'])
-        alertas_vehiculos.append({
-            'vehiculo_id': v.id,
-            'vehiculo_patente': v.patente,
-            'vehiculo_nombre': f"{v.marca} {v.modelo}",
-            'kilometraje_actual': v.kilometraje,
-            'mantenimiento_ids': [i['mantenimiento_id'] for i in items],
-            'tiene_urgente': any(i['urgente'] for i in items),
-            'items': items,
-        })
+        if pendientes:
+            notificaciones.append({
+                'vehiculo_id': v.id,
+                'vehiculo': f"{v.marca} {v.modelo}",
+                'patente': v.patente,
+                'kilometraje_actual': v.kilometraje,
+                'mantenimientos': pendientes,
+            })
 
-    alertas_vehiculos.sort(key=lambda x: (not x['tiene_urgente'], min(i['km_restantes'] for i in x['items'])))
-    return Response(
-        {
-            'alertas_vehiculos': alertas_vehiculos,
-            'total_vehiculos': len(alertas_vehiculos),
-            'total_items': sum(len(v['items']) for v in alertas_vehiculos),
-        },
-        status=status.HTTP_200_OK,
-    )
+    return Response(notificaciones, status=status.HTTP_200_OK)
 
 
 @api_view(['POST'])

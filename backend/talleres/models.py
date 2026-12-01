@@ -95,9 +95,15 @@ class Presupuesto(models.Model):
         managed = False
 
     def to_dict(self):
+        v_info = (
+            f"{self.vehiculo.marca} {self.vehiculo.modelo} ({self.vehiculo.patente})"
+            if self.vehiculo_id and self.vehiculo
+            else 'N/A'
+        )
         return {
             'id': self.id,
             'vehiculo_id': self.vehiculo_id,
+            'vehiculo_info': v_info,
             'vehiculo_patente': self.vehiculo.patente if self.vehiculo_id else 'S/D',
             'vehiculo_modelo': f"{self.vehiculo.marca} {self.vehiculo.modelo}" if self.vehiculo_id else 'Desconocido',
             'propietario_id': self.propietario_id,
@@ -151,12 +157,17 @@ class OrdenTrabajo(models.Model):
         managed = False
 
     def to_dict(self):
+        v_obj = self.vehiculo if self.vehiculo_id else None
+        prop_obj = v_obj.propietario if v_obj and v_obj.propietario_id else None
         return {
             'id': self.id,
             'numero_orden': self.numero_orden,
             'vehiculo_id': self.vehiculo_id,
-            'vehiculo_patente': self.vehiculo.patente if self.vehiculo_id else 'S/D',
-            'vehiculo_modelo': f"{self.vehiculo.marca} {self.vehiculo.modelo}" if self.vehiculo_id else 'Vehículo',
+            'vehiculo_info': f"{v_obj.marca} {v_obj.modelo} ({v_obj.patente})" if v_obj else 'N/A',
+            'vehiculo_patente': v_obj.patente if v_obj else 'S/D',
+            'vehiculo_modelo': f"{v_obj.marca} {v_obj.modelo}" if v_obj else 'Vehículo',
+            'propietario_nombre': prop_obj.nombre_completo if prop_obj else 'N/A',
+            'propietario_telefono': prop_obj.telefono if prop_obj else 'N/A',
             'taller_id': self.taller_id,
             'taller_nombre': self.taller.nombre if self.taller_id else 'Taller',
             'mecanico_id': self.mecanico_id,

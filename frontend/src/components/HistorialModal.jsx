@@ -8,6 +8,7 @@ import { api } from '../api';
 export default function HistorialModal({ vehiculoId, onClose }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [detalleSeleccionado, setDetalleSeleccionado] = useState(null);
 
   useEffect(() => {
@@ -19,10 +20,17 @@ export default function HistorialModal({ vehiculoId, onClose }) {
   const loadHistorial = async () => {
     try {
       setLoading(true);
+      setError('');
       const res = await api.getHistorial(vehiculoId);
+      if (!res || res.error || !Array.isArray(res.timeline)) {
+        setError(res?.error || 'No se pudo cargar el historial del vehículo.');
+        setData(null);
+        return;
+      }
       setData(res);
     } catch (err) {
       console.error('Error cargando historial:', err);
+      setError('Error al conectar con el servidor para cargar el historial.');
     } finally {
       setLoading(false);
     }
@@ -74,6 +82,10 @@ export default function HistorialModal({ vehiculoId, onClose }) {
               <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
               <p className="text-slate-500 font-medium">Recuperando registros y trazabilidad del vehículo...</p>
             </div>
+          ) : error ? (
+            <div className="p-4 bg-red-50 border border-red-200 text-red-700 text-sm rounded-xl">
+              {error}
+            </div>
           ) : data ? (
             <>
               {/* Alertas de Service Preventivo */}
@@ -92,20 +104,20 @@ export default function HistorialModal({ vehiculoId, onClose }) {
               {/* Resumen Stats */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                 <div className="bg-slate-50 border border-slate-100 p-3 rounded-xl text-center">
-                  <div className="text-2xl font-extrabold text-blue-600">{data.resumen.total_servicios}</div>
+                  <div className="text-2xl font-bold text-blue-600 tabular-nums">{data.resumen?.total_servicios ?? 0}</div>
                   <div className="text-xs text-slate-500 font-medium mt-0.5">Services Preventivos</div>
                 </div>
                 <div className="bg-slate-50 border border-slate-100 p-3 rounded-xl text-center">
-                  <div className="text-2xl font-extrabold text-indigo-600">{data.resumen.total_reparaciones}</div>
+                  <div className="text-2xl font-bold text-indigo-600 tabular-nums">{data.resumen?.total_reparaciones ?? 0}</div>
                   <div className="text-xs text-slate-500 font-medium mt-0.5">Órdenes de Taller</div>
                 </div>
                 <div className="bg-slate-50 border border-slate-100 p-3 rounded-xl text-center">
-                  <div className="text-2xl font-extrabold text-red-600">{data.resumen.total_asistencias}</div>
+                  <div className="text-2xl font-bold text-red-600 tabular-nums">{data.resumen?.total_asistencias ?? 0}</div>
                   <div className="text-xs text-slate-500 font-medium mt-0.5">Asistencias SOS</div>
                 </div>
                 <div className="bg-slate-50 border border-slate-100 p-3 rounded-xl text-center">
-                  <div className="text-xl font-extrabold text-emerald-600 truncate">
-                    ${data.resumen.gasto_total_acumulado.toLocaleString()}
+                  <div className="text-xl font-bold text-emerald-600 truncate tabular-nums">
+                    ${Number(data.resumen?.gasto_total_acumulado ?? 0).toLocaleString('es-AR')}
                   </div>
                   <div className="text-xs text-slate-500 font-medium mt-0.5">Inversión Total ($)</div>
                 </div>
