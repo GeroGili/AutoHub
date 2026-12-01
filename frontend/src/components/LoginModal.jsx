@@ -5,6 +5,8 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import CambioPasswordModal from './CambioPasswordModal';
+import autohubIsotipo from '../assets/autohub-isotipo.png';
+import autohubWordmark from '../assets/autohub-wordmark.png';
 
 const QUICK_USERS = [
   {
@@ -146,33 +148,33 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="bg-white rounded-3xl shadow-2xl max-w-xl w-full overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-xl w-full overflow-hidden">
 
         {/* Header */}
-        <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 text-white p-6 relative">
+        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-red-600 to-rose-600 flex items-center justify-center text-white shadow-lg shadow-red-600/30">
-              <AlertOctagon className="w-6 h-6" />
-            </div>
+            <img
+              src={autohubIsotipo}
+              alt="AutoHub"
+              className="w-9 h-9 object-contain flex-shrink-0"
+            />
             <div>
-              <div className="flex items-center gap-1.5">
-                <span className="text-xl font-black">Auto</span>
-                <span className="text-xl font-black text-blue-500">Hub</span>
-                <span className="text-[10px] bg-red-950 text-red-400 font-extrabold px-1.5 py-0.5 rounded ml-1 border border-red-800">
-                  AUTENTICACIÓN
-                </span>
-              </div>
-              <p className="text-xs text-slate-300">
-                Acceso seguro al ecosistema vehicular y base de datos
+              <img
+                src={autohubWordmark}
+                alt="AutoHub"
+                className="h-5 w-auto object-contain object-left"
+              />
+              <p className="text-xs text-slate-500 mt-0.5">
+                Ingresá a tu cuenta o registrate en segundos
               </p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="absolute top-6 right-6 text-slate-400 hover:text-white p-1 rounded-lg"
+            className="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition-colors"
           >
-            <X className="w-6 h-6" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 

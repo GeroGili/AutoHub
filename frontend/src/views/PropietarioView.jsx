@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Car, Wrench, AlertTriangle, Shield, Plus, Clock, FileText, 
-  MapPin, CheckCircle, XCircle, Star, Phone, Gauge, Sparkles, AlertCircle, ArrowRight, User, Navigation
+  MapPin, CheckCircle, XCircle, Star, Phone, Gauge, Sparkles, AlertCircle, ArrowRight, User, Navigation, Pencil
 } from 'lucide-react';
 import { api } from '../api';
 import HistorialModal from '../components/HistorialModal';
@@ -12,7 +12,7 @@ import RateModal from '../components/RateModal';
 import SosTrackingModal from '../components/SosTrackingModal';
 import MapaEstablecimientos from '../components/MapaEstablecimientos';
 
-export default function PropietarioView({ currentUser, onOpenSos }) {
+export default function PropietarioView({ currentUser, onOpenSos, onOpenProfile }) {
   const [vehiculos, setVehiculos] = useState([]);
   const [presupuestos, setPresupuestos] = useState([]);
   const [asistencias, setAsistencias] = useState([]);
@@ -136,80 +136,87 @@ export default function PropietarioView({ currentUser, onOpenSos }) {
   return (
     <div className="space-y-8 pb-12">
       
-      {/* Banner Bienvenida & Perfil Propietario */}
-      <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-blue-950 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
-        <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-blue-600/10 rounded-full blur-3xl pointer-events-none"></div>
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="flex items-center gap-4">
-            <div className="w-16 h-16 rounded-2xl bg-blue-600/30 border border-blue-400/30 shadow-inner flex items-center justify-center text-blue-400">
-              <User className="w-8 h-8" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="bg-emerald-500/20 text-emerald-400 text-xs font-bold px-2 py-0.5 rounded-full border border-emerald-500/30">
-                  Plan Gratuito Activo
-                </span>
-                <span className="text-xs text-slate-400">ID Usuario: #{currentUser?.id || '101'}</span>
-              </div>
-              <h1 className="text-2xl sm:text-3xl font-black mt-1">
-                {currentUser?.nombre_completo || 'Juan Carlos Pérez'}
+      {/* Cabecera Propietario */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5">
+        <div className="flex items-center gap-4">
+          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-slate-900 text-white font-bold text-lg flex items-center justify-center flex-shrink-0">
+            <User className="w-6 h-6" />
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+                Hola, {currentUser?.nombre_completo || 'Juan Carlos Pérez'}
               </h1>
-              <p className="text-sm text-slate-300">
-                Tu cochera digital cuenta con <strong className="text-white">{vehiculos.length} vehículos</strong> registrados y trazabilidad en tiempo real.
-              </p>
+              <span className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                Cuenta activa
+              </span>
             </div>
+            <p className="text-xs sm:text-sm text-slate-500 mt-0.5 tabular-nums">
+              Tenés <strong className="font-semibold text-slate-800">{vehiculos.length} {vehiculos.length === 1 ? 'vehículo' : 'vehículos'}</strong> registrados con historial y alertas al día.
+            </p>
           </div>
+        </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          {onOpenProfile && (
             <button
-              onClick={() => setShowAddVehicle(true)}
-              className="flex items-center gap-2 bg-blue-600 hover:bg-blue-500 text-white px-4 py-2.5 rounded-xl font-bold text-sm shadow-md transition-all active:scale-95"
+              type="button"
+              onClick={onOpenProfile}
+              className="flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 px-3.5 py-2 rounded-xl font-medium text-xs sm:text-sm transition-colors"
             >
-              <Plus className="w-4 h-4" /> Agregar Vehículo
+              <User className="w-4 h-4 text-slate-500" /> Mi perfil
             </button>
-            <button
-              onClick={() => setShowQuoteModal(true)}
-              className="flex items-center gap-2 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-4 py-2.5 rounded-xl font-semibold text-sm transition-all"
-            >
-              <FileText className="w-4 h-4 text-blue-400" /> Pedir Presupuesto
-            </button>
-          </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowQuoteModal(true)}
+            className="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200/80 text-slate-800 px-3.5 py-2 rounded-xl font-semibold text-xs sm:text-sm transition-colors"
+          >
+            <FileText className="w-4 h-4 text-blue-600" /> Pedir presupuesto
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowAddVehicle(true)}
+            className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl font-semibold text-xs sm:text-sm shadow-sm transition-colors"
+          >
+            <Plus className="w-4 h-4" /> Agregar vehículo
+          </button>
         </div>
       </div>
 
       {/* Alerta de Asistencia Activa (Si hay un SOS en curso) */}
       {activeSos && (
-        <div className={`rounded-2xl p-5 text-white shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-4 ${
+        <div className={`rounded-2xl p-5 text-white shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 border ${
           activeSos.estado === 'solicitada'
-            ? 'bg-gradient-to-r from-amber-600 via-rose-700 to-red-700 animate-pulse'
-            : 'bg-gradient-to-r from-red-600 to-rose-700'
+            ? 'bg-red-600 border-red-700'
+            : 'bg-red-700 border-red-800'
         }`}>
           <div className="flex items-center gap-3">
-            <div className="p-3 bg-white/20 rounded-xl">
-              <AlertCircle className="w-6 h-6 text-white" />
+            <div className="p-2.5 bg-white/15 rounded-xl flex-shrink-0">
+              <AlertCircle className="w-5 h-5 text-white" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-extrabold uppercase bg-white/20 px-2 py-0.5 rounded">
-                  Emergencia Activa ({activeSos.tipo_asistencia})
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-semibold bg-white/20 px-2 py-0.5 rounded-md">
+                  Auxilio activo ({activeSos.tipo_asistencia})
                 </span>
-                <span className={`text-xs px-2.5 py-0.5 rounded font-mono font-bold ${
+                <span className={`text-xs px-2 py-0.5 rounded-md font-semibold ${
                   activeSos.estado === 'solicitada'
-                    ? 'bg-amber-300 text-amber-950 font-black'
-                    : 'bg-red-950/60 text-white'
+                    ? 'bg-amber-200 text-amber-950'
+                    : 'bg-white/15 text-white'
                 }`}>
-                  {activeSos.estado === 'solicitada' ? 'PENDIENTE DE CONFIRMACIÓN' : activeSos.estado.toUpperCase().replace('_', ' ')}
+                  {activeSos.estado === 'solicitada' ? 'Pendiente de confirmación' : activeSos.estado.replace('_', ' ')}
                 </span>
               </div>
-              <h3 className="text-lg font-bold mt-1">
+              <h3 className="text-base sm:text-lg font-bold mt-1">
                 {activeSos.estado === 'solicitada'
-                  ? 'Solicitud enviada • Aguardando confirmación del proveedor...'
+                  ? 'Solicitud enviada, aguardando confirmación del móvil...'
                   : `${activeSos.proveedor_nombre} aceptó tu solicitud de auxilio`}
               </h3>
-              <p className="text-xs text-red-100">
+              <p className="text-xs text-red-100 tabular-nums">
                 {activeSos.estado === 'solicitada'
-                  ? `Lugar: ${activeSos.direccion_incidente} • En espera de que el móvil confirme la salida`
-                  : `Lugar: ${activeSos.direccion_incidente} • Arribo estimado: ${activeSos.tiempo_estimado_min} min`}
+                  ? `Lugar: ${activeSos.direccion_incidente} • Aguardando salida del prestador`
+                  : `Lugar: ${activeSos.direccion_incidente} • Llegada estimada: ${activeSos.tiempo_estimado_min} min`}
               </p>
             </div>
           </div>
@@ -217,14 +224,14 @@ export default function PropietarioView({ currentUser, onOpenSos }) {
             <button
               type="button"
               onClick={() => setTrackingSos(activeSos)}
-              className="flex items-center gap-2 bg-white text-red-600 font-extrabold px-4 py-2 rounded-xl text-xs shadow hover:bg-red-50 transition-colors"
+              className="flex items-center gap-2 bg-white text-red-700 font-semibold px-4 py-2 rounded-xl text-xs shadow-sm hover:bg-red-50 transition-colors"
             >
               <Navigation className="w-4 h-4" /> Seguir en el mapa
             </button>
             {activeSos.estado !== 'solicitada' && activeSos.proveedor_telefono && (
               <a
                 href={`tel:${activeSos.proveedor_telefono}`}
-                className="w-9 h-9 flex items-center justify-center bg-white/20 hover:bg-white/30 text-white rounded-xl border border-white/30 transition-colors"
+                className="w-9 h-9 flex items-center justify-center bg-white/15 hover:bg-white/25 text-white rounded-xl border border-white/25 transition-colors"
                 title="Llamar al proveedor"
               >
                 <Phone className="w-4 h-4" />
@@ -319,7 +326,7 @@ export default function PropietarioView({ currentUser, onOpenSos }) {
                       {v.marca} {v.modelo}
                     </h3>
                   </div>
-                  <span className="font-mono text-xs font-black bg-slate-900 text-white px-2.5 py-1 rounded-md border border-slate-700 tracking-wider">
+                  <span className="font-mono text-xs font-bold bg-slate-900 text-white px-2.5 py-1 rounded-md tracking-wider">
                     {v.patente}
                   </span>
                 </div>
@@ -353,13 +360,15 @@ export default function PropietarioView({ currentUser, onOpenSos }) {
                         </button>
                       </div>
                     ) : (
-                      <span 
+                      <button
+                        type="button"
                         onClick={() => { setEditingKmId(v.id); setNewKmValue(v.kilometraje); }}
-                        className="font-bold text-slate-900 cursor-pointer hover:text-blue-600 hover:underline flex items-center gap-1"
-                        title="Hacé clic para actualizar kilometraje"
+                        className="font-semibold text-slate-900 hover:text-blue-600 inline-flex items-center gap-1.5 tabular-nums"
+                        title="Hacé clic para actualizar el kilometraje"
                       >
-                        {v.kilometraje.toLocaleString()} KM ✏️
-                      </span>
+                        <span>{v.kilometraje.toLocaleString('es-AR')} km</span>
+                        <Pencil className="w-3 h-3 text-slate-400" />
+                      </button>
                     )}
                   </div>
 
@@ -453,8 +462,8 @@ export default function PropietarioView({ currentUser, onOpenSos }) {
                   {p.monto_estimado > 0 && (
                     <div className="text-right">
                       <div className="text-[10px] text-slate-400 font-semibold uppercase">Cotización</div>
-                      <div className="text-lg font-black text-slate-900">
-                        ${p.monto_estimado.toLocaleString()}
+                      <div className="text-lg font-bold text-slate-900 tabular-nums">
+                        ${p.monto_estimado.toLocaleString('es-AR')}
                       </div>
                     </div>
                   )}
@@ -485,21 +494,26 @@ export default function PropietarioView({ currentUser, onOpenSos }) {
       <MapaEstablecimientos talleres={talleres} onPedirPresupuesto={() => setShowQuoteModal(true)} />
 
       {/* Sección 3: Calificar Talleres y Asistencias */}
-      <div className="bg-slate-900 text-white rounded-2xl p-6 shadow-md flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div>
-          <h3 className="font-bold text-base flex items-center gap-2">
-            <Star className="w-5 h-5 text-amber-400 fill-amber-400" />
-            ¿Utilizaste recientemente un taller o grúa?
-          </h3>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Calificá la atención y ayudá a la comunidad AutoHub a mantener estándares de excelencia.
-          </p>
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center flex-shrink-0">
+            <Star className="w-5 h-5 text-amber-500 fill-amber-400" />
+          </div>
+          <div>
+            <h3 className="font-bold text-base text-slate-900">
+              ¿Usaste recientemente un taller o servicio de auxilio?
+            </h3>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Dejá tu calificación para ayudar a otros conductores a elegir el mejor servicio.
+            </p>
+          </div>
         </div>
         <button
+          type="button"
           onClick={() => setRateTarget({ tipo: 'taller', id: talleres[0]?.id || 1, nombre: talleres[0]?.nombre || 'Taller Mecánico San Martín' })}
-          className="bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-xs px-4 py-2.5 rounded-xl shadow transition-colors whitespace-nowrap"
+          className="bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs px-4 py-2.5 rounded-xl transition-colors whitespace-nowrap self-start sm:self-center"
         >
-          Dejar Calificación
+          Dejar calificación
         </button>
       </div>
 

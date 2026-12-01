@@ -30,21 +30,21 @@ export default function RateModal({ target, onClose, onSuccess }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-        <div className="bg-slate-900 text-white p-5 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 bg-amber-500 rounded-xl text-slate-950 font-bold">
-              <Star className="w-5 h-5 fill-slate-950" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
+        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-amber-50 border border-amber-200 rounded-xl text-amber-500">
+              <Star className="w-5 h-5 fill-amber-400" />
             </div>
             <div>
-              <h2 className="text-xl font-bold">Calificar Servicio</h2>
-              <p className="text-xs text-slate-400">
-                Tu opinión ayuda a mantener la calidad de la red AutoHub
+              <h2 className="text-lg font-bold text-slate-900">Calificar servicio</h2>
+              <p className="text-xs text-slate-500">
+                Compartí tu experiencia con la comunidad AutoHub
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1 rounded-lg text-slate-400 hover:text-white">
+          <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors">
             <X className="w-5 h-5" />
           </button>
         </div>

@@ -56,23 +56,23 @@ export default function MaintenanceModal({ vehiculo, talleres, onClose, onSucces
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-lg w-full overflow-hidden">
         
         {/* Header */}
-        <div className="bg-gradient-to-r from-blue-700 to-indigo-800 text-white p-5 flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-white/10 rounded-xl">
-              <Wrench className="w-5 h-5 text-blue-200" />
+            <div className="p-2 bg-blue-50 border border-blue-200 rounded-xl">
+              <Wrench className="w-5 h-5 text-blue-600" />
             </div>
             <div>
-              <h2 className="text-xl font-bold">Registrar Mantenimiento</h2>
-              <p className="text-xs text-blue-200">
+              <h2 className="text-lg font-bold text-slate-900">Registrar mantenimiento</h2>
+              <p className="text-xs text-slate-500">
                 {vehiculo ? `${vehiculo.marca} ${vehiculo.modelo} (${vehiculo.patente})` : ''}
               </p>
             </div>
           </div>
-          <button onClick={onClose} className="p-1 rounded-lg text-blue-200 hover:text-white">
+          <button onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors">
             <X className="w-5 h-5" />
           </button>
         </div>

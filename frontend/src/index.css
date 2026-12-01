@@ -18,6 +18,10 @@ body {
   flex-direction: column;
 }
 
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
 /* Hide scrollbar for clean tabs */
 .no-scrollbar::-webkit-scrollbar {
   display: none;

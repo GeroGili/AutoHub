@@ -72,34 +72,32 @@ export default function AsistenciaView({ currentUser }) {
     <div className="space-y-6 pb-12">
       
       {/* Header Central de Auxilio */}
-      <div className="bg-gradient-to-r from-slate-900 via-rose-950 to-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6 border border-red-900/30">
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5">
         <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-2xl bg-red-600 flex items-center justify-center text-white shadow-lg shadow-red-600/40 relative">
-            <Truck className="w-8 h-8" />
-            <span className="absolute -top-1 -right-1 flex h-3 w-3">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-3 w-3 bg-red-500"></span>
-            </span>
+          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-red-50 border border-red-200 flex items-center justify-center text-red-600 relative flex-shrink-0">
+            <Truck className="w-6 h-6" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="bg-red-500/20 text-red-300 text-xs font-bold px-2 py-0.5 rounded-full border border-red-500/30">
-                Central de Despacho 24hs
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="bg-red-50 text-red-700 text-xs font-medium px-2 py-0.5 rounded-md border border-red-200">
+                Central de despacho 24 hs
               </span>
-              <span className="text-xs text-slate-400">Radio AMBA & Accesos</span>
+              <span className="text-xs text-slate-500">CABA y AMBA</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black mt-1">Grúas & Auxilio Rápido 24hs</h1>
-            <p className="text-xs text-slate-300">
-              Operador: <strong>Carlos Méndez</strong> • Flota: 5 Unidades activas • Teléfono Central: +54 11 3344-9988
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight mt-1">
+              {proveedor?.nombre || 'Grúas & Auxilio Rápido 24hs'}
+            </h1>
+            <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
+              Operador: <strong className="font-semibold text-slate-700">{currentUser?.nombre_completo || 'Carlos Méndez'}</strong> • Unidades disponibles: {proveedor?.unidades_disponibles ?? 5} • Tel: {proveedor?.telefono || '+54 11 3344-9988'}
             </p>
           </div>
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="bg-slate-800/80 border border-red-900/40 rounded-2xl px-5 py-3 text-center">
-            <div className="text-2xl font-black text-red-500">{activas.length}</div>
-            <div className="text-[11px] text-slate-400 font-bold uppercase tracking-wider">
-              Emergencias Activas
+          <div className="bg-red-50 border border-red-200 rounded-xl px-5 py-2.5 text-center">
+            <div className="text-xl font-bold text-red-600 tabular-nums">{activas.length}</div>
+            <div className="text-[11px] text-red-800 font-medium">
+              Emergencias activas
             </div>
           </div>
         </div>
@@ -109,12 +107,17 @@ export default function AsistenciaView({ currentUser }) {
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="w-3 h-3 rounded-full bg-red-500 animate-ping"></div>
-            <h2 className="text-lg font-black text-slate-900">
-              Bandeja de Incidentes Viales en Vivo
+            {activas.length > 0 && (
+              <span className="relative flex h-2.5 w-2.5">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-red-600"></span>
+              </span>
+            )}
+            <h2 className="text-base sm:text-lg font-bold text-slate-900">
+              Incidentes viales en curso
             </h2>
           </div>
-          <span className="text-xs text-slate-500 font-medium">Actualización automática cada 8s</span>
+          <span className="text-xs text-slate-500">Actualización automática cada 8 s</span>
         </div>
 
         {activas.length === 0 ? (

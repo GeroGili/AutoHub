@@ -222,45 +222,45 @@ export default function AdminTallerView({ currentUser }) {
     <div className="space-y-6 pb-12">
       
       {/* Header Taller */}
-      <div className="bg-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5">
         <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-2xl bg-blue-600 flex items-center justify-center text-white font-black text-2xl shadow-lg shadow-blue-500/30">
+          <div className="w-14 h-14 rounded-xl bg-slate-900 flex items-center justify-center text-white font-bold text-lg flex-shrink-0">
             {siglasTaller}
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="bg-blue-500/20 text-blue-300 text-xs font-bold px-2 py-0.5 rounded-full border border-blue-400/30">
-                {tallerActual?.estado === 'pendiente' ? 'Taller en Revisión' : 'Taller Oficial Verificado'}
+              <span className="bg-blue-50 text-blue-700 text-xs font-medium px-2 py-0.5 rounded-md border border-blue-200">
+                {tallerActual?.estado === 'pendiente' ? 'Taller en revisión' : 'Taller verificado'}
               </span>
-              <span className="text-xs text-slate-400">CUIT: {tallerActual?.cuit || 'Sin informar'}</span>
+              <span className="text-xs text-slate-500 tabular-nums">CUIT: {tallerActual?.cuit || 'Sin informar'}</span>
               {tallerActual?.especialidad && (
-                <span className="text-xs text-blue-300/80 hidden sm:inline">• {tallerActual.especialidad}</span>
+                <span className="text-xs text-slate-500 hidden sm:inline">• {tallerActual.especialidad}</span>
               )}
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black mt-1">{nombreTaller}</h1>
-            <p className="text-xs text-slate-300">
-              Admin: <strong>{currentUser?.nombre_completo || tallerActual?.admin_usuario?.nombre_completo || 'Administrador'}</strong>
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight mt-1">{nombreTaller}</h1>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Responsable: <strong className="font-semibold text-slate-700">{currentUser?.nombre_completo || tallerActual?.admin_usuario?.nombre_completo || 'Administrador'}</strong>
               {tallerActual?.direccion ? ` • ${tallerActual.direccion}` : ''}
               {tallerActual?.telefono ? ` • Tel: ${tallerActual.telefono}` : ''}
             </p>
           </div>
         </div>
 
-        {/* Quick KPI badges */}
-        <div className="flex items-center gap-3">
-          <div className="bg-slate-800 border border-slate-700 rounded-2xl px-4 py-2.5 text-center">
-            <span className="text-xl font-black text-blue-400">{ordenesActivas}</span>
-            <span className="block text-[11px] text-slate-400 font-semibold">OTs en Rampa</span>
+        {/* KPIs compactos */}
+        <div className="flex items-center gap-2.5">
+          <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-center">
+            <span className="text-lg font-bold text-blue-600 tabular-nums">{ordenesActivas}</span>
+            <span className="block text-[11px] text-slate-500 font-medium">OTs activas</span>
           </div>
-          <div className="bg-slate-800 border border-slate-700 rounded-2xl px-4 py-2.5 text-center">
-            <span className="text-xl font-black text-amber-400">{presupuestosPendientes}</span>
-            <span className="block text-[11px] text-slate-400 font-semibold">Cotizaciones</span>
+          <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-center">
+            <span className="text-lg font-bold text-amber-600 tabular-nums">{presupuestosPendientes}</span>
+            <span className="block text-[11px] text-slate-500 font-medium">Presupuestos</span>
           </div>
-          <div className="bg-slate-800 border border-slate-700 rounded-2xl px-4 py-2.5 text-center">
-            <span className={`text-xl font-black ${stockCritico > 0 ? 'text-red-400' : 'text-emerald-400'}`}>
+          <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-center">
+            <span className={`text-lg font-bold tabular-nums ${stockCritico > 0 ? 'text-red-600' : 'text-emerald-600'}`}>
               {stockCritico}
             </span>
-            <span className="block text-[11px] text-slate-400 font-semibold">Stock Crítico</span>
+            <span className="block text-[11px] text-slate-500 font-medium">Stock bajo</span>
           </div>
         </div>
       </div>

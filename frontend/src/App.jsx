@@ -9,11 +9,12 @@ import SuperAdminView from './views/SuperAdminView';
 import ComparativaView from './views/ComparativaView';
 import SosModal from './components/SosModal';
 import LoginModal from './components/LoginModal';
+import PerfilModal from './components/PerfilModal';
 import { api } from './api';
-import { ShieldCheck, HeartHandshake } from 'lucide-react';
+import { ShieldCheck, HeartHandshake, Lock } from 'lucide-react';
+import autohubIsotipo from './assets/autohub-isotipo.png';
 
 export default function App() {
-  // Authentication State: Null by default unless already logged in via localStorage
   const [currentUser, setCurrentUser] = useState(() => {
     try {
       const saved = localStorage.getItem('autohub_user') || localStorage.getItem('carsos_user');
@@ -25,11 +26,14 @@ export default function App() {
 
   const [currentRole, setCurrentRole] = useState(() => {
     if (!currentUser) return 'login';
-    return currentUser.rol === 'provedor_asistencia' ? 'asistencia' : (currentUser.rol || 'propietario');
+    return (currentUser.rol === 'provedor_asistencia' || currentUser.rol === 'proveedor_asistencia')
+      ? 'asistencia'
+      : (currentUser.rol || 'propietario');
   });
 
   const [showSosModal, setShowSosModal] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
+  const [showProfileModal, setShowProfileModal] = useState(false);
   const [vehiculos, setVehiculos] = useState([]);
   const [activeSosCount, setActiveSosCount] = useState(0);
 
@@ -65,12 +69,11 @@ export default function App() {
       console.error(e);
     }
 
-    // Auto-switch view strictly to the logged-in user's role
     if (user.rol === 'admin_taller') {
       setCurrentRole('admin_taller');
     } else if (user.rol === 'mecanico') {
       setCurrentRole('mecanico');
-    } else if (user.rol === 'provedor_asistencia') {
+    } else if (user.rol === 'provedor_asistencia' || user.rol === 'proveedor_asistencia') {
       setCurrentRole('asistencia');
     } else if (user.rol === 'super_admin') {
       setCurrentRole('super_admin');
@@ -79,8 +82,18 @@ export default function App() {
     }
   };
 
+  const handleProfileUpdated = (updatedUser) => {
+    setCurrentUser(updatedUser);
+    try {
+      localStorage.setItem('autohub_user', JSON.stringify(updatedUser));
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
   const handleLogout = () => {
     setCurrentUser(null);
+    setShowProfileModal(false);
     try {
       localStorage.removeItem('autohub_user');
     } catch (e) {
@@ -92,7 +105,6 @@ export default function App() {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col font-sans text-slate-800">
 
-      {/* Top Navigation Bar with Role Switcher & Login Status */}
       <Navbar
         currentRole={currentRole}
         onSelectRole={setCurrentRole}
@@ -100,10 +112,10 @@ export default function App() {
         activeSosCount={activeSosCount}
         currentUser={currentUser}
         onOpenLogin={() => setShowLoginModal(true)}
+        onOpenProfile={() => setShowProfileModal(true)}
         onLogout={handleLogout}
       />
 
-      {/* Main Content Area - Protected by Authentication */}
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6">
         {!currentUser ? (
           currentRole === 'comparativa' ? (
@@ -117,7 +129,11 @@ export default function App() {
         ) : (
           <>
             {currentRole === 'propietario' && (
-              <PropietarioView currentUser={currentUser} onOpenSos={() => setShowSosModal(true)} />
+              <PropietarioView
+                currentUser={currentUser}
+                onOpenSos={() => setShowSosModal(true)}
+                onOpenProfile={() => setShowProfileModal(true)}
+              />
             )}
             {currentRole === 'admin_taller' && (
               <AdminTallerView currentUser={currentUser} />
@@ -138,7 +154,6 @@ export default function App() {
         )}
       </main>
 
-      {/* SOS Modal Accessible From Anywhere */}
       {showSosModal && (
         <SosModal
           vehiculos={vehiculos}
@@ -150,74 +165,102 @@ export default function App() {
         />
       )}
 
-      {/* Login & Register Modal (when triggered via Navbar) */}
       <LoginModal
         isOpen={showLoginModal}
         onClose={() => setShowLoginModal(false)}
         onLoginSuccess={handleLoginSuccess}
       />
 
+      {showProfileModal && currentUser && (
+        <PerfilModal
+          currentUser={currentUser}
+          onClose={() => setShowProfileModal(false)}
+          onProfileUpdated={handleProfileUpdated}
+        />
+      )}
+
       {/* Footer */}
-      <footer className="bg-slate-900 text-slate-400 border-t border-slate-800 py-10 mt-12 text-xs">
+      <footer className="bg-slate-900 text-slate-400 border-t border-slate-800 py-10 mt-14 text-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
             <div className="md:col-span-2 space-y-3">
-              <div className="flex items-center gap-2">
-                <span className="text-xl font-black text-white">Auto</span>
-                <span className="text-xl font-black text-blue-500">Hub</span>
-                <span className="text-[10px] bg-red-950 text-red-400 font-extrabold px-1.5 py-0.5 rounded border border-red-800">
-                  ACCESO PROTEGIDO
-                </span>
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-white p-1 flex items-center justify-center">
+                  <img src={autohubIsotipo} alt="AutoHub" className="w-full h-full object-contain" />
+                </div>
+                <div className="text-xl font-bold tracking-tight">
+                  <span className="text-white">Auto</span>
+                  <span className="text-blue-400">Hub</span>
+                </div>
               </div>
               <p className="text-slate-400 text-xs max-w-md leading-relaxed">
-                Plataforma integral de gestión, mantenimiento preventivo y auxilio vehicular. Control de acceso por roles (RBAC) con datos segmentados por usuario.
+                Asistencia en ruta, talleres mecánicos cercanos e historial digital de tu vehículo en un solo lugar. Operando en CABA y AMBA.
               </p>
-              <div className="flex items-center gap-2 text-slate-500 text-[11px]">
-                <ShieldCheck className="w-4 h-4 text-emerald-500" />
-                Base de datos local segura (SQLite con hash) y scripts para nube en <code>database/</code>.
+              <div className="flex items-center gap-2 text-slate-400 text-xs">
+                <ShieldCheck className="w-4 h-4 text-emerald-400 flex-shrink-0" />
+                <span>Información resguardada y vinculada a tu cuenta personal</span>
               </div>
             </div>
 
             <div>
-              <h4 className="font-bold text-white text-xs uppercase tracking-wider mb-3">Roles de Acceso</h4>
-              <ul className="space-y-2 text-slate-400">
-                <li>• Propietario de Vehículo</li>
-                <li>• Administrador de Taller</li>
-                <li>• Mecánico Especialista</li>
-                <li>• Proveedor de Auxilio SOS</li>
-                <li>• Super Administrador</li>
+              <h4 className="font-semibold text-white text-xs mb-3">Quiénes usan AutoHub</h4>
+              <ul className="space-y-1.5 text-slate-400">
+                <li>Propietarios y conductores</li>
+                <li>Talleres mecánicos y repuestos</li>
+                <li>Mecánicos de taller</li>
+                <li>Grúas y auxilio vial 24 hs</li>
               </ul>
             </div>
 
             <div>
-              <h4 className="font-bold text-white text-xs uppercase tracking-wider mb-3">Sesión Activa</h4>
+              <h4 className="font-semibold text-white text-xs mb-3">Tu cuenta</h4>
               <div className="space-y-2">
                 {currentUser ? (
-                  <div className="text-slate-300">
-                    <div>Logueado como: <strong className="text-white">{currentUser.nombre_completo}</strong></div>
-                    <div className="text-[11px] text-blue-400">Rol: {currentUser.rol}</div>
-                    <button
-                      onClick={handleLogout}
-                      className="mt-2 text-red-400 hover:text-red-300 font-bold block"
-                    >
-                      Cerrar Sesión
-                    </button>
+                  <div className="text-slate-300 space-y-1.5">
+                    <div>
+                      Sesión activa: <strong className="text-white">{currentUser.nombre_completo}</strong>
+                    </div>
+                    <div className="flex items-center gap-3 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setShowProfileModal(true)}
+                        className="text-blue-400 hover:text-blue-300 font-medium"
+                      >
+                        Ver mi perfil
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className="text-red-400 hover:text-red-300 font-medium"
+                      >
+                        Cerrar sesión
+                      </button>
+                    </div>
                   </div>
                 ) : (
-                  <div className="text-amber-400 font-semibold">
-                    🔒 No autenticado. Iniciá sesión para acceder a tu panel.
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-1.5 text-slate-300">
+                      <Lock className="w-3.5 h-3.5 text-slate-400" />
+                      <span>Ingresá para ver tus autos y solicitudes.</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowLoginModal(true)}
+                      className="text-blue-400 hover:text-blue-300 font-medium"
+                    >
+                      Iniciar sesión o crear cuenta →
+                    </button>
                   </div>
                 )}
               </div>
             </div>
           </div>
 
-          <div className="pt-6 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-500">
-            <div>
-              © 2026 AutoHub.
-            </div>
-            <div className="flex items-center gap-4">
-              <span className="flex items-center gap-1"><HeartHandshake className="w-3.5 h-3.5 text-red-500" /> Seguridad, Privacidad y Trazabilidad Vial</span>
+          <div className="pt-6 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+            <div>© 2026 AutoHub. Todos los derechos reservados.</div>
+            <div className="flex items-center gap-1.5 text-slate-400">
+              <HeartHandshake className="w-3.5 h-3.5 text-red-500" />
+              <span>Cuidado vehicular y auxilio en ruta</span>
             </div>
           </div>
         </div>

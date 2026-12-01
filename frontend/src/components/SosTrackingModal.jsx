@@ -417,20 +417,20 @@ export default function SosTrackingModal({ asistencia: inicial, vista = 'propiet
     : null;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/75 backdrop-blur-sm p-2 sm:p-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-3xl h-[92vh] sm:h-[85vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-900/60 backdrop-blur-[2px] p-2 sm:p-4">
+      <div className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-3xl h-[92vh] sm:h-[85vh] flex flex-col overflow-hidden">
 
         {/* Header */}
-        <div className="bg-gradient-to-r from-red-600 to-rose-700 text-white px-5 py-4 flex items-center justify-between gap-3">
+        <div className="bg-red-600 text-white px-5 py-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center flex-shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-white/15 flex items-center justify-center flex-shrink-0">
               <Navigation className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <span className="text-[10px] uppercase font-extrabold tracking-widest text-red-200">
+              <span className="text-xs font-medium text-red-100">
                 Seguimiento en vivo • {asistencia.tipo_asistencia}
               </span>
-              <h2 className="text-lg font-black leading-tight truncate">{titulo}</h2>
+              <h2 className="text-lg font-bold leading-tight truncate">{titulo}</h2>
             </div>
           </div>
           <button onClick={onClose} className="text-red-200 hover:text-white text-xl font-bold flex-shrink-0" aria-label="Cerrar">

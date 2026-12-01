@@ -32,38 +32,38 @@ export default function HistorialModal({ vehiculoId, onClose }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+      <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden">
         
         {/* Header */}
-        <div className="bg-gradient-to-r from-slate-900 to-slate-800 text-white p-6 flex items-start justify-between">
+        <div className="px-6 py-5 border-b border-slate-200 flex items-start justify-between">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="bg-blue-500/20 text-blue-300 border border-blue-400/30 text-xs font-bold px-2.5 py-0.5 rounded-full uppercase tracking-wider">
-                Historial Digital Centralizado
+            <div className="flex items-center gap-2 mb-1.5">
+              <span className="bg-blue-50 text-blue-700 border border-blue-200 text-xs font-medium px-2.5 py-0.5 rounded-md">
+                Historial del vehículo
               </span>
             </div>
             {data?.vehiculo ? (
               <div>
-                <h2 className="text-2xl font-bold tracking-tight">
+                <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
                   {data.vehiculo.marca} {data.vehiculo.modelo} ({data.vehiculo.anio})
                 </h2>
-                <div className="flex items-center gap-4 text-slate-300 text-sm mt-1">
-                  <span className="font-mono bg-slate-700/80 px-2 py-0.5 rounded text-white font-semibold">
+                <div className="flex flex-wrap items-center gap-3 text-slate-500 text-xs sm:text-sm mt-1 tabular-nums">
+                  <span className="font-mono bg-slate-900 px-2 py-0.5 rounded text-white text-xs font-semibold">
                     {data.vehiculo.patente}
                   </span>
-                  <span>• {data.vehiculo.kilometraje.toLocaleString()} KM</span>
-                  <span>• Combustible: {data.vehiculo.combustible}</span>
+                  <span>• {data.vehiculo.kilometraje.toLocaleString('es-AR')} km</span>
+                  <span>• {data.vehiculo.combustible}</span>
                 </div>
               </div>
             ) : (
-              <h2 className="text-2xl font-bold">Cargando Historial...</h2>
+              <h2 className="text-xl font-bold text-slate-900">Cargando historial...</h2>
             )}
           </div>
           <button 
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-white rounded-full hover:bg-slate-700/50 transition-colors"
+            className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-100 transition-colors"
           >
-            <X className="w-6 h-6" />
+            <X className="w-5 h-5" />
           </button>
         </div>
 

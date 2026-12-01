@@ -95,17 +95,17 @@ export default function CambioPasswordModal({ emailInicial = '', onClose, onSucc
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
+      <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
         {/* Header */}
-        <div className="bg-slate-900 text-white p-5 flex items-center justify-between">
+        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center shadow-lg shadow-blue-600/30">
+            <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600">
               <KeyRound className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-extrabold text-lg leading-tight">Cambiar contraseña</h3>
-              <p className="text-xs text-slate-400">Necesitás tu contraseña actual</p>
+              <h3 className="font-bold text-lg text-slate-900 leading-tight">Cambiar contraseña</h3>
+              <p className="text-xs text-slate-500">Ingresá tu clave actual para confirmarlo</p>
             </div>
           </div>
           <button type="button" onClick={onClose} className="text-slate-400 hover:text-white text-xl font-bold" aria-label="Cerrar">

@@ -89,25 +89,25 @@ export default function MecanicoView({ currentUser }) {
     <div className="space-y-6 pb-12">
       
       {/* Header Mecánico */}
-      <div className="bg-slate-900 text-white rounded-3xl p-6 shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="flex items-center gap-4">
-          <div className="w-14 h-14 rounded-2xl bg-amber-500/20 border border-amber-400/30 flex items-center justify-center text-amber-400">
-            <Wrench className="w-7 h-7" />
+          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 flex-shrink-0">
+            <Wrench className="w-6 h-6" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="bg-amber-500/20 text-amber-300 text-xs font-bold px-2 py-0.5 rounded-full border border-amber-500/30">
-                Puesto de Taller & Rampa
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="bg-amber-50 text-amber-800 text-xs font-medium px-2 py-0.5 rounded-md border border-amber-200">
+                Puesto en rampa
               </span>
-              <span className="text-xs text-slate-400">
+              <span className="text-xs text-slate-500">
                 {tallerActual?.nombre || `Taller #${tallerId}`}
               </span>
             </div>
-            <h1 className="text-2xl font-black mt-0.5">
-              {currentUser?.nombre_completo || 'Mecánico'} (Mecánico Especialista)
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight mt-1">
+              {currentUser?.nombre_completo || 'Mecánico'}
             </h1>
-            <p className="text-xs text-slate-400">
-              Gestión de diagnóstico técnico, tareas en curso e imputación de repuestos del stock.
+            <p className="text-xs text-slate-500 mt-0.5">
+              Diagnóstico técnico, seguimiento de reparaciones e imputación de repuestos del taller.
             </p>
           </div>
         </div>

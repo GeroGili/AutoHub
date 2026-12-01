@@ -6,7 +6,7 @@ import {
 import { api } from '../api';
 import CrearTallerModal from '../components/CrearTallerModal';
 
-export default function SuperAdminView() {
+export default function SuperAdminView({ currentUser }) {
   const [stats, setStats] = useState(null);
   const [talleres, setTalleres] = useState([]);
   const [calificaciones, setCalificaciones] = useState([]);
@@ -59,21 +59,23 @@ export default function SuperAdminView() {
     <div className="space-y-8 pb-12">
       
       {/* Header Super Admin */}
-      <div className="bg-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-6 border border-slate-800">
+      <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5">
         <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-2xl bg-indigo-600 flex items-center justify-center text-white shadow-lg shadow-indigo-600/30">
-            <Shield className="w-8 h-8" />
+          <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-slate-900 flex items-center justify-center text-white flex-shrink-0">
+            <Shield className="w-6 h-6" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <span className="bg-indigo-500/20 text-indigo-300 text-xs font-bold px-2 py-0.5 rounded-full border border-indigo-500/30">
-                Panel de Control de Plataforma
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="bg-blue-50 text-blue-700 text-xs font-medium px-2 py-0.5 rounded-md border border-blue-200">
+                Administración general
               </span>
-              <span className="text-xs text-slate-400">Super Administrador AutoHub</span>
+              <span className="text-xs text-slate-500">Supervisión de AutoHub</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black mt-1">Lic. Fernando Torres</h1>
-            <p className="text-xs text-slate-300">
-              Supervisión de talleres habilitados, auditoría de calificaciones y métricas globales de adopción.
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight mt-1">
+              {currentUser?.nombre_completo || 'Lic. Fernando Torres'}
+            </h1>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Habilitación de talleres, moderación de reseñas y métricas operativas de la red.
             </p>
           </div>
         </div>
@@ -127,26 +129,26 @@ export default function SuperAdminView() {
       )}
 
       {/* Caso de Uso: GESTIONAR TALLERES */}
-      <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-2 border-b border-slate-100">
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
           <div>
             <h2 className="text-lg font-bold text-slate-900">
-              Gestión y Habilitación de Talleres Mecánicos
+              Gestión y habilitación de talleres mecánicos
             </h2>
             <p className="text-xs text-slate-500">
-              Autorización, verificación de CUIT y creación de establecimientos con su usuario administrador
+              Autorización, verificación de CUIT y alta de establecimientos con su administrador
             </p>
           </div>
           <div className="flex items-center gap-2.5">
-            <span className="text-xs bg-slate-100 text-slate-700 px-3 py-1.5 rounded-xl font-bold">
-              Total Talleres: {talleres.length}
+            <span className="text-xs bg-slate-100 text-slate-700 px-3 py-1.5 rounded-xl font-semibold tabular-nums">
+              Total talleres: {talleres.length}
             </span>
             <button
               type="button"
               onClick={() => { setMensajeExito(''); setShowCrearTallerModal(true); }}
-              className="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-xl text-xs font-black shadow-md shadow-indigo-600/20 transition-all active:scale-95"
+              className="flex items-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-xl text-xs font-semibold shadow-sm transition-colors"
             >
-              <Plus className="w-4 h-4" /> Dar de Alta Taller y Admin
+              <Plus className="w-4 h-4" /> Nuevo taller y admin
             </button>
           </div>
         </div>

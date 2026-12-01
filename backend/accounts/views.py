@@ -250,9 +250,54 @@ def add_mecanico(request):
     )
 
 
-@api_view(['GET'])
+@api_view(['GET', 'PUT'])
 def user_detail(request, user_id):
     user = User.objects.filter(id=user_id).first()
     if not user:
         return Response({'error': 'Usuario no encontrado'}, status=status.HTTP_404_NOT_FOUND)
-    return Response(user.to_dict(), status=status.HTTP_200_OK)
+
+    if request.method == 'GET':
+        return Response(user.to_dict(), status=status.HTTP_200_OK)
+
+    data = request.data or {}
+    nombre_completo = (data.get('nombre_completo') if 'nombre_completo' in data else user.nombre_completo or '').strip()
+    username = (data.get('username') if 'username' in data else user.username or '').strip()
+    email = (data.get('email') if 'email' in data else user.email or '').strip()
+    telefono = (
+        (data.get('telefono') or '').strip() or None
+        if 'telefono' in data
+        else user.telefono
+    )
+
+    if not all([nombre_completo, username, email]):
+        return Response(
+            {'error': 'Nombre completo, usuario y email son obligatorios.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if User.objects.filter(username__iexact=username).exclude(id=user.id).exists():
+        return Response(
+            {'error': f"El nombre de usuario '{username}' ya está en uso."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if User.objects.filter(email__iexact=email).exclude(id=user.id).exists():
+        return Response(
+            {'error': f"Ya existe otra cuenta registrada con el email '{email}'."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    user.nombre_completo = nombre_completo
+    user.username = username
+    user.email = email
+    user.telefono = telefono
+    user.save()
+
+    return Response(
+        {
+            'success': True,
+            'message': 'Perfil actualizado con éxito.',
+            'user': user.to_dict(),
+        },
+        status=status.HTTP_200_OK,
+    )

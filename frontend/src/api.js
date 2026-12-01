@@ -57,6 +57,18 @@ export const api = {
     const res = await fetch(url);
     return res.json();
   },
+  async getUser(userId) {
+    const res = await fetch(`${BASE_URL}/users/${userId}`);
+    return res.json();
+  },
+  async updateUser(userId, data) {
+    const res = await fetch(`${BASE_URL}/users/${userId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
   async addMecanico(data) {
     const res = await fetch(`${BASE_URL}/mecanicos`, {
       method: 'POST',

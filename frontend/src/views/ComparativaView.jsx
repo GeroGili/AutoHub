@@ -74,29 +74,26 @@ export default function ComparativaView() {
   return (
     <div className="space-y-8 pb-12">
 
-      {/* Header Presentación Tesis */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-3xl p-6 sm:p-8 shadow-xl border border-indigo-900/40">
-        <div className="flex items-center gap-3 mb-2">
-          <span className="bg-indigo-500/20 text-indigo-300 text-xs font-bold px-3 py-1 rounded-full border border-indigo-500/30">
-            Investigación de Mercado & Propuesta de Valor
-          </span>
-          <span className="text-xs text-slate-400">Proyecto de Tesis • Analista de Sistemas</span>
+      {/* Header Comparativa */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm">
+        <div className="inline-flex items-center gap-2 bg-blue-50 text-blue-700 text-xs font-medium px-2.5 py-1 rounded-md border border-blue-200 mb-3">
+          Propuesta de valor • Análisis de mercado
         </div>
-        <h1 className="text-2xl sm:text-3xl font-black">
-          Diferencial Competitivo: ¿Por qué AutoHub?
+        <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+          ¿Por qué elegir AutoHub?
         </h1>
-        <p className="text-sm text-slate-300 mt-2 max-w-3xl leading-relaxed">
-          A diferencia de las soluciones aisladas existentes en el mercado argentino, <strong>AutoHub</strong> unifica en un solo ecosistema a los tres actores fundamentales de la vida del automotor: el <strong>Propietario</strong>, el <strong>Taller Mecánico</strong> y el <strong>Proveedor de Asistencia en Emergencias</strong>.
+        <p className="text-sm text-slate-600 mt-2 max-w-3xl leading-relaxed">
+          A diferencia de las soluciones aisladas del mercado argentino, <strong className="font-semibold text-slate-900">AutoHub</strong> reúne en un mismo lugar al <strong className="font-semibold text-slate-900">propietario</strong>, al <strong className="font-semibold text-slate-900">taller mecánico</strong> y al <strong className="font-semibold text-slate-900">servicio de auxilio vial</strong>.
         </p>
       </div>
 
       {/* Matriz Comparativa */}
-      <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm space-y-4">
-        <h2 className="text-lg font-black text-slate-900">
-          Matriz de Comparación con Soluciones del Mercado
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+        <h2 className="text-lg font-bold text-slate-900">
+          Comparación frente a alternativas existentes
         </h2>
         <p className="text-xs text-slate-500">
-          Evaluación directa basada en el relevamiento de competidores (Drivvo, ACA Móvil, TallerApp y Métodos Tradicionales).
+          Evaluación funcional frente a Drivvo, ACA Móvil, TallerApp y métodos manuales.
         </p>
 
         <div className="overflow-x-auto">

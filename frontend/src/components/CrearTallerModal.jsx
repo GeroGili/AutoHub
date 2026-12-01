@@ -116,28 +116,28 @@ export default function CrearTallerModal({ tallerEditar = null, onClose, onSucce
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="bg-white rounded-3xl shadow-2xl max-w-3xl w-full overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-3xl w-full overflow-hidden my-8">
         
         {/* Header */}
-        <div className="bg-slate-900 text-white px-6 py-5 flex items-center justify-between border-b border-slate-800">
+        <div className="px-6 py-4 flex items-center justify-between border-b border-slate-200">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-indigo-600 flex items-center justify-center text-white shadow-lg shadow-indigo-600/30">
-              <Building2 className="w-6 h-6" />
+            <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-600">
+              <Building2 className="w-5 h-5" />
             </div>
             <div>
-              <span className="text-[10px] uppercase font-extrabold tracking-widest text-indigo-300 bg-indigo-950/80 px-2 py-0.5 rounded border border-indigo-700/50">
-                {esEdicion ? 'Edición Super Admin' : 'Alta Oficial Super Admin'}
+              <span className="text-xs font-medium text-blue-700">
+                {esEdicion ? 'Edición de taller' : 'Alta de taller'}
               </span>
-              <h2 className="text-xl font-black mt-0.5">
-                {esEdicion ? `Modificar Taller: ${tallerEditar.nombre}` : 'Nuevo Taller Mecánico y Usuario Administrador'}
+              <h2 className="text-lg font-bold text-slate-900 leading-tight">
+                {esEdicion ? `Modificar taller: ${tallerEditar.nombre}` : 'Nuevo taller y usuario administrador'}
               </h2>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-white p-1.5 rounded-xl hover:bg-slate-800 transition-colors"
+            className="text-slate-400 hover:text-slate-700 p-1.5 rounded-lg hover:bg-slate-100 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>

@@ -98,21 +98,21 @@ export default function SosModal({ vehiculos, activeVehiculoId, currentUser, onC
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 overflow-y-auto">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-xl w-full overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-[2px] p-4 overflow-y-auto">
+      <div className="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-xl w-full overflow-hidden">
         
         {/* Header */}
-        <div className="bg-gradient-to-r from-red-600 to-rose-700 text-white p-6 relative">
+        <div className="bg-red-600 text-white px-6 py-5 relative">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-white/20 backdrop-blur-md flex items-center justify-center text-white shadow-inner animate-pulse">
-              <AlertCircle className="w-7 h-7" />
+            <div className="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center text-white">
+              <AlertCircle className="w-6 h-6" />
             </div>
             <div>
-              <span className="text-xs uppercase font-extrabold tracking-widest text-red-200 bg-red-800/40 px-2 py-0.5 rounded">
-                Protocolo de Emergencia Vial
+              <span className="text-xs font-medium text-red-100">
+                Asistencia vial en ruta
               </span>
-              <h2 className="text-2xl font-black tracking-tight mt-0.5">
-                Solicitud de Auxilio SOS
+              <h2 className="text-xl font-bold tracking-tight mt-0.5">
+                Solicitud de auxilio SOS
               </h2>
             </div>
           </div>
