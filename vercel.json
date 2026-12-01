@@ -3,7 +3,8 @@
   "services": {
     "backend": {
       "root": "backend",
-      "framework": "django"
+      "framework": "django",
+      "entrypoint": "autohub_project.wsgi:application"
     },
     "frontend": {
       "root": "frontend",
@@ -18,7 +19,7 @@
       }
     },
     {
-      "source": "/(.*)",
+      "source": "/((?!api/).*)",
       "destination": {
         "service": "frontend"
       }

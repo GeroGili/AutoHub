@@ -63,7 +63,7 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'autohub_project.wsgi.application'
 
-cloud_db_url = (os.environ.get('DATABASE_URL') or '').strip()
+cloud_db_url = (os.environ.get('DATABASE_URL') or '').strip().strip('"').strip("'")
 if cloud_db_url:
     if cloud_db_url.startswith('postgres://'):
         cloud_db_url = cloud_db_url.replace('postgres://', 'postgresql://', 1)

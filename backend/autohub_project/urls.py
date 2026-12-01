@@ -1,12 +1,52 @@
+import sys
+import traceback
 from django.contrib import admin
+from django.db import connection
+from django.http import JsonResponse
 from django.urls import path, re_path
 from accounts import views as accounts_views
 from vehiculos import views as vehiculos_views
 from talleres import views as talleres_views
 from asistencias import views as asistencias_views
 
+
+def health_check(request):
+    engine = connection.settings_dict.get('ENGINE', '')
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute('SELECT 1')
+            cursor.fetchone()
+        return JsonResponse(
+            {'ok': True, 'db_connected': True, 'engine': engine.split('.')[-1]},
+            status=200,
+        )
+    except Exception as exc:
+        return JsonResponse(
+            {'ok': False, 'db_connected': False, 'engine': engine.split('.')[-1], 'error': str(exc)},
+            status=500,
+        )
+
+
+def custom_json_404(request, exception=None):
+    return JsonResponse(
+        {'error': f'Ruta no encontrada en el backend Django: {request.path}'},
+        status=404,
+    )
+
+
+def custom_json_500(request):
+    exc_type, exc_val, _ = sys.exc_info()
+    detail = f'{exc_type.__name__}: {exc_val}' if exc_type else 'Error interno del servidor'
+    traceback.print_exc()
+    return JsonResponse({'error': f'Error interno del servidor Django: {detail}'}, status=500)
+
+
+handler404 = custom_json_404
+handler500 = custom_json_500
+
 urlpatterns = [
     path('admin/', admin.site.urls),
+    re_path(r'^api/health/?$', health_check),
 
     # Auth & Users (accounts)
     re_path(r'^api/auth/login/?$', accounts_views.login_view),
