@@ -326,7 +326,7 @@ export default function PropietarioView({ currentUser, onOpenSos, onOpenProfile 
                       {v.marca} {v.modelo}
                     </h3>
                   </div>
-                  <span className="font-mono text-xs font-bold bg-slate-900 text-white px-2.5 py-1 rounded-md tracking-wider">
+                  <span className="font-mono text-xs font-bold bg-slate-900 text-white px-2.5 py-1 rounded-md tracking-wider whitespace-nowrap flex-shrink-0">
                     {v.patente}
                   </span>
                 </div>
