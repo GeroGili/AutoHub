@@ -21,6 +21,7 @@ export default function PropietarioView({ currentUser, onOpenSos, onOpenProfile 
   const [notificaciones, setNotificaciones] = useState([]);
   const [confirmandoVehiculoId, setConfirmandoVehiculoId] = useState(null);
   const [errorNotificaciones, setErrorNotificaciones] = useState('');
+  const [errorCarga, setErrorCarga] = useState('');
 
   // Modals state
   const [selectedHistorialId, setSelectedHistorialId] = useState(null);
@@ -65,6 +66,7 @@ export default function PropietarioView({ currentUser, onOpenSos, onOpenProfile 
     }
     try {
       setLoading(true);
+      setErrorCarga('');
       const ownerId = currentUser.id;
       const [vData, pData, aData, tData] = await Promise.all([
         api.getVehiculos(ownerId),
@@ -72,10 +74,13 @@ export default function PropietarioView({ currentUser, onOpenSos, onOpenProfile 
         api.getAsistencias(null, ownerId),
         api.getTalleres()
       ]);
+      if (!Array.isArray(vData)) {
+        throw new Error(vData?.error || 'Respuesta inválida del servidor al obtener vehículos.');
+      }
       setVehiculos(vData);
-      setPresupuestos(pData);
-      setAsistencias(aData);
-      setTalleres(tData);
+      setPresupuestos(Array.isArray(pData) ? pData : []);
+      setAsistencias(Array.isArray(aData) ? aData : []);
+      setTalleres(Array.isArray(tData) ? tData : []);
       try {
         const nData = await api.getNotificacionesMantenimiento(ownerId);
         setNotificaciones(Array.isArray(nData) ? nData : []);
@@ -86,6 +91,7 @@ export default function PropietarioView({ currentUser, onOpenSos, onOpenProfile 
       }
     } catch (err) {
       console.error(err);
+      setErrorCarga(err?.message || 'No se pudo conectar con el servidor para cargar tus vehículos.');
     } finally {
       setLoading(false);
     }
@@ -241,6 +247,20 @@ export default function PropietarioView({ currentUser, onOpenSos, onOpenProfile 
         </div>
       )}
 
+
+      {/* Error de conexión con backend */}
+      {errorCarga && (
+        <div role="alert" className="bg-red-50 border border-red-200 rounded-xl p-4 text-sm text-red-700 flex items-center justify-between gap-3">
+          <span>{errorCarga}</span>
+          <button
+            type="button"
+            onClick={loadData}
+            className="text-xs font-semibold bg-white border border-red-200 hover:bg-red-100 px-3 py-1.5 rounded-lg text-red-700 flex-shrink-0"
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
 
       {/* Notificaciones dinámicas de mantenimiento */}
       {errorNotificaciones && (

@@ -5,7 +5,7 @@ echo        AutoHub: Plataforma Integral de Mantenimiento
 echo                y Asistencia Vehicular
 echo ========================================================
 echo [1/3] Iniciando Backend en puerto 5000...
-start "AutoHub Backend" cmd /k "cd /d ""%~dp0backend"" && python app.py"
+start "AutoHub Backend" cmd /k "cd /d ""%~dp0backend"" && python manage.py runserver 0.0.0.0:5000"
 
 echo [2/3] Esperando 2 segundos para inicializar base de datos...
 timeout /t 2 /nobreak > nul
