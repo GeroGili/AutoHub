@@ -53,6 +53,7 @@ public class AuthActivity extends AppCompatActivity {
     private ApiClient api;
     private SessionManager session;
     private TextView tvError;
+    private TextView tvBackendStatus;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -68,6 +69,7 @@ public class AuthActivity extends AppCompatActivity {
         setContentView(R.layout.activity_auth);
 
         tvError = findViewById(R.id.tvAuthError);
+        tvBackendStatus = findViewById(R.id.tvAuthBackendStatus);
         ImageButton btnServer = findViewById(R.id.btnServerSettings);
         TextView tvComparativa = findViewById(R.id.tvVerComparativa);
         TabLayout tabLayout = findViewById(R.id.tabAuthMode);
@@ -94,8 +96,10 @@ public class AuthActivity extends AppCompatActivity {
         );
         spRegRol.setAdapter(roleAdapter);
 
-        btnServer.setOnClickListener(v -> ServerConfigDialog.show(this, null));
+        btnServer.setOnClickListener(v -> ServerConfigDialog.show(this, this::checkBackendStatus));
+        tvBackendStatus.setOnClickListener(v -> ServerConfigDialog.show(this, this::checkBackendStatus));
         tvComparativa.setOnClickListener(v -> new ComparativaBottomSheet().show(getSupportFragmentManager(), "comparativa"));
+        checkBackendStatus();
 
         tabLayout.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
             @Override
@@ -288,6 +292,41 @@ public class AuthActivity extends AppCompatActivity {
 
     private void hideError() {
         tvError.setVisibility(View.GONE);
+    }
+
+    private void checkBackendStatus() {
+        if (tvBackendStatus == null) return;
+        tvBackendStatus.setBackgroundResource(R.drawable.bg_pill_slate);
+        tvBackendStatus.setTextColor(ContextCompat.getColor(this, R.color.ink_secondary));
+        tvBackendStatus.setText("⏳ Buscando servidor AutoHub...");
+
+        api.checkHealthAndDiscover(new ApiClient.Callback<ApiClient.HealthInfo>() {
+            @Override
+            public void onSuccess(ApiClient.HealthInfo info) {
+                if (isFinishing() || isDestroyed()) return;
+                if (info.isPostgres) {
+                    tvBackendStatus.setBackgroundResource(R.drawable.bg_pill_emerald);
+                    tvBackendStatus.setTextColor(ContextCompat.getColor(AuthActivity.this, R.color.success_emerald));
+                    tvBackendStatus.setText("● Conectado a Supabase (PostgreSQL) • " + info.baseUrl);
+                } else {
+                    tvBackendStatus.setBackgroundResource(R.drawable.bg_pill_blue);
+                    tvBackendStatus.setTextColor(ContextCompat.getColor(AuthActivity.this, R.color.brand_blue_dark));
+                    tvBackendStatus.setText("● Conectado a servidor local (" + info.engine + ") • " + info.baseUrl);
+                }
+            }
+
+            @Override
+            public void onError(String message) {
+                if (isFinishing() || isDestroyed()) return;
+                tvBackendStatus.setBackgroundResource(R.drawable.bg_pill_red);
+                tvBackendStatus.setTextColor(ContextCompat.getColor(AuthActivity.this, R.color.sos_red_dark));
+                if (SessionManager.isEmulator()) {
+                    tvBackendStatus.setText("✕ Sin conexión con el backend • Encendé Django (:5000/:8000) o tocá acá para usar Vercel");
+                } else {
+                    tvBackendStatus.setText("✕ Teléfono físico sin servidor • Tocá acá para poner tu URL de Vercel (4G/Wi-Fi) o IP de la PC");
+                }
+            }
+        });
     }
 
     private String text(TextInputEditText et) {

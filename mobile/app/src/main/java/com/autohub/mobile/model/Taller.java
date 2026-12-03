@@ -1,5 +1,6 @@
 package com.autohub.mobile.model;
 
+import com.autohub.mobile.data.UiFormatters;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.ArrayList;
@@ -24,16 +25,16 @@ public class Taller {
     public static Taller fromJson(JSONObject o) {
         Taller t = new Taller();
         t.id = o.optInt("id", 0);
-        t.nombre = o.optString("nombre", "");
-        t.direccion = o.optString("direccion", "");
-        t.telefono = o.optString("telefono", "");
-        t.email = o.optString("email", "");
-        t.cuit = o.isNull("cuit") ? "" : o.optString("cuit", "");
-        t.especialidad = o.optString("especialidad", "Mecánica Integral");
-        t.estado = o.optString("estado", "aprobado");
+        t.nombre = UiFormatters.safeStr(o, "nombre", "");
+        t.direccion = UiFormatters.safeStr(o, "direccion", "");
+        t.telefono = UiFormatters.safeStr(o, "telefono", "");
+        t.email = UiFormatters.safeStr(o, "email", "");
+        t.cuit = UiFormatters.safeStr(o, "cuit", "");
+        t.especialidad = UiFormatters.safeStr(o, "especialidad", "Mecánica Integral");
+        t.estado = UiFormatters.safeStr(o, "estado", "aprobado");
         t.calificacionPromedio = o.optDouble("calificacion_promedio", 4.8);
         t.totalCalificaciones = o.optInt("total_calificaciones", 0);
-        t.horarioAtencion = o.optString("horario_atencion", "");
+        t.horarioAtencion = UiFormatters.safeStr(o, "horario_atencion", "");
         t.latitud = o.optDouble("latitud", -34.6037);
         t.longitud = o.optDouble("longitud", -58.3816);
         if (!o.isNull("admin_usuario")) {

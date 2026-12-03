@@ -1,5 +1,6 @@
 package com.autohub.mobile.model;
 
+import com.autohub.mobile.data.UiFormatters;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.ArrayList;
@@ -24,16 +25,16 @@ public class Vehiculo {
         Vehiculo v = new Vehiculo();
         v.id = o.optInt("id", 0);
         v.propietarioId = o.optInt("propietario_id", 0);
-        v.propietarioNombre = o.optString("propietario_nombre", "Propietario");
-        v.patente = o.optString("patente", "");
-        v.marca = o.optString("marca", "");
-        v.modelo = o.optString("modelo", "");
+        v.propietarioNombre = UiFormatters.safeStr(o, "propietario_nombre", "Propietario");
+        v.patente = UiFormatters.safeStr(o, "patente", "");
+        v.marca = UiFormatters.safeStr(o, "marca", "");
+        v.modelo = UiFormatters.safeStr(o, "modelo", "");
         v.anio = o.optInt("anio", 2022);
         v.kilometraje = o.optInt("kilometraje", 0);
-        v.combustible = o.optString("combustible", "Nafta");
-        v.polizaSeguro = o.optString("poliza_seguro", "Sin informar");
-        v.color = o.optString("color", "Gris");
-        v.fechaRegistro = o.optString("fecha_registro", "");
+        v.combustible = UiFormatters.safeStr(o, "combustible", "Nafta");
+        v.polizaSeguro = UiFormatters.safeStr(o, "poliza_seguro", "Sin informar");
+        v.color = UiFormatters.safeStr(o, "color", "Gris");
+        v.fechaRegistro = UiFormatters.safeStr(o, "fecha_registro", "");
         return v;
     }
 

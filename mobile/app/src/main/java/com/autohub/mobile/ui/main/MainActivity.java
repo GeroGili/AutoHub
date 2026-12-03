@@ -2,14 +2,19 @@ package com.autohub.mobile.ui.main;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
 import com.autohub.mobile.R;
+import com.autohub.mobile.data.ApiClient;
 import com.autohub.mobile.data.SessionManager;
 import com.autohub.mobile.data.UiFormatters;
+import com.autohub.mobile.model.SolicitudAsistencia;
 import com.autohub.mobile.model.User;
 import com.autohub.mobile.ui.asistencia.AsistenciaDispatchFragment;
 import com.autohub.mobile.ui.auth.AuthActivity;
@@ -28,9 +33,15 @@ import com.autohub.mobile.ui.taller.AdminEquipoFragment;
 import com.autohub.mobile.ui.taller.AdminInventarioFragment;
 import com.autohub.mobile.ui.taller.AdminOrdenesFragment;
 import com.autohub.mobile.ui.taller.AdminPresupuestosFragment;
+import com.google.android.material.badge.BadgeDrawable;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
+import org.json.JSONArray;
+
+import java.util.List;
+
 public class MainActivity extends AppCompatActivity {
+    private ApiClient api;
     private SessionManager session;
     private User user;
     private BottomNavigationView bottomNav;
@@ -39,10 +50,20 @@ public class MainActivity extends AppCompatActivity {
     private Fragment currentFragment;
     private Integer pendingSosVehiculoId;
 
+    private final Handler badgeHandler = new Handler(Looper.getMainLooper());
+    private final Runnable badgePoll = new Runnable() {
+        @Override
+        public void run() {
+            refreshSosBadge();
+            badgeHandler.postDelayed(this, 10000);
+        }
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        session = new SessionManager(this);
+        api = new ApiClient(this);
+        session = api.getSession();
         user = session.getUser();
         if (user == null) {
             goToAuth();
@@ -84,6 +105,53 @@ public class MainActivity extends AppCompatActivity {
         });
 
         setupNavigationForRole();
+        refreshSosBadge();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        badgeHandler.postDelayed(badgePoll, 10000);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        badgeHandler.removeCallbacks(badgePoll);
+    }
+
+    private void refreshSosBadge() {
+        if (user == null || bottomNav == null) return;
+        String role = user.normalizedRole();
+        if (!"propietario".equals(role) && !"asistencia".equals(role)) return;
+
+        Integer provId = "asistencia".equals(role) ? (user.proveedorId != null ? user.proveedorId : 1) : null;
+        Integer userId = "propietario".equals(role) ? user.id : null;
+        int itemId = "asistencia".equals(role) ? R.id.nav_asis_despacho : R.id.nav_prop_sos;
+
+        api.getAsistencias(provId, userId, new ApiClient.Callback<JSONArray>() {
+            @Override
+            public void onSuccess(JSONArray data) {
+                if (isFinishing() || isDestroyed()) return;
+                List<SolicitudAsistencia> list = SolicitudAsistencia.listFromJson(data);
+                int count = 0;
+                for (SolicitudAsistencia a : list) {
+                    if (a.isActiva()) count++;
+                }
+                if (count > 0) {
+                    BadgeDrawable badge = bottomNav.getOrCreateBadge(itemId);
+                    badge.setBackgroundColor(ContextCompat.getColor(MainActivity.this, R.color.sos_red));
+                    badge.setBadgeTextColor(ContextCompat.getColor(MainActivity.this, R.color.white));
+                    badge.setNumber(count);
+                    badge.setVisible(true);
+                } else {
+                    bottomNav.removeBadge(itemId);
+                }
+            }
+
+            @Override
+            public void onError(String message) {}
+        });
     }
 
     private void updateHeaderUser() {

@@ -18,6 +18,7 @@ import android.widget.Toast;
 import androidx.appcompat.app.AlertDialog;
 
 import com.autohub.mobile.data.ApiClient;
+import com.autohub.mobile.data.UiFormatters;
 import com.autohub.mobile.model.ProveedorAsistencia;
 import com.autohub.mobile.model.Taller;
 import com.autohub.mobile.model.User;
@@ -63,8 +64,11 @@ public class PropietarioDialogs {
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Guardar", (d, w) -> {
                     String raw = etKm.getText().toString().trim();
-                    if (raw.isEmpty()) return;
-                    int km = Integer.parseInt(raw);
+                    int km = UiFormatters.parseInt(raw, -1);
+                    if (km < 0) {
+                        Toast.makeText(ctx, "Ingresá un kilometraje válido", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
                     JSONObject body = new JSONObject();
                     try { body.put("kilometraje", km); } catch (Exception ignored) {}
                     new ApiClient(ctx).updateVehiculo(v.id, body, new ApiClient.Callback<JSONObject>() {

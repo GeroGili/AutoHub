@@ -255,43 +255,49 @@ public class AdminInventarioFragment extends Fragment implements Refreshable {
         android.widget.ScrollView sv = new android.widget.ScrollView(requireContext());
         sv.addView(form);
 
-        new MaterialAlertDialogBuilder(requireContext())
+        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(requireContext())
                 .setTitle("Nuevo repuesto")
                 .setView(sv)
                 .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Guardar", (dlg, w) -> {
-                    String nom = etNombre.getText().toString().trim();
-                    if (nom.isEmpty()) {
-                        Toast.makeText(requireContext(), "Ingresá el nombre del repuesto", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    JSONObject body = new JSONObject();
-                    try {
-                        body.put("taller_id", tallerId);
-                        body.put("codigo", etCodigo.getText().toString().trim());
-                        body.put("nombre", nom);
-                        body.put("categoria", etCat.getText().toString().trim());
-                        body.put("stock_actual", Integer.parseInt(etStock.getText().toString().trim()));
-                        body.put("stock_minimo", Integer.parseInt(etMin.getText().toString().trim()));
-                        body.put("precio_unitario", Double.parseDouble(etPrecio.getText().toString().trim()));
-                        body.put("ubicacion", etUbic.getText().toString().trim());
-                    } catch (Exception ignored) {}
+                .setPositiveButton("Guardar", null)
+                .create();
 
-                    api.addInventario(body, new ApiClient.Callback<JSONObject>() {
-                        @Override
-                        public void onSuccess(JSONObject data) {
-                            if (!isAdded()) return;
-                            Toast.makeText(requireContext(), "Repuesto agregado", Toast.LENGTH_SHORT).show();
-                            refreshData();
-                        }
+        dialog.setOnShowListener(dlg -> dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(btn -> {
+            String nom = etNombre.getText().toString().trim();
+            if (nom.isEmpty()) {
+                Toast.makeText(requireContext(), "Ingresá el nombre del repuesto", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            JSONObject body = new JSONObject();
+            try {
+                body.put("taller_id", tallerId);
+                body.put("codigo", etCodigo.getText().toString().trim());
+                body.put("nombre", nom);
+                body.put("categoria", etCat.getText().toString().trim());
+                body.put("stock_actual", UiFormatters.parseInt(etStock.getText().toString(), 0));
+                body.put("stock_minimo", UiFormatters.parseInt(etMin.getText().toString(), 5));
+                body.put("precio_unitario", UiFormatters.parseDouble(etPrecio.getText().toString(), 0.0));
+                body.put("ubicacion", etUbic.getText().toString().trim());
+            } catch (Exception ignored) {}
 
-                        @Override
-                        public void onError(String message) {
-                            if (!isAdded()) return;
-                            Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
-                        }
-                    });
-                })
-                .show();
+            btn.setEnabled(false);
+            api.addInventario(body, new ApiClient.Callback<JSONObject>() {
+                @Override
+                public void onSuccess(JSONObject data) {
+                    if (!isAdded()) return;
+                    dialog.dismiss();
+                    Toast.makeText(requireContext(), "Repuesto agregado", Toast.LENGTH_SHORT).show();
+                    refreshData();
+                }
+
+                @Override
+                public void onError(String message) {
+                    if (!isAdded()) return;
+                    btn.setEnabled(true);
+                    Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
+                }
+            });
+        }));
+        dialog.show();
     }
 }

@@ -91,6 +91,7 @@ public class SosTrackingActivity extends AppCompatActivity {
         WebSettings ws = webMap.getSettings();
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
+        ws.setUserAgentString("AutoHubAndroid/1.0 (https://autohub-4fpi.vercel.app)");
 
         renderStaticInfo();
         initMapHtml();
@@ -158,27 +159,45 @@ public class SosTrackingActivity extends AppCompatActivity {
         String html = "<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
                 + "<link rel='stylesheet' href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'/>"
                 + "<script src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'></script>"
-                + "<style>html,body,#map{margin:0;padding:0;width:100%;height:100%;}</style></head><body>"
+                + "<style>html,body,#map{margin:0;padding:0;width:100%;height:100%;background:#f1f5f9;}</style></head><body>"
                 + "<div id='map'></div><script>"
                 + "var dest=[" + destLat + "," + destLng + "];"
                 + "var orig=[" + origLat + "," + origLng + "];"
                 + "var map=L.map('map').setView(dest,14);"
-                + "L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);"
-                + "var destIcon=L.divIcon({html:'<div style=\"background:#dc2626;color:#fff;border:3px solid #fff;border-radius:50%;width:30px;height:30px;display:flex;align-items:center;justify-content:center;font-weight:bold;box-shadow:0 3px 8px rgba(0,0,0,.4);\">SOS</div>',className:'',iconSize:[30,30]});"
-                + "var movIcon=L.divIcon({html:'<div style=\"background:#0f172a;color:#fbbf24;border:3px solid #fff;border-radius:10px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-weight:bold;box-shadow:0 3px 8px rgba(0,0,0,.4);\">M</div>',className:'',iconSize:[32,32]});"
-                + "L.marker(dest,{icon:destIcon}).addTo(map).bindPopup('Incidente');"
-                + "var movMarker=L.marker(orig,{icon:movIcon}).addTo(map).bindPopup('Móvil de auxilio');"
-                + "var routeLine=L.polyline([orig,dest],{color:'#2563eb',weight:4,dashArray:'8,6'}).addTo(map);"
-                + "map.fitBounds([orig,dest],{padding:[40,40],maxZoom:15});"
-                + "window.updateTruck=function(lat,lng,showMov){"
+                + "L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19,attribution:'© CARTO © OpenStreetMap'}).addTo(map);"
+                + "var destIcon=L.divIcon({html:'<div style=\"background:#dc2626;color:#fff;border:3px solid #fff;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:10px;box-shadow:0 3px 10px rgba(0,0,0,.35);\">SOS</div>',className:'',iconSize:[32,32],iconAnchor:[16,16]});"
+                + "var movIcon=L.divIcon({html:'<div style=\"background:#0f172a;color:#fbbf24;border:3px solid #fff;border-radius:10px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,.4);\">M</div>',className:'',iconSize:[32,32],iconAnchor:[16,16]});"
+                + "L.marker(dest,{icon:destIcon}).addTo(map).bindPopup('Tu ubicación SOS');"
+                + "var movMarker=L.marker(orig,{icon:movIcon,zIndexOffset:900}).addTo(map).bindPopup('Móvil de auxilio');"
+                + "var routePts=[orig,dest];"
+                + "var routeLine=L.polyline(routePts,{color:'#2563eb',weight:4,opacity:0.85,dashArray:'8,6'}).addTo(map);"
+                + "map.fitBounds([orig,dest],{padding:[45,45],maxZoom:15});"
+                + "fetch('https://router.project-osrm.org/route/v1/driving/'+orig[1]+','+orig[0]+';'+dest[1]+','+dest[0]+'?overview=full&geometries=geojson')"
+                + ".then(function(r){return r.json();})"
+                + ".then(function(d){"
+                + "  var coords=d&&d.routes&&d.routes[0]&&d.routes[0].geometry&&d.routes[0].geometry.coordinates;"
+                + "  if(coords&&coords.length>1){"
+                + "    routePts=coords.map(function(c){return [c[1],c[0]];});"
+                + "    routeLine.setLatLngs(routePts);"
+                + "    map.fitBounds(routeLine.getBounds(),{padding:[45,45],maxZoom:15});"
+                + "  }"
+                + "}).catch(function(){});"
+                + "function pointAt(t){"
+                + "  if(routePts.length<2||t<=0) return routePts[0];"
+                + "  if(t>=1) return routePts[routePts.length-1];"
+                + "  var f=t*(routePts.length-1), i=Math.floor(f), rem=f-i;"
+                + "  var a=routePts[i], b=routePts[Math.min(i+1,routePts.length-1)];"
+                + "  return [a[0]+(b[0]-a[0])*rem, a[1]+(b[1]-a[1])*rem];"
+                + "}"
+                + "window.updateTruck=function(t,showMov){"
                 + "  if(!showMov){movMarker.setOpacity(0);routeLine.setStyle({opacity:0});return;}"
-                + "  movMarker.setOpacity(1);routeLine.setStyle({opacity:0.8});"
-                + "  movMarker.setLatLng([lat,lng]);"
-                + "  routeLine.setLatLngs([[lat,lng],dest]);"
+                + "  movMarker.setOpacity(1);routeLine.setStyle({opacity:0.85});"
+                + "  var pt=pointAt(t);"
+                + "  movMarker.setLatLng(pt);"
                 + "};"
                 + "</script></body></html>";
 
-        webMap.loadDataWithBaseURL("https://openstreetmap.org", html, "text/html", "UTF-8", null);
+        webMap.loadDataWithBaseURL("https://autohub-4fpi.vercel.app", html, "text/html", "UTF-8", null);
         mapInitialized = true;
     }
 
@@ -195,7 +214,7 @@ public class SosTrackingActivity extends AppCompatActivity {
             tvStepsLabels.setText("● Solicitado  ○ Aceptado  ○ En camino  ○ En el lugar");
         } else if ("asignada".equals(estado)) {
             stepProgress = 50;
-            tvEta.setText("Móvil asignado • Saliendo en breve (~" + asistencia.tiempoEstimadoMin + " min)");
+            tvEta.setText("Móvil asignado • Saliendo (~" + asistencia.tiempoEstimadoMin + " min)");
             tvStepsLabels.setText("✓ Solicitado  ● Aceptado  ○ En camino  ○ En el lugar");
         } else if ("en_camino".equals(estado)) {
             stepProgress = 75;
@@ -203,29 +222,31 @@ public class SosTrackingActivity extends AppCompatActivity {
             long elapsed = baseSeg + ((System.currentTimeMillis() - recibidoEnMs) / 1000L);
             progreso = Math.min(1.0, (double) elapsed / (double) totalSeg);
             restantesSeg = Math.max(0L, totalSeg - elapsed);
-            String etaLabel = restantesSeg <= 0 ? "Llegando ahora"
-                    : restantesSeg < 60 ? "Menos de 1 min"
-                    : Math.ceil(restantesSeg / 60.0) + " min";
-            tvEta.setText("En camino • Llega en " + etaLabel);
+            if (restantesSeg <= 0) {
+                tvEta.setText("En camino • Llegando ahora");
+            } else if (restantesSeg < 60) {
+                tvEta.setText("En camino • Llega en menos de 1 min");
+            } else {
+                int mins = (int) Math.ceil(restantesSeg / 60.0);
+                tvEta.setText("En camino • Llega en " + mins + " min");
+            }
             tvStepsLabels.setText("✓ Solicitado  ✓ Aceptado  ● En camino  ○ En el lugar");
         } else if ("en_lugar".equals(estado) || "finalizada".equals(estado)) {
             stepProgress = 100;
             progreso = 1.0;
             tvEta.setText("finalizada".equals(estado) ? "Auxilio finalizado" : "El móvil ya llegó al lugar");
             tvStepsLabels.setText("✓ Solicitado  ✓ Aceptado  ✓ En camino  ✓ En el lugar");
+        } else if ("cancelada".equals(estado)) {
+            stepProgress = 0;
+            tvEta.setText("Solicitud cancelada");
+            tvStepsLabels.setText("Solicitud cancelada");
         }
         pbStep.setProgress(stepProgress);
 
         if (mapInitialized) {
-            boolean showMov = !"solicitada".equals(estado);
-            double destLat = asistencia.latitud;
-            double destLng = asistencia.longitud;
-            double origLat = asistencia.origenLatitud != null ? asistencia.origenLatitud : destLat - 0.014;
-            double origLng = asistencia.origenLongitud != null ? asistencia.origenLongitud : destLng - 0.012;
-            double curLat = origLat + (destLat - origLat) * progreso;
-            double curLng = origLng + (destLng - origLng) * progreso;
-            String js = String.format(Locale.US, "if(window.updateTruck){window.updateTruck(%f,%f,%s);}",
-                    curLat, curLng, showMov ? "true" : "false");
+            boolean showMov = !"solicitada".equals(estado) && !"cancelada".equals(estado);
+            String js = String.format(Locale.US, "if(window.updateTruck){window.updateTruck(%f,%s);}",
+                    progreso, showMov ? "true" : "false");
             webMap.evaluateJavascript(js, null);
         }
     }

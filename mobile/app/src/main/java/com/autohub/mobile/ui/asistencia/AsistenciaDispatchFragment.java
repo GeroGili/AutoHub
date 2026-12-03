@@ -340,9 +340,13 @@ public class AsistenciaDispatchFragment extends Fragment implements Refreshable 
                 .setNegativeButton("Cancelar", null)
                 .setPositiveButton("Guardar", (d, w) -> {
                     String raw = et.getText().toString().trim();
-                    if (raw.isEmpty()) return;
+                    int mins = UiFormatters.parseInt(raw, -1);
+                    if (mins <= 0) {
+                        Toast.makeText(requireContext(), "Ingresá minutos válidos", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
                     JSONObject body = new JSONObject();
-                    try { body.put("tiempo_estimado_min", Integer.parseInt(raw)); } catch (Exception ignored) {}
+                    try { body.put("tiempo_estimado_min", mins); } catch (Exception ignored) {}
                     api.updateAsistencia(a.id, body, new ApiClient.Callback<JSONObject>() {
                         @Override
                         public void onSuccess(JSONObject data) {

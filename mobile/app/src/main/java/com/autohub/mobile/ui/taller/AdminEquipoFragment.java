@@ -241,36 +241,50 @@ public class AdminEquipoFragment extends Fragment implements Refreshable {
         android.widget.ScrollView sv = new android.widget.ScrollView(requireContext());
         sv.addView(form);
 
-        new MaterialAlertDialogBuilder(requireContext())
+        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(requireContext())
                 .setTitle("Alta de mecánico")
                 .setView(sv)
                 .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Registrar mecánico", (dlg, w) -> {
-                    JSONObject body = new JSONObject();
-                    try {
-                        body.put("admin_user_id", user != null ? user.id : 2);
-                        body.put("nombre_completo", etNombre.getText().toString().trim());
-                        body.put("username", etUser.getText().toString().trim());
-                        body.put("email", etEmail.getText().toString().trim());
-                        body.put("telefono", etTel.getText().toString().trim());
-                        body.put("password", etPass.getText().toString());
-                    } catch (Exception ignored) {}
+                .setPositiveButton("Registrar mecánico", null)
+                .create();
 
-                    api.addMecanico(body, new ApiClient.Callback<JSONObject>() {
-                        @Override
-                        public void onSuccess(JSONObject data) {
-                            if (!isAdded()) return;
-                            Toast.makeText(requireContext(), data.optString("message", "Mecánico registrado"), Toast.LENGTH_SHORT).show();
-                            refreshData();
-                        }
+        dialog.setOnShowListener(dlg -> dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(btn -> {
+            String nombre = etNombre.getText().toString().trim();
+            String username = etUser.getText().toString().trim();
+            String email = etEmail.getText().toString().trim();
+            String pass = etPass.getText().toString();
+            if (nombre.isEmpty() || username.isEmpty() || email.isEmpty() || pass.length() < 6) {
+                Toast.makeText(requireContext(), "Completá todos los campos (clave mín. 6 caracteres)", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            JSONObject body = new JSONObject();
+            try {
+                body.put("admin_user_id", user != null ? user.id : 2);
+                body.put("nombre_completo", nombre);
+                body.put("username", username);
+                body.put("email", email);
+                body.put("telefono", etTel.getText().toString().trim());
+                body.put("password", pass);
+            } catch (Exception ignored) {}
 
-                        @Override
-                        public void onError(String message) {
-                            if (!isAdded()) return;
-                            Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show();
-                        }
-                    });
-                })
-                .show();
+            btn.setEnabled(false);
+            api.addMecanico(body, new ApiClient.Callback<JSONObject>() {
+                @Override
+                public void onSuccess(JSONObject data) {
+                    if (!isAdded()) return;
+                    dialog.dismiss();
+                    Toast.makeText(requireContext(), data.optString("message", "Mecánico registrado"), Toast.LENGTH_SHORT).show();
+                    refreshData();
+                }
+
+                @Override
+                public void onError(String message) {
+                    if (!isAdded()) return;
+                    btn.setEnabled(true);
+                    Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show();
+                }
+            });
+        }));
+        dialog.show();
     }
 }

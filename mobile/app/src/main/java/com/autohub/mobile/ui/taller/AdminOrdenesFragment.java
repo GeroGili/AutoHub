@@ -57,6 +57,8 @@ public class AdminOrdenesFragment extends Fragment implements Refreshable {
     private List<Vehiculo> vehiculos = new ArrayList<>();
     private List<User> mecanicos = new ArrayList<>();
     private Taller tallerActual;
+    private int pendingQuotesCount = 0;
+    private int criticalStockCount = 0;
 
     @Nullable
     @Override
@@ -102,6 +104,7 @@ public class AdminOrdenesFragment extends Fragment implements Refreshable {
                 if (!isAdded()) return;
                 swipe.setRefreshing(false);
                 ordenes = OrdenTrabajo.listFromJson(data);
+                updateSummarySubtitle();
                 render();
             }
 
@@ -154,27 +157,33 @@ public class AdminOrdenesFragment extends Fragment implements Refreshable {
                 for (Presupuesto p : Presupuesto.listFromJson(data)) {
                     if ("pendiente".equals(p.estado)) pending++;
                 }
-                int finalPending = pending;
-                api.getInventario(tallerId, new ApiClient.Callback<JSONArray>() {
-                    @Override
-                    public void onSuccess(JSONArray invData) {
-                        if (!isAdded()) return;
-                        int crit = 0;
-                        for (InventarioItem it : InventarioItem.listFromJson(invData)) {
-                            if (it.stockActual <= it.stockMinimo) crit++;
-                        }
-                        int activas = 0;
-                        for (OrdenTrabajo o : ordenes) {
-                            if (!"Finalizado".equals(o.estado) && !"Entregado".equals(o.estado)) activas++;
-                        }
-                        tvSubtitle.setText("Activas: " + activas + " • Presup. pendientes: " + finalPending + " • Stock crítico: " + crit);
-                    }
-
-                    @Override public void onError(String message) {}
-                });
+                pendingQuotesCount = pending;
+                updateSummarySubtitle();
             }
             @Override public void onError(String message) {}
         });
+
+        api.getInventario(tallerId, new ApiClient.Callback<JSONArray>() {
+            @Override
+            public void onSuccess(JSONArray invData) {
+                if (!isAdded()) return;
+                int crit = 0;
+                for (InventarioItem it : InventarioItem.listFromJson(invData)) {
+                    if (it.stockActual <= it.stockMinimo) crit++;
+                }
+                criticalStockCount = crit;
+                updateSummarySubtitle();
+            }
+            @Override public void onError(String message) {}
+        });
+    }
+
+    private void updateSummarySubtitle() {
+        int activas = 0;
+        for (OrdenTrabajo o : ordenes) {
+            if (!"Finalizado".equals(o.estado) && !"Entregado".equals(o.estado)) activas++;
+        }
+        tvSubtitle.setText("Activas: " + activas + " • Presup. pendientes: " + pendingQuotesCount + " • Stock crítico: " + criticalStockCount);
     }
 
     private void render() {

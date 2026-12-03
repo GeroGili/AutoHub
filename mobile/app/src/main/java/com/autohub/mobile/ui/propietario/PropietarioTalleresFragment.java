@@ -67,6 +67,11 @@ public class PropietarioTalleresFragment extends Fragment implements Refreshable
         WebSettings ws = webMap.getSettings();
         ws.setJavaScriptEnabled(true);
         ws.setDomStorageEnabled(true);
+        ws.setUserAgentString("AutoHubAndroid/1.0 (https://autohub-4fpi.vercel.app)");
+        webMap.setOnTouchListener((v, event) -> {
+            v.getParent().requestDisallowInterceptTouchEvent(true);
+            return false;
+        });
 
         etSearch.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
@@ -137,17 +142,17 @@ public class PropietarioTalleresFragment extends Fragment implements Refreshable
         String html = "<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
                 + "<link rel='stylesheet' href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'/>"
                 + "<script src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'></script>"
-                + "<style>html,body,#map{margin:0;padding:0;width:100%;height:100%;}</style></head><body>"
+                + "<style>html,body,#map{margin:0;padding:0;width:100%;height:100%;background:#f1f5f9;}</style></head><body>"
                 + "<div id='map'></div><script>"
                 + "var map=L.map('map').setView([-34.6037,-58.3816],11);"
-                + "L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);"
+                + "L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19,attribution:'© CARTO © OpenStreetMap'}).addTo(map);"
                 + "var pts=" + markersJs + ";"
                 + "var group=[];"
                 + "pts.forEach(function(p){var m=L.marker([p.lat,p.lng]).addTo(map).bindPopup('<b>'+p.name+'</b><br>'+p.dir);group.push([p.lat,p.lng]);});"
                 + "if(group.length>0){map.fitBounds(group,{padding:[28,28],maxZoom:13});}"
                 + "</script></body></html>";
 
-        webMap.loadDataWithBaseURL("https://openstreetmap.org", html, "text/html", "UTF-8", null);
+        webMap.loadDataWithBaseURL("https://autohub-4fpi.vercel.app", html, "text/html", "UTF-8", null);
     }
 
     private void render() {

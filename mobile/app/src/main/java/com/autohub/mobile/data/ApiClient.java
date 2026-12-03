@@ -15,6 +15,11 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -22,6 +27,12 @@ public class ApiClient {
     public interface Callback<T> {
         void onSuccess(T data);
         void onError(String message);
+    }
+
+    public static class HealthInfo {
+        public String baseUrl;
+        public String engine;
+        public boolean isPostgres;
     }
 
     private final SessionManager session;
@@ -38,6 +49,28 @@ public class ApiClient {
 
     public void healthCheck(Callback<JSONObject> cb) {
         requestObject("GET", "/health", null, cb);
+    }
+
+    public void checkHealthAndDiscover(Callback<HealthInfo> cb) {
+        executor.execute(() -> {
+            String current = session.getBaseUrl();
+            int firstTimeout = current.startsWith("https://") ? 7000 : 2500;
+            HealthInfo info = probeSingle(current, firstTimeout);
+            if (info != null) {
+                postSuccess(cb, info);
+                return;
+            }
+            String discovered = discoverWorkingBaseUrl();
+            if (discovered != null) {
+                session.setBaseUrl(discovered);
+                HealthInfo found = probeSingle(discovered, 6000);
+                if (found != null) {
+                    postSuccess(cb, found);
+                    return;
+                }
+            }
+            postError(cb, "No se pudo conectar con " + current + ". Verificá tu conexión a internet o configurá otro servidor.");
+        });
     }
 
     // ---------------- AUTH & USERS ----------------
@@ -256,10 +289,10 @@ public class ApiClient {
         requestObject("GET", "/dashboard/stats", null, cb);
     }
 
-    // ---------------- HTTP CORE ----------------
+    // ---------------- HTTP CORE + AUTO DISCOVERY ----------------
     private void requestObject(String method, String path, JSONObject body, Callback<JSONObject> cb) {
         executor.execute(() -> {
-            HttpResult res = executeHttp(method, path, body);
+            HttpResult res = executeWithFailover(method, path, body);
             if (!res.ok) {
                 postError(cb, res.error);
                 return;
@@ -272,14 +305,14 @@ public class ApiClient {
                     postSuccess(cb, obj);
                 }
             } catch (Exception e) {
-                postError(cb, "Respuesta inválida del servidor.");
+                postError(cb, "El servidor respondió en formato inesperado (¿falta /api en la URL?).");
             }
         });
     }
 
     private void requestArray(String method, String path, JSONObject body, Callback<JSONArray> cb) {
         executor.execute(() -> {
-            HttpResult res = executeHttp(method, path, body);
+            HttpResult res = executeWithFailover(method, path, body);
             if (!res.ok) {
                 postError(cb, res.error);
                 return;
@@ -301,22 +334,79 @@ public class ApiClient {
         });
     }
 
+    private HttpResult executeWithFailover(String method, String path, JSONObject body) {
+        String current = session.getBaseUrl();
+        HttpResult res = executeHttp(current, method, path, body, 8000, 11000);
+        if (res.networkFailure) {
+            String discovered = discoverWorkingBaseUrl();
+            if (discovered != null && !discovered.equals(current)) {
+                session.setBaseUrl(discovered);
+                return executeHttp(discovered, method, path, body, 8000, 11000);
+            }
+        }
+        return res;
+    }
+
+    private String discoverWorkingBaseUrl() {
+        Set<String> candidates = new LinkedHashSet<>();
+        String saved = session.getBaseUrl();
+        candidates.add(saved);
+        candidates.add(SessionManager.DEFAULT_CLOUD_URL);
+        if (SessionManager.isEmulator()) {
+            candidates.add(SessionManager.DEFAULT_EMULATOR_URL);
+            candidates.add(SessionManager.DEFAULT_EMULATOR_8000_URL);
+        }
+        candidates.add(SessionManager.DEFAULT_LOCALHOST_URL);
+        candidates.add(SessionManager.DEFAULT_LOCALHOST_8000_URL);
+
+        // Also try port swap (5000 <-> 8000) if user entered a LAN IP
+        if (saved.contains(":5000/")) candidates.add(saved.replace(":5000/", ":8000/"));
+        if (saved.endsWith(":5000/api")) candidates.add(saved.replace(":5000/api", ":8000/api"));
+        if (saved.endsWith(":8000/api")) candidates.add(saved.replace(":8000/api", ":5000/api"));
+
+        List<String> list = new ArrayList<>(candidates);
+        for (String base : list) {
+            int timeout = base.startsWith("https://") ? 6000 : 1800;
+            if (probeSingle(base, timeout) != null) {
+                return base;
+            }
+        }
+        return null;
+    }
+
+    private HealthInfo probeSingle(String baseUrl, int timeoutMs) {
+        HttpResult res = executeHttp(baseUrl, "GET", "/health", null, timeoutMs, timeoutMs);
+        if (!res.ok || res.body == null) return null;
+        try {
+            JSONObject obj = new JSONObject(res.body);
+            if (!obj.optBoolean("ok", false)) return null;
+            HealthInfo info = new HealthInfo();
+            info.baseUrl = baseUrl;
+            info.engine = obj.optString("engine", "db");
+            info.isPostgres = info.engine.toLowerCase(Locale.ROOT).contains("postgres");
+            return info;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private static class HttpResult {
         boolean ok;
+        boolean networkFailure;
         String body;
         String error;
     }
 
-    private HttpResult executeHttp(String method, String path, JSONObject body) {
+    private HttpResult executeHttp(String baseUrl, String method, String path, JSONObject body, int connectMs, int readMs) {
         HttpResult out = new HttpResult();
         HttpURLConnection conn = null;
         try {
-            String fullUrl = session.getBaseUrl() + path;
+            String fullUrl = baseUrl + path;
             URL url = new URL(fullUrl);
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod(method);
-            conn.setConnectTimeout(9000);
-            conn.setReadTimeout(12000);
+            conn.setConnectTimeout(connectMs);
+            conn.setReadTimeout(readMs);
             conn.setRequestProperty("Accept", "application/json");
             if (body != null) {
                 conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
@@ -339,7 +429,8 @@ public class ApiClient {
             }
         } catch (Exception e) {
             out.ok = false;
-            out.error = "No pudimos conectarnos con el servidor (" + session.getBaseUrl() + "). Verificá que el backend esté encendido.";
+            out.networkFailure = true;
+            out.error = "No pudimos conectarnos con el servidor (" + baseUrl + "). Verificá que el backend esté encendido o tocá ⚙ para configurar la URL.";
         } finally {
             if (conn != null) conn.disconnect();
         }

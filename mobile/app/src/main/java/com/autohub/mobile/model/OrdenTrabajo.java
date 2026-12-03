@@ -1,5 +1,6 @@
 package com.autohub.mobile.model;
 
+import com.autohub.mobile.data.UiFormatters;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.ArrayList;
@@ -30,25 +31,25 @@ public class OrdenTrabajo {
     public static OrdenTrabajo fromJson(JSONObject o) {
         OrdenTrabajo ot = new OrdenTrabajo();
         ot.id = o.optInt("id", 0);
-        ot.numeroOrden = o.optString("numero_orden", "");
+        ot.numeroOrden = UiFormatters.safeStr(o, "numero_orden", "");
         ot.vehiculoId = o.optInt("vehiculo_id", 0);
-        ot.vehiculoInfo = o.optString("vehiculo_info", "");
-        ot.propietarioNombre = o.optString("propietario_nombre", "");
-        ot.propietarioTelefono = o.optString("propietario_telefono", "");
+        ot.vehiculoInfo = UiFormatters.safeStr(o, "vehiculo_info", "");
+        ot.propietarioNombre = UiFormatters.safeStr(o, "propietario_nombre", "N/A");
+        ot.propietarioTelefono = UiFormatters.safeStr(o, "propietario_telefono", "");
         ot.tallerId = o.optInt("taller_id", 0);
-        ot.tallerNombre = o.optString("taller_nombre", "");
+        ot.tallerNombre = UiFormatters.safeStr(o, "taller_nombre", "Taller");
         ot.mecanicoId = o.isNull("mecanico_id") ? null : o.optInt("mecanico_id");
-        ot.mecanicoNombre = o.optString("mecanico_nombre", "Sin asignar");
-        ot.descripcionProblema = o.optString("descripcion_problema", "");
-        ot.diagnostico = o.isNull("diagnostico") ? "" : o.optString("diagnostico", "");
-        ot.estado = o.optString("estado", "Ingresado");
+        ot.mecanicoNombre = UiFormatters.safeStr(o, "mecanico_nombre", "Sin asignar");
+        ot.descripcionProblema = UiFormatters.safeStr(o, "descripcion_problema", "");
+        ot.diagnostico = UiFormatters.safeStr(o, "diagnostico", "");
+        ot.estado = UiFormatters.safeStr(o, "estado", "Ingresado");
         ot.costoManoObra = o.optDouble("costo_mano_obra", 0.0);
         ot.costoRepuestos = o.optDouble("costo_repuestos", 0.0);
         ot.costoTotal = o.optDouble("costo_total", 0.0);
-        ot.repuestosUsados = o.isNull("repuestos_usados") ? "" : o.optString("repuestos_usados", "");
-        ot.fechaIngreso = o.optString("fecha_ingreso", "");
-        ot.fechaEstimada = o.isNull("fecha_estimada") ? "" : o.optString("fecha_estimada", "");
-        ot.fechaFinalizacion = o.isNull("fecha_finalizacion") ? "" : o.optString("fecha_finalizacion", "");
+        ot.repuestosUsados = UiFormatters.safeStr(o, "repuestos_usados", "");
+        ot.fechaIngreso = UiFormatters.safeStr(o, "fecha_ingreso", "");
+        ot.fechaEstimada = UiFormatters.safeStr(o, "fecha_estimada", "");
+        ot.fechaFinalizacion = UiFormatters.safeStr(o, "fecha_finalizacion", "");
         return ot;
     }
 

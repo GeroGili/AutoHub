@@ -178,39 +178,45 @@ public class AdminPresupuestosFragment extends Fragment implements Refreshable {
         form.addView(etMonto);
         form.addView(etDetalle);
 
-        new MaterialAlertDialogBuilder(requireContext())
+        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(requireContext())
                 .setTitle("Cotizar a " + p.propietarioNombre)
                 .setMessage(p.vehiculoInfo)
                 .setView(form)
                 .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Enviar cotización", (dlg, w) -> {
-                    String mStr = etMonto.getText().toString().trim();
-                    if (mStr.isEmpty()) {
-                        Toast.makeText(requireContext(), "Ingresá un monto estimado", Toast.LENGTH_SHORT).show();
-                        return;
-                    }
-                    JSONObject body = new JSONObject();
-                    try {
-                        body.put("monto_estimado", Double.parseDouble(mStr));
-                        body.put("detalle_items", etDetalle.getText().toString().trim());
-                        body.put("estado", "cotizado");
-                    } catch (Exception ignored) {}
+                .setPositiveButton("Enviar cotización", null)
+                .create();
 
-                    api.updatePresupuesto(p.id, body, new ApiClient.Callback<JSONObject>() {
-                        @Override
-                        public void onSuccess(JSONObject data) {
-                            if (!isAdded()) return;
-                            Toast.makeText(requireContext(), "Cotización enviada", Toast.LENGTH_SHORT).show();
-                            refreshData();
-                        }
+        dialog.setOnShowListener(dlg -> dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(btn -> {
+            double monto = UiFormatters.parseDouble(etMonto.getText().toString(), -1);
+            if (monto <= 0) {
+                Toast.makeText(requireContext(), "Ingresá un monto válido mayor a 0", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            JSONObject body = new JSONObject();
+            try {
+                body.put("monto_estimado", monto);
+                body.put("detalle_items", etDetalle.getText().toString().trim());
+                body.put("estado", "cotizado");
+            } catch (Exception ignored) {}
 
-                        @Override
-                        public void onError(String message) {
-                            if (!isAdded()) return;
-                            Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
-                        }
-                    });
-                })
-                .show();
+            btn.setEnabled(false);
+            api.updatePresupuesto(p.id, body, new ApiClient.Callback<JSONObject>() {
+                @Override
+                public void onSuccess(JSONObject data) {
+                    if (!isAdded()) return;
+                    dialog.dismiss();
+                    Toast.makeText(requireContext(), "Cotización enviada", Toast.LENGTH_SHORT).show();
+                    refreshData();
+                }
+
+                @Override
+                public void onError(String message) {
+                    if (!isAdded()) return;
+                    btn.setEnabled(true);
+                    Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show();
+                }
+            });
+        }));
+        dialog.show();
     }
 }

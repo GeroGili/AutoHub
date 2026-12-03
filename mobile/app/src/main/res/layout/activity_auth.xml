@@ -4,7 +4,8 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/surface_bg"
-    android:fillViewport="true">
+    android:fillViewport="true"
+    android:fitsSystemWindows="true">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -57,6 +58,20 @@
                 android:src="@drawable/ic_settings"
                 app:tint="@color/ink_secondary" />
         </LinearLayout>
+
+        <!-- Live Backend / Supabase Connection Pill -->
+        <TextView
+            android:id="@+id/tvAuthBackendStatus"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_pill_slate"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="7dp"
+            android:text="⏳ Verificando conexión con el servidor..."
+            android:textColor="@color/ink_secondary"
+            android:textSize="11sp"
+            android:textStyle="bold" />
 
         <!-- Human Hero -->
         <TextView

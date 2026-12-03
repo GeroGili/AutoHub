@@ -1,5 +1,6 @@
 package com.autohub.mobile.model;
 
+import com.autohub.mobile.data.UiFormatters;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.ArrayList;
@@ -24,17 +25,17 @@ public class Presupuesto {
         Presupuesto p = new Presupuesto();
         p.id = o.optInt("id", 0);
         p.vehiculoId = o.optInt("vehiculo_id", 0);
-        p.vehiculoInfo = o.optString("vehiculo_info", "");
+        p.vehiculoInfo = UiFormatters.safeStr(o, "vehiculo_info", "");
         p.propietarioId = o.optInt("propietario_id", 0);
-        p.propietarioNombre = o.optString("propietario_nombre", "");
+        p.propietarioNombre = UiFormatters.safeStr(o, "propietario_nombre", "");
         p.tallerId = o.optInt("taller_id", 0);
-        p.tallerNombre = o.optString("taller_nombre", "Taller");
-        p.descripcionProblema = o.optString("descripcion_problema", "");
+        p.tallerNombre = UiFormatters.safeStr(o, "taller_nombre", "Taller");
+        p.descripcionProblema = UiFormatters.safeStr(o, "descripcion_problema", "");
         p.montoEstimado = o.optDouble("monto_estimado", 0.0);
-        p.detalleItems = o.isNull("detalle_items") ? "" : o.optString("detalle_items", "");
-        p.estado = o.optString("estado", "pendiente");
-        p.fechaSolicitud = o.optString("fecha_solicitud", "");
-        p.fechaRespuesta = o.isNull("fecha_respuesta") ? "" : o.optString("fecha_respuesta", "");
+        p.detalleItems = UiFormatters.safeStr(o, "detalle_items", "");
+        p.estado = UiFormatters.safeStr(o, "estado", "pendiente");
+        p.fechaSolicitud = UiFormatters.safeStr(o, "fecha_solicitud", "");
+        p.fechaRespuesta = UiFormatters.safeStr(o, "fecha_respuesta", "");
         return p;
     }
 

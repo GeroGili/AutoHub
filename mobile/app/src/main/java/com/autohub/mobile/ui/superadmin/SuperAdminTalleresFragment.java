@@ -147,22 +147,23 @@ public class SuperAdminTalleresFragment extends Fragment implements Refreshable 
 
             if (!"aprobado".equals(t.estado)) {
                 MaterialButton btnAprobar = new MaterialButton(requireContext());
-                btnAprobar.setText("aprobado".equals(t.estado) ? "Aprobado" : "Aprobar / Activar");
+                btnAprobar.setText("Aprobar");
                 btnAprobar.setTextSize(11f);
                 btnAprobar.setBackgroundTintList(ContextCompat.getColorStateList(requireContext(), R.color.success_emerald));
                 LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                ap.rightMargin = (int) (6 * d);
+                ap.rightMargin = (int) (4 * d);
                 btnAprobar.setLayoutParams(ap);
                 btnAprobar.setOnClickListener(v -> updateEstado(t.id, "aprobado"));
                 row.addView(btnAprobar);
-            } else {
+            }
+            if (!"suspendido".equals(t.estado)) {
                 MaterialButton btnSusp = new MaterialButton(requireContext(), null,
                         com.google.android.material.R.attr.materialButtonOutlinedStyle);
                 btnSusp.setText("Suspender");
                 btnSusp.setTextSize(11f);
                 btnSusp.setTextColor(ContextCompat.getColor(requireContext(), R.color.sos_red));
                 LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                sp.rightMargin = (int) (6 * d);
+                sp.rightMargin = (int) (4 * d);
                 btnSusp.setLayoutParams(sp);
                 btnSusp.setOnClickListener(v -> updateEstado(t.id, "suspendido"));
                 row.addView(btnSusp);
@@ -234,51 +235,57 @@ public class SuperAdminTalleresFragment extends Fragment implements Refreshable 
         android.widget.ScrollView sv = new android.widget.ScrollView(requireContext());
         sv.addView(form);
 
-        new MaterialAlertDialogBuilder(requireContext())
+        androidx.appcompat.app.AlertDialog dialog = new MaterialAlertDialogBuilder(requireContext())
                 .setTitle(esEdicion ? "Modificar taller" : "Nuevo taller y admin")
                 .setView(sv)
                 .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Guardar", (dlg, w) -> {
-                    JSONObject adminObj = new JSONObject();
-                    try {
-                        adminObj.put("nombre_completo", etAdminNom.getText().toString().trim());
-                        adminObj.put("username", etAdminUser.getText().toString().trim());
-                        adminObj.put("email", etAdminEmail.getText().toString().trim());
-                        adminObj.put("telefono", etTel.getText().toString().trim());
-                        String pwd = etAdminPass.getText().toString();
-                        if (!pwd.isEmpty()) adminObj.put("password", pwd);
-                    } catch (Exception ignored) {}
+                .setPositiveButton("Guardar", null)
+                .create();
 
-                    JSONObject body = new JSONObject();
-                    try {
-                        body.put("nombre", etNombre.getText().toString().trim());
-                        body.put("direccion", etDir.getText().toString().trim());
-                        body.put("telefono", etTel.getText().toString().trim());
-                        body.put("email", etEmail.getText().toString().trim());
-                        body.put("cuit", etCuit.getText().toString().trim());
-                        body.put("especialidad", etEsp.getText().toString().trim());
-                        body.put("estado", estados[spEstado.getSelectedItemPosition()]);
-                        body.put("admin_usuario", adminObj);
-                    } catch (Exception ignored) {}
+        dialog.setOnShowListener(dlg -> dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(btn -> {
+            JSONObject adminObj = new JSONObject();
+            try {
+                adminObj.put("nombre_completo", etAdminNom.getText().toString().trim());
+                adminObj.put("username", etAdminUser.getText().toString().trim());
+                adminObj.put("email", etAdminEmail.getText().toString().trim());
+                adminObj.put("telefono", etTel.getText().toString().trim());
+                String pwd = etAdminPass.getText().toString();
+                if (!pwd.isEmpty()) adminObj.put("password", pwd);
+            } catch (Exception ignored) {}
 
-                    ApiClient.Callback<JSONObject> cb = new ApiClient.Callback<JSONObject>() {
-                        @Override
-                        public void onSuccess(JSONObject data) {
-                            if (!isAdded()) return;
-                            Toast.makeText(requireContext(), data.optString("message", "Guardado"), Toast.LENGTH_SHORT).show();
-                            refreshData();
-                        }
+            JSONObject body = new JSONObject();
+            try {
+                body.put("nombre", etNombre.getText().toString().trim());
+                body.put("direccion", etDir.getText().toString().trim());
+                body.put("telefono", etTel.getText().toString().trim());
+                body.put("email", etEmail.getText().toString().trim());
+                body.put("cuit", etCuit.getText().toString().trim());
+                body.put("especialidad", etEsp.getText().toString().trim());
+                body.put("estado", estados[spEstado.getSelectedItemPosition()]);
+                body.put("admin_usuario", adminObj);
+            } catch (Exception ignored) {}
 
-                        @Override
-                        public void onError(String message) {
-                            if (!isAdded()) return;
-                            Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show();
-                        }
-                    };
-                    if (esEdicion) api.updateTaller(editar.id, body, cb);
-                    else api.addTaller(body, cb);
-                })
-                .show();
+            btn.setEnabled(false);
+            ApiClient.Callback<JSONObject> cb = new ApiClient.Callback<JSONObject>() {
+                @Override
+                public void onSuccess(JSONObject data) {
+                    if (!isAdded()) return;
+                    dialog.dismiss();
+                    Toast.makeText(requireContext(), data.optString("message", "Guardado"), Toast.LENGTH_SHORT).show();
+                    refreshData();
+                }
+
+                @Override
+                public void onError(String message) {
+                    if (!isAdded()) return;
+                    btn.setEnabled(true);
+                    Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show();
+                }
+            };
+            if (esEdicion) api.updateTaller(editar.id, body, cb);
+            else api.addTaller(body, cb);
+        }));
+        dialog.show();
     }
 
     private EditText addInput(LinearLayout parent, String hint, String initial) {

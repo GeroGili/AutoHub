@@ -1,5 +1,6 @@
 package com.autohub.mobile.model;
 
+import com.autohub.mobile.data.UiFormatters;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.ArrayList;
@@ -78,8 +79,8 @@ public class HistorialData {
                 JSONObject aObj = alArr.optJSONObject(i);
                 if (aObj != null) {
                     Alerta al = new Alerta();
-                    al.tipo = aObj.optString("tipo", "");
-                    al.mensaje = aObj.optString("mensaje", "");
+                    al.tipo = UiFormatters.safeStr(aObj, "tipo", "");
+                    al.mensaje = UiFormatters.safeStr(aObj, "mensaje", "");
                     al.urgente = aObj.optBoolean("urgente", false);
                     data.alertas.add(al);
                 }
@@ -92,42 +93,42 @@ public class HistorialData {
                 JSONObject tObj = tlArr.optJSONObject(i);
                 if (tObj == null) continue;
                 TimelineItem item = new TimelineItem();
-                item.id = tObj.optString("id", "");
-                item.tipo = tObj.optString("tipo", "");
-                item.titulo = tObj.optString("titulo", "");
-                item.descripcion = tObj.optString("descripcion", "");
-                item.fecha = tObj.optString("fecha", "");
+                item.id = UiFormatters.safeStr(tObj, "id", "");
+                item.tipo = UiFormatters.safeStr(tObj, "tipo", "");
+                item.titulo = UiFormatters.safeStr(tObj, "titulo", "");
+                item.descripcion = UiFormatters.safeStr(tObj, "descripcion", "");
+                item.fecha = UiFormatters.safeStr(tObj, "fecha", "");
                 item.kilometraje = tObj.isNull("kilometraje") ? null : tObj.optInt("kilometraje");
                 item.costo = tObj.optDouble("costo", 0.0);
-                item.entidad = tObj.optString("entidad", "");
-                item.estado = tObj.optString("estado", "");
-                item.repuestos = tObj.isNull("repuestos") ? null : tObj.optString("repuestos", null);
-                item.mecanicoNombre = tObj.isNull("mecanico_nombre") ? null : tObj.optString("mecanico_nombre", null);
+                item.entidad = UiFormatters.safeStr(tObj, "entidad", "");
+                item.estado = UiFormatters.safeStr(tObj, "estado", "");
+                item.repuestos = UiFormatters.safeStr(tObj, "repuestos", null);
+                item.mecanicoNombre = UiFormatters.safeStr(tObj, "mecanico_nombre", null);
 
                 JSONObject dObj = tObj.optJSONObject("detalles");
                 if (dObj != null) {
                     Detalles d = new Detalles();
-                    d.codigoReferencia = dObj.optString("codigo_referencia", "");
-                    d.tipoIntervencion = dObj.optString("tipo_intervencion", "");
-                    d.mecanicoNombre = dObj.optString("mecanico_nombre", "");
-                    d.mecanicoEmail = dObj.isNull("mecanico_email") ? "" : dObj.optString("mecanico_email", "");
-                    d.mecanicoTelefono = dObj.isNull("mecanico_telefono") ? "" : dObj.optString("mecanico_telefono", "");
-                    d.tallerNombre = dObj.optString("taller_nombre", "");
-                    d.tallerDireccion = dObj.isNull("taller_direccion") ? "" : dObj.optString("taller_direccion", "");
-                    d.tallerTelefono = dObj.isNull("taller_telefono") ? "" : dObj.optString("taller_telefono", "");
-                    d.tallerCuit = dObj.isNull("taller_cuit") ? "" : dObj.optString("taller_cuit", "");
-                    d.problemaReportado = dObj.optString("problema_reportado", "");
-                    d.trabajoRealizado = dObj.optString("trabajo_realizado", "");
-                    d.repuestosUsados = dObj.optString("repuestos_usados", "");
+                    d.codigoReferencia = UiFormatters.safeStr(dObj, "codigo_referencia", "");
+                    d.tipoIntervencion = UiFormatters.safeStr(dObj, "tipo_intervencion", "");
+                    d.mecanicoNombre = UiFormatters.safeStr(dObj, "mecanico_nombre", "");
+                    d.mecanicoEmail = UiFormatters.safeStr(dObj, "mecanico_email", "");
+                    d.mecanicoTelefono = UiFormatters.safeStr(dObj, "mecanico_telefono", "");
+                    d.tallerNombre = UiFormatters.safeStr(dObj, "taller_nombre", "");
+                    d.tallerDireccion = UiFormatters.safeStr(dObj, "taller_direccion", "");
+                    d.tallerTelefono = UiFormatters.safeStr(dObj, "taller_telefono", "");
+                    d.tallerCuit = UiFormatters.safeStr(dObj, "taller_cuit", "");
+                    d.problemaReportado = UiFormatters.safeStr(dObj, "problema_reportado", "");
+                    d.trabajoRealizado = UiFormatters.safeStr(dObj, "trabajo_realizado", "");
+                    d.repuestosUsados = UiFormatters.safeStr(dObj, "repuestos_usados", "");
                     d.kilometraje = dObj.isNull("kilometraje") ? null : dObj.optInt("kilometraje");
                     d.proximoKilometraje = dObj.isNull("proximo_kilometraje") ? null : dObj.optInt("proximo_kilometraje");
                     d.costoManoObra = dObj.isNull("costo_mano_obra") ? null : dObj.optDouble("costo_mano_obra");
                     d.costoRepuestos = dObj.isNull("costo_repuestos") ? null : dObj.optDouble("costo_repuestos");
                     d.costoTotal = dObj.optDouble("costo_total", 0.0);
-                    d.estado = dObj.optString("estado", "");
-                    d.fechaIngreso = dObj.optString("fecha_ingreso", "");
-                    d.fechaEstimada = dObj.isNull("fecha_estimada") ? "" : dObj.optString("fecha_estimada", "");
-                    d.fechaFinalizacion = dObj.isNull("fecha_finalizacion") ? "" : dObj.optString("fecha_finalizacion", "");
+                    d.estado = UiFormatters.safeStr(dObj, "estado", "");
+                    d.fechaIngreso = UiFormatters.safeStr(dObj, "fecha_ingreso", "");
+                    d.fechaEstimada = UiFormatters.safeStr(dObj, "fecha_estimada", "");
+                    d.fechaFinalizacion = UiFormatters.safeStr(dObj, "fecha_finalizacion", "");
                     item.detalles = d;
                 }
                 data.timeline.add(item);
