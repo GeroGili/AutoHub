@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_asis_despacho"
+        android:icon="@drawable/ic_truck"
+        android:title="Despacho" />
+    <item
+        android:id="@+id/nav_asis_historial"
+        android:icon="@drawable/ic_clock"
+        android:title="Historial" />
+</menu>

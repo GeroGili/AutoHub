@@ -1,0 +1,393 @@
+package com.autohub.mobile.data;
+
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+public class ApiClient {
+    public interface Callback<T> {
+        void onSuccess(T data);
+        void onError(String message);
+    }
+
+    private final SessionManager session;
+    private final ExecutorService executor = Executors.newCachedThreadPool();
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
+    public ApiClient(Context context) {
+        this.session = new SessionManager(context);
+    }
+
+    public SessionManager getSession() {
+        return session;
+    }
+
+    public void healthCheck(Callback<JSONObject> cb) {
+        requestObject("GET", "/health", null, cb);
+    }
+
+    // ---------------- AUTH & USERS ----------------
+    public void login(String email, String password, Callback<JSONObject> cb) {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("email", email);
+            body.put("password", password);
+        } catch (Exception ignored) {}
+        requestObject("POST", "/auth/login", body, cb);
+    }
+
+    public void register(JSONObject body, Callback<JSONObject> cb) {
+        requestObject("POST", "/auth/register", body, cb);
+    }
+
+    public void loginWithGoogle(Callback<JSONObject> cb) {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("credential", JSONObject.NULL);
+        } catch (Exception ignored) {}
+        requestObject("POST", "/auth/google", body, cb);
+    }
+
+    public void cambiarPassword(String email, String actual, String nueva, Callback<JSONObject> cb) {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("email", email);
+            body.put("password_actual", actual);
+            body.put("password_nueva", nueva);
+        } catch (Exception ignored) {}
+        requestObject("POST", "/auth/cambiar-password", body, cb);
+    }
+
+    public void getUser(int userId, Callback<JSONObject> cb) {
+        requestObject("GET", "/users/" + userId, null, cb);
+    }
+
+    public void updateUser(int userId, JSONObject body, Callback<JSONObject> cb) {
+        requestObject("PUT", "/users/" + userId, body, cb);
+    }
+
+    public void getUsers(String rol, Integer tallerId, Callback<JSONArray> cb) {
+        StringBuilder path = new StringBuilder("/users");
+        String sep = "?";
+        if (rol != null && !rol.isEmpty()) {
+            path.append(sep).append("rol=").append(encode(rol));
+            sep = "&";
+        }
+        if (tallerId != null) {
+            path.append(sep).append("taller_id=").append(tallerId);
+        }
+        requestArray("GET", path.toString(), null, cb);
+    }
+
+    public void addMecanico(JSONObject body, Callback<JSONObject> cb) {
+        requestObject("POST", "/mecanicos", body, cb);
+    }
+
+    // ---------------- VEHICULOS & HISTORIAL & MANTENIMIENTOS ----------------
+    public void getVehiculos(Integer propietarioId, Callback<JSONArray> cb) {
+        String path = propietarioId != null ? "/vehiculos?propietario_id=" + propietarioId : "/vehiculos";
+        requestArray("GET", path, null, cb);
+    }
+
+    public void addVehiculo(JSONObject body, Callback<JSONObject> cb) {
+        requestObject("POST", "/vehiculos", body, cb);
+    }
+
+    public void updateVehiculo(int id, JSONObject body, Callback<JSONObject> cb) {
+        requestObject("PUT", "/vehiculos/" + id, body, cb);
+    }
+
+    public void deleteVehiculo(int id, Callback<JSONObject> cb) {
+        requestObject("DELETE", "/vehiculos/" + id, null, cb);
+    }
+
+    public void getHistorial(int vehiculoId, Callback<JSONObject> cb) {
+        requestObject("GET", "/historial/" + vehiculoId, null, cb);
+    }
+
+    public void addMantenimiento(JSONObject body, Callback<JSONObject> cb) {
+        requestObject("POST", "/mantenimientos", body, cb);
+    }
+
+    public void getNotificacionesMantenimiento(int usuarioId, Callback<JSONArray> cb) {
+        requestArray("GET", "/notificaciones-mantenimiento?usuario_id=" + usuarioId, null, cb);
+    }
+
+    public void confirmarNotificacionesMantenimiento(int usuarioId, int vehiculoId, JSONArray ids, Callback<JSONObject> cb) {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("usuario_id", usuarioId);
+            body.put("vehiculo_id", vehiculoId);
+            body.put("mantenimiento_ids", ids);
+        } catch (Exception ignored) {}
+        requestObject("POST", "/notificaciones-mantenimiento/realizado", body, cb);
+    }
+
+    // ---------------- PRESUPUESTOS ----------------
+    public void getPresupuestos(Integer tallerId, Integer propietarioId, Callback<JSONArray> cb) {
+        StringBuilder path = new StringBuilder("/presupuestos");
+        String sep = "?";
+        if (tallerId != null) {
+            path.append(sep).append("taller_id=").append(tallerId);
+            sep = "&";
+        }
+        if (propietarioId != null) {
+            path.append(sep).append("propietario_id=").append(propietarioId);
+        }
+        requestArray("GET", path.toString(), null, cb);
+    }
+
+    public void addPresupuesto(JSONObject body, Callback<JSONObject> cb) {
+        requestObject("POST", "/presupuestos", body, cb);
+    }
+
+    public void updatePresupuesto(int id, JSONObject body, Callback<JSONObject> cb) {
+        requestObject("PUT", "/presupuestos/" + id, body, cb);
+    }
+
+    // ---------------- ORDENES DE TRABAJO ----------------
+    public void getOrdenes(Integer tallerId, Integer mecanicoId, Callback<JSONArray> cb) {
+        StringBuilder path = new StringBuilder("/ordenes");
+        String sep = "?";
+        if (tallerId != null) {
+            path.append(sep).append("taller_id=").append(tallerId);
+            sep = "&";
+        }
+        if (mecanicoId != null) {
+            path.append(sep).append("mecanico_id=").append(mecanicoId);
+        }
+        requestArray("GET", path.toString(), null, cb);
+    }
+
+    public void addOrden(JSONObject body, Callback<JSONObject> cb) {
+        requestObject("POST", "/ordenes", body, cb);
+    }
+
+    public void updateOrden(int id, JSONObject body, Callback<JSONObject> cb) {
+        requestObject("PUT", "/ordenes/" + id, body, cb);
+    }
+
+    // ---------------- INVENTARIO ----------------
+    public void getInventario(Integer tallerId, Callback<JSONArray> cb) {
+        String path = tallerId != null ? "/inventario?taller_id=" + tallerId : "/inventario";
+        requestArray("GET", path, null, cb);
+    }
+
+    public void addInventario(JSONObject body, Callback<JSONObject> cb) {
+        requestObject("POST", "/inventario", body, cb);
+    }
+
+    public void updateInventario(int id, JSONObject body, Callback<JSONObject> cb) {
+        requestObject("PUT", "/inventario/" + id, body, cb);
+    }
+
+    // ---------------- ASISTENCIA SOS & PROVEEDORES ----------------
+    public void getAsistencias(Integer proveedorId, Integer usuarioId, Callback<JSONArray> cb) {
+        StringBuilder path = new StringBuilder("/asistencias");
+        String sep = "?";
+        if (proveedorId != null) {
+            path.append(sep).append("proveedor_id=").append(proveedorId);
+            sep = "&";
+        }
+        if (usuarioId != null) {
+            path.append(sep).append("usuario_id=").append(usuarioId);
+        }
+        requestArray("GET", path.toString(), null, cb);
+    }
+
+    public void solicitarAsistencia(JSONObject body, Callback<JSONObject> cb) {
+        requestObject("POST", "/asistencias", body, cb);
+    }
+
+    public void updateAsistencia(int id, JSONObject body, Callback<JSONObject> cb) {
+        requestObject("PUT", "/asistencias/" + id, body, cb);
+    }
+
+    public void getProveedores(Callback<JSONArray> cb) {
+        requestArray("GET", "/proveedores", null, cb);
+    }
+
+    // ---------------- TALLERES, CALIFICACIONES & STATS ----------------
+    public void getTalleres(String estado, Callback<JSONArray> cb) {
+        String path = (estado != null && !estado.isEmpty()) ? "/talleres?estado=" + encode(estado) : "/talleres";
+        requestArray("GET", path, null, cb);
+    }
+
+    public void addTaller(JSONObject body, Callback<JSONObject> cb) {
+        requestObject("POST", "/talleres", body, cb);
+    }
+
+    public void updateTaller(int id, JSONObject body, Callback<JSONObject> cb) {
+        requestObject("PUT", "/talleres/" + id, body, cb);
+    }
+
+    public void getCalificaciones(Integer tallerId, Callback<JSONArray> cb) {
+        String path = tallerId != null ? "/calificaciones?taller_id=" + tallerId : "/calificaciones";
+        requestArray("GET", path, null, cb);
+    }
+
+    public void addCalificacion(JSONObject body, Callback<JSONObject> cb) {
+        requestObject("POST", "/calificaciones", body, cb);
+    }
+
+    public void moderarCalificacion(int id, boolean moderado, Callback<JSONObject> cb) {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("moderado", moderado);
+        } catch (Exception ignored) {}
+        requestObject("PUT", "/calificaciones/" + id + "/moderar", body, cb);
+    }
+
+    public void getStats(Callback<JSONObject> cb) {
+        requestObject("GET", "/dashboard/stats", null, cb);
+    }
+
+    // ---------------- HTTP CORE ----------------
+    private void requestObject(String method, String path, JSONObject body, Callback<JSONObject> cb) {
+        executor.execute(() -> {
+            HttpResult res = executeHttp(method, path, body);
+            if (!res.ok) {
+                postError(cb, res.error);
+                return;
+            }
+            try {
+                JSONObject obj = new JSONObject(res.body);
+                if (obj.has("error") && !obj.isNull("error")) {
+                    postError(cb, obj.optString("error"));
+                } else {
+                    postSuccess(cb, obj);
+                }
+            } catch (Exception e) {
+                postError(cb, "Respuesta inválida del servidor.");
+            }
+        });
+    }
+
+    private void requestArray(String method, String path, JSONObject body, Callback<JSONArray> cb) {
+        executor.execute(() -> {
+            HttpResult res = executeHttp(method, path, body);
+            if (!res.ok) {
+                postError(cb, res.error);
+                return;
+            }
+            try {
+                String trimmed = res.body != null ? res.body.trim() : "[]";
+                if (trimmed.startsWith("{")) {
+                    JSONObject obj = new JSONObject(trimmed);
+                    if (obj.has("error")) {
+                        postError(cb, obj.optString("error"));
+                        return;
+                    }
+                }
+                JSONArray arr = new JSONArray(trimmed);
+                postSuccess(cb, arr);
+            } catch (Exception e) {
+                postError(cb, "No se pudo interpretar la lista del servidor.");
+            }
+        });
+    }
+
+    private static class HttpResult {
+        boolean ok;
+        String body;
+        String error;
+    }
+
+    private HttpResult executeHttp(String method, String path, JSONObject body) {
+        HttpResult out = new HttpResult();
+        HttpURLConnection conn = null;
+        try {
+            String fullUrl = session.getBaseUrl() + path;
+            URL url = new URL(fullUrl);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod(method);
+            conn.setConnectTimeout(9000);
+            conn.setReadTimeout(12000);
+            conn.setRequestProperty("Accept", "application/json");
+            if (body != null) {
+                conn.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+                conn.setDoOutput(true);
+                byte[] bytes = body.toString().getBytes(StandardCharsets.UTF_8);
+                try (OutputStream os = conn.getOutputStream()) {
+                    os.write(bytes);
+                }
+            }
+
+            int code = conn.getResponseCode();
+            InputStream stream = code >= 200 && code < 300 ? conn.getInputStream() : conn.getErrorStream();
+            String raw = readAll(stream);
+            if (code >= 200 && code < 300) {
+                out.ok = true;
+                out.body = raw;
+            } else {
+                out.ok = false;
+                out.error = extractErrorMessage(raw, code);
+            }
+        } catch (Exception e) {
+            out.ok = false;
+            out.error = "No pudimos conectarnos con el servidor (" + session.getBaseUrl() + "). Verificá que el backend esté encendido.";
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+        return out;
+    }
+
+    private String readAll(InputStream is) {
+        if (is == null) return "";
+        try (BufferedReader br = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = br.readLine()) != null) {
+                sb.append(line);
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private String extractErrorMessage(String raw, int code) {
+        if (raw != null && !raw.trim().isEmpty()) {
+            try {
+                JSONObject obj = new JSONObject(raw);
+                if (obj.has("error") && !obj.isNull("error")) {
+                    return obj.optString("error");
+                }
+                if (obj.has("message") && !obj.isNull("message")) {
+                    return obj.optString("message");
+                }
+            } catch (Exception ignored) {}
+        }
+        return "Error del servidor (HTTP " + code + ")";
+    }
+
+    private <T> void postSuccess(Callback<T> cb, T data) {
+        if (cb != null) mainHandler.post(() -> cb.onSuccess(data));
+    }
+
+    private <T> void postError(Callback<T> cb, String message) {
+        if (cb != null) mainHandler.post(() -> cb.onError(message));
+    }
+
+    private String encode(String s) {
+        try {
+            return URLEncoder.encode(s, "UTF-8");
+        } catch (Exception e) {
+            return s;
+        }
+    }
+}

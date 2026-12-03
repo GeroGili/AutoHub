@@ -1,0 +1,175 @@
+package com.autohub.mobile.ui.main;
+
+import android.content.Intent;
+import android.os.Bundle;
+import android.widget.TextView;
+
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.fragment.app.Fragment;
+
+import com.autohub.mobile.R;
+import com.autohub.mobile.data.SessionManager;
+import com.autohub.mobile.data.UiFormatters;
+import com.autohub.mobile.model.User;
+import com.autohub.mobile.ui.asistencia.AsistenciaDispatchFragment;
+import com.autohub.mobile.ui.auth.AuthActivity;
+import com.autohub.mobile.ui.common.ComparativaBottomSheet;
+import com.autohub.mobile.ui.common.PerfilBottomSheet;
+import com.autohub.mobile.ui.common.Refreshable;
+import com.autohub.mobile.ui.mecanico.MecanicoRampaFragment;
+import com.autohub.mobile.ui.propietario.PropietarioGarageFragment;
+import com.autohub.mobile.ui.propietario.PropietarioPresupuestosFragment;
+import com.autohub.mobile.ui.propietario.PropietarioSosFragment;
+import com.autohub.mobile.ui.propietario.PropietarioTalleresFragment;
+import com.autohub.mobile.ui.superadmin.SuperAdminResenasFragment;
+import com.autohub.mobile.ui.superadmin.SuperAdminResumenFragment;
+import com.autohub.mobile.ui.superadmin.SuperAdminTalleresFragment;
+import com.autohub.mobile.ui.taller.AdminEquipoFragment;
+import com.autohub.mobile.ui.taller.AdminInventarioFragment;
+import com.autohub.mobile.ui.taller.AdminOrdenesFragment;
+import com.autohub.mobile.ui.taller.AdminPresupuestosFragment;
+import com.google.android.material.bottomnavigation.BottomNavigationView;
+
+public class MainActivity extends AppCompatActivity {
+    private SessionManager session;
+    private User user;
+    private BottomNavigationView bottomNav;
+    private TextView tvRoleSubtitle;
+    private TextView btnProfile;
+    private Fragment currentFragment;
+    private Integer pendingSosVehiculoId;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        session = new SessionManager(this);
+        user = session.getUser();
+        if (user == null) {
+            goToAuth();
+            return;
+        }
+
+        setContentView(R.layout.activity_main);
+        tvRoleSubtitle = findViewById(R.id.tvTopRoleSubtitle);
+        btnProfile = findViewById(R.id.btnTopProfile);
+        bottomNav = findViewById(R.id.bottomNav);
+
+        updateHeaderUser();
+
+        findViewById(R.id.btnTopRefresh).setOnClickListener(v -> {
+            if (currentFragment instanceof Refreshable) {
+                ((Refreshable) currentFragment).refreshData();
+            }
+        });
+
+        findViewById(R.id.btnTopComparativa).setOnClickListener(v ->
+                new ComparativaBottomSheet().show(getSupportFragmentManager(), "comparativa"));
+
+        btnProfile.setOnClickListener(v -> {
+            PerfilBottomSheet sheet = new PerfilBottomSheet();
+            sheet.setListener(new PerfilBottomSheet.Listener() {
+                @Override
+                public void onUserUpdated(User updated) {
+                    user = updated;
+                    updateHeaderUser();
+                }
+
+                @Override
+                public void onLogoutRequested() {
+                    session.clearSession();
+                    goToAuth();
+                }
+            });
+            sheet.show(getSupportFragmentManager(), "perfil");
+        });
+
+        setupNavigationForRole();
+    }
+
+    private void updateHeaderUser() {
+        tvRoleSubtitle.setText(UiFormatters.roleLabel(user.rol) + " • " + user.nombreCompleto);
+        btnProfile.setText(UiFormatters.initials(user.nombreCompleto));
+    }
+
+    private void setupNavigationForRole() {
+        String role = user.normalizedRole();
+        bottomNav.getMenu().clear();
+
+        if ("admin_taller".equals(role)) {
+            bottomNav.inflateMenu(R.menu.menu_admin_taller);
+            bottomNav.setOnItemSelectedListener(item -> {
+                int id = item.getItemId();
+                if (id == R.id.nav_taller_ordenes) showFragment(new AdminOrdenesFragment());
+                else if (id == R.id.nav_taller_cotizar) showFragment(new AdminPresupuestosFragment());
+                else if (id == R.id.nav_taller_inventario) showFragment(AdminInventarioFragment.newInstance(false));
+                else if (id == R.id.nav_taller_equipo) showFragment(new AdminEquipoFragment());
+                return true;
+            });
+            bottomNav.setSelectedItemId(R.id.nav_taller_ordenes);
+        } else if ("mecanico".equals(role)) {
+            bottomNav.inflateMenu(R.menu.menu_mecanico);
+            bottomNav.setOnItemSelectedListener(item -> {
+                int id = item.getItemId();
+                if (id == R.id.nav_mec_rampa) showFragment(new MecanicoRampaFragment());
+                else if (id == R.id.nav_mec_inventario) showFragment(AdminInventarioFragment.newInstance(true));
+                return true;
+            });
+            bottomNav.setSelectedItemId(R.id.nav_mec_rampa);
+        } else if ("asistencia".equals(role)) {
+            bottomNav.inflateMenu(R.menu.menu_asistencia);
+            bottomNav.setOnItemSelectedListener(item -> {
+                int id = item.getItemId();
+                if (id == R.id.nav_asis_despacho) showFragment(AsistenciaDispatchFragment.newInstance(false));
+                else if (id == R.id.nav_asis_historial) showFragment(AsistenciaDispatchFragment.newInstance(true));
+                return true;
+            });
+            bottomNav.setSelectedItemId(R.id.nav_asis_despacho);
+        } else if ("super_admin".equals(role)) {
+            bottomNav.inflateMenu(R.menu.menu_super_admin);
+            bottomNav.setOnItemSelectedListener(item -> {
+                int id = item.getItemId();
+                if (id == R.id.nav_sa_resumen) showFragment(new SuperAdminResumenFragment());
+                else if (id == R.id.nav_sa_talleres) showFragment(new SuperAdminTalleresFragment());
+                else if (id == R.id.nav_sa_resenas) showFragment(new SuperAdminResenasFragment());
+                return true;
+            });
+            bottomNav.setSelectedItemId(R.id.nav_sa_resumen);
+        } else {
+            bottomNav.inflateMenu(R.menu.menu_propietario);
+            bottomNav.setOnItemSelectedListener(item -> {
+                int id = item.getItemId();
+                if (id == R.id.nav_prop_garage) showFragment(new PropietarioGarageFragment());
+                else if (id == R.id.nav_prop_presupuestos) showFragment(new PropietarioPresupuestosFragment());
+                else if (id == R.id.nav_prop_talleres) showFragment(new PropietarioTalleresFragment());
+                else if (id == R.id.nav_prop_sos) {
+                    PropietarioSosFragment f = new PropietarioSosFragment();
+                    if (pendingSosVehiculoId != null) {
+                        f.setPreselectedVehiculoId(pendingSosVehiculoId);
+                        pendingSosVehiculoId = null;
+                    }
+                    showFragment(f);
+                }
+                return true;
+            });
+            bottomNav.setSelectedItemId(R.id.nav_prop_garage);
+        }
+    }
+
+    public void openPropietarioSosTab(int vehiculoId) {
+        this.pendingSosVehiculoId = vehiculoId;
+        bottomNav.setSelectedItemId(R.id.nav_prop_sos);
+    }
+
+    private void showFragment(Fragment fragment) {
+        this.currentFragment = fragment;
+        getSupportFragmentManager()
+                .beginTransaction()
+                .replace(R.id.fragmentContainer, fragment)
+                .commit();
+    }
+
+    private void goToAuth() {
+        startActivity(new Intent(this, AuthActivity.class));
+        finish();
+    }
+}

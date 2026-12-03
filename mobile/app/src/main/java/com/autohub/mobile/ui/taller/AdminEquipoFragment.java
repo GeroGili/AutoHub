@@ -1,0 +1,276 @@
+package com.autohub.mobile.ui.taller;
+
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
+import androidx.fragment.app.Fragment;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+
+import com.autohub.mobile.R;
+import com.autohub.mobile.data.ApiClient;
+import com.autohub.mobile.data.UiFormatters;
+import com.autohub.mobile.model.User;
+import com.autohub.mobile.model.Vehiculo;
+import com.autohub.mobile.ui.common.HistorialBottomSheet;
+import com.autohub.mobile.ui.common.Refreshable;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class AdminEquipoFragment extends Fragment implements Refreshable {
+    private ApiClient api;
+    private User user;
+    private int tallerId;
+    private SwipeRefreshLayout swipe;
+    private LinearLayout container;
+
+    private List<User> mecanicos = new ArrayList<>();
+    private List<Vehiculo> vehiculos = new ArrayList<>();
+
+    @Nullable
+    @Override
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
+        return inflater.inflate(R.layout.fragment_list_with_header, container, false);
+    }
+
+    @Override
+    public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+        api = new ApiClient(requireContext());
+        user = api.getSession().getUser();
+        tallerId = (user != null && user.tallerId != null) ? user.tallerId : 1;
+
+        swipe = view.findViewById(R.id.swipeListRoot);
+        container = view.findViewById(R.id.containerListCards);
+        ((TextView) view.findViewById(R.id.tvListHeaderTitle)).setText("Equipo y vehículos");
+        ((TextView) view.findViewById(R.id.tvListHeaderSubtitle)).setText("Alta de mecánicos del taller y consulta de historiales.");
+
+        LinearLayout actions = view.findViewById(R.id.layoutHeaderActions);
+        actions.setVisibility(View.VISIBLE);
+        MaterialButton btnAddMec = new MaterialButton(requireContext());
+        btnAddMec.setText("+ Alta mecánico");
+        btnAddMec.setTextSize(12f);
+        btnAddMec.setOnClickListener(v -> showNewMecanicoDialog());
+        actions.addView(btnAddMec);
+
+        swipe.setOnRefreshListener(this::refreshData);
+        refreshData();
+    }
+
+    @Override
+    public void refreshData() {
+        if (!isAdded()) return;
+        swipe.setRefreshing(true);
+
+        api.getUsers("mecanico", tallerId, new ApiClient.Callback<JSONArray>() {
+            @Override
+            public void onSuccess(JSONArray data) {
+                if (!isAdded()) return;
+                swipe.setRefreshing(false);
+                mecanicos.clear();
+                for (int i = 0; i < data.length(); i++) {
+                    User u = User.fromJson(data.optJSONObject(i));
+                    if (u != null) mecanicos.add(u);
+                }
+                render();
+            }
+
+            @Override
+            public void onError(String message) {
+                if (!isAdded()) return;
+                swipe.setRefreshing(false);
+            }
+        });
+
+        api.getVehiculos(null, new ApiClient.Callback<JSONArray>() {
+            @Override
+            public void onSuccess(JSONArray data) {
+                if (!isAdded()) return;
+                vehiculos = Vehiculo.listFromJson(data);
+                render();
+            }
+
+            @Override public void onError(String message) {}
+        });
+    }
+
+    private void render() {
+        container.removeAllViews();
+        float d = getResources().getDisplayMetrics().density;
+        int pad = (int) (14 * d);
+        int gap = (int) (10 * d);
+
+        TextView secMec = new TextView(requireContext());
+        secMec.setText("Mecánicos del taller (" + mecanicos.size() + ")");
+        secMec.setTextSize(14f);
+        secMec.setTypeface(null, android.graphics.Typeface.BOLD);
+        secMec.setTextColor(ContextCompat.getColor(requireContext(), R.color.ink_primary));
+        secMec.setPadding(0, 4, 0, (int) (8 * d));
+        container.addView(secMec);
+
+        for (User m : mecanicos) {
+            MaterialCardView card = new MaterialCardView(requireContext());
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.bottomMargin = gap;
+            card.setLayoutParams(lp);
+            card.setRadius(14 * d);
+            card.setStrokeWidth((int) d);
+            card.setStrokeColor(ContextCompat.getColor(requireContext(), R.color.border_slate));
+            card.setCardBackgroundColor(ContextCompat.getColor(requireContext(), R.color.surface_card));
+
+            LinearLayout col = new LinearLayout(requireContext());
+            col.setOrientation(LinearLayout.VERTICAL);
+            col.setPadding(pad, pad, pad, pad);
+
+            TextView tvName = new TextView(requireContext());
+            tvName.setText(m.nombreCompleto + " (@" + m.username + ")");
+            tvName.setTextSize(14f);
+            tvName.setTypeface(null, android.graphics.Typeface.BOLD);
+            tvName.setTextColor(ContextCompat.getColor(requireContext(), R.color.ink_primary));
+            col.addView(tvName);
+
+            TextView tvInfo = new TextView(requireContext());
+            tvInfo.setText(m.email + (m.telefono != null && !m.telefono.isEmpty() ? " • " + m.telefono : ""));
+            tvInfo.setTextSize(12f);
+            tvInfo.setTextColor(ContextCompat.getColor(requireContext(), R.color.ink_secondary));
+            col.addView(tvInfo);
+
+            card.addView(col);
+            container.addView(card);
+        }
+
+        TextView secVeh = new TextView(requireContext());
+        secVeh.setText("Vehículos registrados (" + vehiculos.size() + ")");
+        secVeh.setTextSize(14f);
+        secVeh.setTypeface(null, android.graphics.Typeface.BOLD);
+        secVeh.setTextColor(ContextCompat.getColor(requireContext(), R.color.ink_primary));
+        secVeh.setPadding(0, (int) (12 * d), 0, (int) (8 * d));
+        container.addView(secVeh);
+
+        for (Vehiculo v : vehiculos) {
+            MaterialCardView card = new MaterialCardView(requireContext());
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.bottomMargin = gap;
+            card.setLayoutParams(lp);
+            card.setRadius(14 * d);
+            card.setStrokeWidth((int) d);
+            card.setStrokeColor(ContextCompat.getColor(requireContext(), R.color.border_slate));
+            card.setCardBackgroundColor(ContextCompat.getColor(requireContext(), R.color.surface_card));
+
+            LinearLayout row = new LinearLayout(requireContext());
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            row.setPadding(pad, pad, pad, pad);
+
+            LinearLayout left = new LinearLayout(requireContext());
+            left.setOrientation(LinearLayout.VERTICAL);
+            left.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView tvTitle = new TextView(requireContext());
+            tvTitle.setText(v.getTitulo() + " (" + v.patente + ")");
+            tvTitle.setTextSize(14f);
+            tvTitle.setTypeface(null, android.graphics.Typeface.BOLD);
+            tvTitle.setTextColor(ContextCompat.getColor(requireContext(), R.color.ink_primary));
+
+            TextView tvSub = new TextView(requireContext());
+            tvSub.setText(v.propietarioNombre + " • " + UiFormatters.formatKm(v.kilometraje));
+            tvSub.setTextSize(12f);
+            tvSub.setTextColor(ContextCompat.getColor(requireContext(), R.color.ink_secondary));
+
+            left.addView(tvTitle);
+            left.addView(tvSub);
+
+            MaterialButton btnHist = new MaterialButton(requireContext(), null,
+                    com.google.android.material.R.attr.materialButtonOutlinedStyle);
+            btnHist.setText("Historial");
+            btnHist.setTextSize(11f);
+            btnHist.setOnClickListener(view ->
+                    HistorialBottomSheet.newInstance(v.id).show(getParentFragmentManager(), "hist"));
+
+            row.addView(left);
+            row.addView(btnHist);
+            card.addView(row);
+            container.addView(card);
+        }
+    }
+
+    private void showNewMecanicoDialog() {
+        float d = getResources().getDisplayMetrics().density;
+        LinearLayout form = new LinearLayout(requireContext());
+        form.setOrientation(LinearLayout.VERTICAL);
+        form.setPadding((int) (20 * d), (int) (8 * d), (int) (20 * d), (int) (8 * d));
+
+        EditText etNombre = new EditText(requireContext());
+        etNombre.setHint("Nombre completo");
+        EditText etUser = new EditText(requireContext());
+        etUser.setHint("Usuario");
+        EditText etEmail = new EditText(requireContext());
+        etEmail.setHint("Email");
+        etEmail.setInputType(InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        EditText etTel = new EditText(requireContext());
+        etTel.setHint("Teléfono");
+        etTel.setInputType(InputType.TYPE_CLASS_PHONE);
+        EditText etPass = new EditText(requireContext());
+        etPass.setHint("Contraseña (mín. 6 caracteres)");
+        etPass.setText("autohub123");
+
+        form.addView(etNombre);
+        form.addView(etUser);
+        form.addView(etEmail);
+        form.addView(etTel);
+        form.addView(etPass);
+
+        android.widget.ScrollView sv = new android.widget.ScrollView(requireContext());
+        sv.addView(form);
+
+        new MaterialAlertDialogBuilder(requireContext())
+                .setTitle("Alta de mecánico")
+                .setView(sv)
+                .setNegativeButton("Cancelar", null)
+                .setPositiveButton("Registrar mecánico", (dlg, w) -> {
+                    JSONObject body = new JSONObject();
+                    try {
+                        body.put("admin_user_id", user != null ? user.id : 2);
+                        body.put("nombre_completo", etNombre.getText().toString().trim());
+                        body.put("username", etUser.getText().toString().trim());
+                        body.put("email", etEmail.getText().toString().trim());
+                        body.put("telefono", etTel.getText().toString().trim());
+                        body.put("password", etPass.getText().toString());
+                    } catch (Exception ignored) {}
+
+                    api.addMecanico(body, new ApiClient.Callback<JSONObject>() {
+                        @Override
+                        public void onSuccess(JSONObject data) {
+                            if (!isAdded()) return;
+                            Toast.makeText(requireContext(), data.optString("message", "Mecánico registrado"), Toast.LENGTH_SHORT).show();
+                            refreshData();
+                        }
+
+                        @Override
+                        public void onError(String message) {
+                            if (!isAdded()) return;
+                            Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show();
+                        }
+                    });
+                })
+                .show();
+    }
+}
