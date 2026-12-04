@@ -19,6 +19,8 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import com.autohub.mobile.R;
 import com.autohub.mobile.data.ApiClient;
 import com.autohub.mobile.data.UiFormatters;
+import com.autohub.mobile.model.OrdenTrabajo;
+import com.autohub.mobile.model.Presupuesto;
 import com.autohub.mobile.model.User;
 import com.autohub.mobile.model.Vehiculo;
 import com.autohub.mobile.ui.common.HistorialBottomSheet;
@@ -31,7 +33,9 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 public class AdminEquipoFragment extends Fragment implements Refreshable {
     private ApiClient api;
@@ -42,6 +46,7 @@ public class AdminEquipoFragment extends Fragment implements Refreshable {
 
     private List<User> mecanicos = new ArrayList<>();
     private List<Vehiculo> vehiculos = new ArrayList<>();
+    private final Set<Integer> linkedVehiculoIds = new HashSet<>();
 
     @Nullable
     @Override
@@ -108,6 +113,50 @@ public class AdminEquipoFragment extends Fragment implements Refreshable {
 
             @Override public void onError(String message) {}
         });
+
+        linkedVehiculoIds.clear();
+        api.getOrdenes(tallerId, null, new ApiClient.Callback<JSONArray>() {
+            @Override
+            public void onSuccess(JSONArray data) {
+                if (!isAdded()) return;
+                for (OrdenTrabajo o : OrdenTrabajo.listFromJson(data)) {
+                    if (o.vehiculoId > 0) linkedVehiculoIds.add(o.vehiculoId);
+                }
+                render();
+            }
+
+            @Override public void onError(String message) {}
+        });
+
+        api.getPresupuestos(tallerId, null, new ApiClient.Callback<JSONArray>() {
+            @Override
+            public void onSuccess(JSONArray data) {
+                if (!isAdded()) return;
+                for (Presupuesto p : Presupuesto.listFromJson(data)) {
+                    if (p.vehiculoId > 0) linkedVehiculoIds.add(p.vehiculoId);
+                }
+                render();
+            }
+
+            @Override public void onError(String message) {}
+        });
+
+        api.getMantenimientos(null, new ApiClient.Callback<JSONArray>() {
+            @Override
+            public void onSuccess(JSONArray data) {
+                if (!isAdded()) return;
+                for (int i = 0; i < data.length(); i++) {
+                    JSONObject m = data.optJSONObject(i);
+                    if (m != null && !m.isNull("taller_id") && m.optInt("taller_id", 0) == tallerId) {
+                        int vId = m.optInt("vehiculo_id", 0);
+                        if (vId > 0) linkedVehiculoIds.add(vId);
+                    }
+                }
+                render();
+            }
+
+            @Override public void onError(String message) {}
+        });
     }
 
     private void render() {
@@ -156,15 +205,31 @@ public class AdminEquipoFragment extends Fragment implements Refreshable {
             container.addView(card);
         }
 
+        List<Vehiculo> vehiculosDelTaller = new ArrayList<>();
+        for (Vehiculo v : vehiculos) {
+            if (linkedVehiculoIds.contains(v.id)) {
+                vehiculosDelTaller.add(v);
+            }
+        }
+
         TextView secVeh = new TextView(requireContext());
-        secVeh.setText("Vehículos registrados (" + vehiculos.size() + ")");
+        secVeh.setText("Vehículos atendidos o con historial en el taller (" + vehiculosDelTaller.size() + ")");
         secVeh.setTextSize(14f);
         secVeh.setTypeface(null, android.graphics.Typeface.BOLD);
         secVeh.setTextColor(ContextCompat.getColor(requireContext(), R.color.ink_primary));
         secVeh.setPadding(0, (int) (12 * d), 0, (int) (8 * d));
         container.addView(secVeh);
 
-        for (Vehiculo v : vehiculos) {
+        if (vehiculosDelTaller.isEmpty()) {
+            TextView emptyVeh = new TextView(requireContext());
+            emptyVeh.setText("Todavía no hay vehículos con presupuestos, órdenes o services en este taller.");
+            emptyVeh.setTextSize(12f);
+            emptyVeh.setTextColor(ContextCompat.getColor(requireContext(), R.color.ink_muted));
+            emptyVeh.setPadding(0, (int) (4 * d), 0, (int) (12 * d));
+            container.addView(emptyVeh);
+        }
+
+        for (Vehiculo v : vehiculosDelTaller) {
             MaterialCardView card = new MaterialCardView(requireContext());
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);

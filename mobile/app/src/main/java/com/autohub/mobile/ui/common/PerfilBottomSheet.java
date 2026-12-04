@@ -1,10 +1,12 @@
 package com.autohub.mobile.ui.common;
 
+import android.app.Dialog;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -18,6 +20,8 @@ import com.autohub.mobile.data.ApiClient;
 import com.autohub.mobile.data.SessionManager;
 import com.autohub.mobile.data.UiFormatters;
 import com.autohub.mobile.model.User;
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 import com.google.android.material.textfield.TextInputEditText;
 
@@ -36,6 +40,22 @@ public class PerfilBottomSheet extends BottomSheetDialogFragment {
 
     public void setListener(Listener listener) {
         this.listener = listener;
+    }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        setCancelable(true);
+        Dialog d = getDialog();
+        if (d instanceof BottomSheetDialog) {
+            d.setCanceledOnTouchOutside(true);
+            FrameLayout bs = d.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (bs != null) {
+                BottomSheetBehavior<FrameLayout> behavior = BottomSheetBehavior.from(bs);
+                behavior.setSkipCollapsed(true);
+                behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+            }
+        }
     }
 
     @Nullable

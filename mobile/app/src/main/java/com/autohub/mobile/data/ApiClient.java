@@ -152,6 +152,11 @@ public class ApiClient {
         requestObject("GET", "/historial/" + vehiculoId, null, cb);
     }
 
+    public void getMantenimientos(Integer vehiculoId, Callback<JSONArray> cb) {
+        String path = vehiculoId != null ? "/mantenimientos?vehiculo_id=" + vehiculoId : "/mantenimientos";
+        requestArray("GET", path, null, cb);
+    }
+
     public void addMantenimiento(JSONObject body, Callback<JSONObject> cb) {
         requestObject("POST", "/mantenimientos", body, cb);
     }

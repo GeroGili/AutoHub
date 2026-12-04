@@ -10,6 +10,7 @@ import android.widget.Button;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.autohub.mobile.R;
@@ -87,6 +88,12 @@ public class SosTrackingActivity extends AppCompatActivity {
         btnMaps = findViewById(R.id.btnTrackMaps);
 
         findViewById(R.id.btnTrackClose).setOnClickListener(view -> finish());
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                finish();
+            }
+        });
 
         WebSettings ws = webMap.getSettings();
         ws.setJavaScriptEnabled(true);
@@ -156,6 +163,7 @@ public class SosTrackingActivity extends AppCompatActivity {
         double origLat = asistencia.origenLatitud != null ? asistencia.origenLatitud : destLat - 0.014;
         double origLng = asistencia.origenLongitud != null ? asistencia.origenLongitud : destLng - 0.012;
 
+        String mapboxToken = "pk.eyJ1IjoiZ2Vyb2dpbGliZXJ0aSIsImEiOiJjbXgweHJlbDQwMGpwMnpvcXA1YTZpZXp2In0.Zmi6nwaJTPdv5fSceXGPPw";
         String html = "<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
                 + "<link rel='stylesheet' href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'/>"
                 + "<script src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'></script>"
@@ -164,7 +172,7 @@ public class SosTrackingActivity extends AppCompatActivity {
                 + "var dest=[" + destLat + "," + destLng + "];"
                 + "var orig=[" + origLat + "," + origLng + "];"
                 + "var map=L.map('map').setView(dest,14);"
-                + "L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19,attribution:'© CARTO © OpenStreetMap'}).addTo(map);"
+                + "L.tileLayer('https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/512/{z}/{x}/{y}@2x?access_token=" + mapboxToken + "',{tileSize:512,zoomOffset:-1,maxZoom:19,attribution:'© Mapbox © OpenStreetMap'}).addTo(map);"
                 + "var destIcon=L.divIcon({html:'<div style=\"background:#dc2626;color:#fff;border:3px solid #fff;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:10px;box-shadow:0 3px 10px rgba(0,0,0,.35);\">SOS</div>',className:'',iconSize:[32,32],iconAnchor:[16,16]});"
                 + "var movIcon=L.divIcon({html:'<div style=\"background:#0f172a;color:#fbbf24;border:3px solid #fff;border-radius:10px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,.4);\">M</div>',className:'',iconSize:[32,32],iconAnchor:[16,16]});"
                 + "L.marker(dest,{icon:destIcon}).addTo(map).bindPopup('Tu ubicación SOS');"
@@ -172,7 +180,7 @@ public class SosTrackingActivity extends AppCompatActivity {
                 + "var routePts=[orig,dest];"
                 + "var routeLine=L.polyline(routePts,{color:'#2563eb',weight:4,opacity:0.85,dashArray:'8,6'}).addTo(map);"
                 + "map.fitBounds([orig,dest],{padding:[45,45],maxZoom:15});"
-                + "fetch('https://router.project-osrm.org/route/v1/driving/'+orig[1]+','+orig[0]+';'+dest[1]+','+dest[0]+'?overview=full&geometries=geojson')"
+                + "fetch('https://api.mapbox.com/directions/v5/mapbox/driving/'+orig[1]+','+orig[0]+';'+dest[1]+','+dest[0]+'?geometries=geojson&overview=full&access_token=" + mapboxToken + "')"
                 + ".then(function(r){return r.json();})"
                 + ".then(function(d){"
                 + "  var coords=d&&d.routes&&d.routes[0]&&d.routes[0].geometry&&d.routes[0].geometry.coordinates;"

@@ -1,9 +1,11 @@
 package com.autohub.mobile.ui.common;
 
+import android.app.Dialog;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -12,6 +14,8 @@ import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
 import com.autohub.mobile.R;
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 import com.google.android.material.card.MaterialCardView;
 
@@ -25,6 +29,22 @@ public class ComparativaBottomSheet extends BottomSheetDialogFragment {
             {"Alertas Predictivas por Kilometraje", "Calcula automáticamente cuándo corresponde el próximo service según el odómetro.", "Drivvo: Sí • ACA: No • TallerApp: No"},
             {"Calificaciones Auditadas", "Red de confianza moderada por Super Admin para talleres y grúas.", "Drivvo: No • ACA: No • TallerApp: No"}
     };
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        setCancelable(true);
+        Dialog d = getDialog();
+        if (d instanceof BottomSheetDialog) {
+            d.setCanceledOnTouchOutside(true);
+            FrameLayout bs = d.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (bs != null) {
+                BottomSheetBehavior<FrameLayout> behavior = BottomSheetBehavior.from(bs);
+                behavior.setSkipCollapsed(true);
+                behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+            }
+        }
+    }
 
     @Nullable
     @Override

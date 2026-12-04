@@ -1,13 +1,20 @@
 package com.autohub.mobile.ui.main;
 
 import android.content.Intent;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.View;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.fragment.app.Fragment;
 
 import com.autohub.mobile.R;
@@ -49,6 +56,8 @@ public class MainActivity extends AppCompatActivity {
     private TextView btnProfile;
     private Fragment currentFragment;
     private Integer pendingSosVehiculoId;
+    private int homeTabId = R.id.nav_prop_garage;
+    private long lastBackPressMs = 0L;
 
     private final Handler badgeHandler = new Handler(Looper.getMainLooper());
     private final Runnable badgePoll = new Runnable() {
@@ -71,9 +80,34 @@ public class MainActivity extends AppCompatActivity {
         }
 
         setContentView(R.layout.activity_main);
+        View rootLayout = findViewById(R.id.mainRootLayout);
+        View bottomDivider = findViewById(R.id.bottomNavDivider);
         tvRoleSubtitle = findViewById(R.id.tvTopRoleSubtitle);
         btnProfile = findViewById(R.id.btnTopProfile);
         bottomNav = findViewById(R.id.bottomNav);
+
+        ViewCompat.setOnApplyWindowInsetsListener(rootLayout, (v, windowInsets) -> {
+            Insets sysBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
+            Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
+            boolean imeVisible = windowInsets.isVisible(WindowInsetsCompat.Type.ime());
+
+            int bottomPad = imeVisible ? Math.max(sysBars.bottom, ime.bottom) : sysBars.bottom;
+            v.setPadding(sysBars.left, sysBars.top, sysBars.right, bottomPad);
+
+            bottomNav.setVisibility(imeVisible ? View.GONE : View.VISIBLE);
+            bottomDivider.setVisibility(imeVisible ? View.GONE : View.VISIBLE);
+
+            if (imeVisible) {
+                View focused = getCurrentFocus();
+                if (focused != null) {
+                    focused.postDelayed(() -> {
+                        Rect r = new Rect(0, 0, focused.getWidth(), focused.getHeight());
+                        focused.requestRectangleOnScreen(r, false);
+                    }, 80);
+                }
+            }
+            return WindowInsetsCompat.CONSUMED;
+        });
 
         updateHeaderUser();
 
@@ -106,6 +140,23 @@ public class MainActivity extends AppCompatActivity {
 
         setupNavigationForRole();
         refreshSosBadge();
+
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (bottomNav != null && bottomNav.getSelectedItemId() != homeTabId) {
+                    bottomNav.setSelectedItemId(homeTabId);
+                    return;
+                }
+                long now = System.currentTimeMillis();
+                if (now - lastBackPressMs < 2000L) {
+                    finish();
+                } else {
+                    lastBackPressMs = now;
+                    Toast.makeText(MainActivity.this, "Tocá atrás de nuevo para salir", Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
     }
 
     @Override
@@ -164,6 +215,7 @@ public class MainActivity extends AppCompatActivity {
         bottomNav.getMenu().clear();
 
         if ("admin_taller".equals(role)) {
+            homeTabId = R.id.nav_taller_ordenes;
             bottomNav.inflateMenu(R.menu.menu_admin_taller);
             bottomNav.setOnItemSelectedListener(item -> {
                 int id = item.getItemId();
@@ -175,6 +227,7 @@ public class MainActivity extends AppCompatActivity {
             });
             bottomNav.setSelectedItemId(R.id.nav_taller_ordenes);
         } else if ("mecanico".equals(role)) {
+            homeTabId = R.id.nav_mec_rampa;
             bottomNav.inflateMenu(R.menu.menu_mecanico);
             bottomNav.setOnItemSelectedListener(item -> {
                 int id = item.getItemId();
@@ -184,6 +237,7 @@ public class MainActivity extends AppCompatActivity {
             });
             bottomNav.setSelectedItemId(R.id.nav_mec_rampa);
         } else if ("asistencia".equals(role)) {
+            homeTabId = R.id.nav_asis_despacho;
             bottomNav.inflateMenu(R.menu.menu_asistencia);
             bottomNav.setOnItemSelectedListener(item -> {
                 int id = item.getItemId();
@@ -193,6 +247,7 @@ public class MainActivity extends AppCompatActivity {
             });
             bottomNav.setSelectedItemId(R.id.nav_asis_despacho);
         } else if ("super_admin".equals(role)) {
+            homeTabId = R.id.nav_sa_resumen;
             bottomNav.inflateMenu(R.menu.menu_super_admin);
             bottomNav.setOnItemSelectedListener(item -> {
                 int id = item.getItemId();
@@ -203,6 +258,7 @@ public class MainActivity extends AppCompatActivity {
             });
             bottomNav.setSelectedItemId(R.id.nav_sa_resumen);
         } else {
+            homeTabId = R.id.nav_prop_garage;
             bottomNav.inflateMenu(R.menu.menu_propietario);
             bottomNav.setOnItemSelectedListener(item -> {
                 int id = item.getItemId();

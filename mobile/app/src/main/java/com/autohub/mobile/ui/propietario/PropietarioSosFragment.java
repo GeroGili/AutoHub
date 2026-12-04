@@ -4,6 +4,7 @@ import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Rect;
 import android.location.Address;
 import android.location.Geocoder;
 import android.location.Location;
@@ -26,6 +27,7 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
+import androidx.core.widget.NestedScrollView;
 import androidx.fragment.app.Fragment;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
@@ -103,6 +105,7 @@ public class PropietarioSosFragment extends Fragment implements Refreshable {
         user = api.getSession().getUser();
 
         swipe = view.findViewById(R.id.swipeSos);
+        NestedScrollView scrollSos = view.findViewById(R.id.scrollSos);
         spVehiculo = view.findViewById(R.id.spSosVehiculo);
         chipGroupTipo = view.findViewById(R.id.chipGroupSosTipo);
         etDireccion = view.findViewById(R.id.etSosDireccion);
@@ -111,6 +114,10 @@ public class PropietarioSosFragment extends Fragment implements Refreshable {
         btnDetectGps = view.findViewById(R.id.btnSosDetectGps);
         btnEnviar = view.findViewById(R.id.btnEnviarSos);
         containerHistorial = view.findViewById(R.id.containerSosHistorial);
+
+        attachScrollOnFocus(scrollSos, etDireccion);
+        attachScrollOnFocus(scrollSos, etTelefono);
+        attachScrollOnFocus(scrollSos, etDescripcion);
 
         if (user != null && user.telefono != null && !user.telefono.isEmpty()) {
             etTelefono.setText(user.telefono);
@@ -132,6 +139,19 @@ public class PropietarioSosFragment extends Fragment implements Refreshable {
         swipe.setOnRefreshListener(this::refreshData);
 
         refreshData();
+    }
+
+    private void attachScrollOnFocus(NestedScrollView scroll, View field) {
+        if (scroll == null || field == null) return;
+        Runnable scrollToField = () -> scroll.postDelayed(() -> {
+            if (!isAdded()) return;
+            Rect rect = new Rect(0, 0, field.getWidth(), field.getHeight() + 120);
+            field.requestRectangleOnScreen(rect, false);
+        }, 260);
+        field.setOnFocusChangeListener((v, hasFocus) -> {
+            if (hasFocus) scrollToField.run();
+        });
+        field.setOnClickListener(v -> scrollToField.run());
     }
 
     @Override

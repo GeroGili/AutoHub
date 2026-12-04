@@ -201,13 +201,28 @@ public class PropietarioDialogs {
         List<String> tLabels = new ArrayList<>();
         if (talleres != null && !talleres.isEmpty()) {
             for (Taller t : talleres) tLabels.add(t.nombre);
-        } else {
-            tLabels.add("Taller Oficial");
         }
+        tLabels.add("Otro taller (ingresar nombre)");
         spTaller.setAdapter(new ArrayAdapter<>(ctx, android.R.layout.simple_spinner_dropdown_item, tLabels));
         form.addView(spTaller);
 
-        EditText etDesc = addField(ctx, form, "Notas u observaciones (opcional)");
+        EditText etCustomTaller = addField(ctx, form, "Nombre del taller (si elegiste Otro)");
+        boolean onlyOther = talleres == null || talleres.isEmpty();
+        etCustomTaller.setVisibility(onlyOther ? View.VISIBLE : View.GONE);
+        int otroPos = tLabels.size() - 1;
+        spTaller.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
+                etCustomTaller.setVisibility(pos == otroPos ? View.VISIBLE : View.GONE);
+            }
+
+            @Override public void onNothingSelected(AdapterView<?> parent) {}
+        });
+
+        EditText etDesc = addField(ctx, form, "Descripción / Memo del service");
+        etDesc.setMinLines(3);
+        etDesc.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+        etDesc.setHint("Detallá repuestos instalados, marca de aceite, observaciones...");
 
         AlertDialog dialog = new MaterialAlertDialogBuilder(ctx)
                 .setTitle("Cargar service • " + v.patente)
@@ -223,9 +238,20 @@ public class PropietarioDialogs {
                 Toast.makeText(ctx, "Ingresá el nombre del servicio", Toast.LENGTH_SHORT).show();
                 return;
             }
-            Taller selectedTaller = (talleres != null && !talleres.isEmpty())
-                    ? talleres.get(spTaller.getSelectedItemPosition()) : null;
-            String tallerNombre = selectedTaller != null ? selectedTaller.nombre : "Taller Particular";
+            int selTallerIdx = spTaller.getSelectedItemPosition();
+            boolean esOtroTaller = selTallerIdx == otroPos;
+            Taller selectedTaller = (!esOtroTaller && talleres != null && selTallerIdx < talleres.size())
+                    ? talleres.get(selTallerIdx) : null;
+            String tallerNombre;
+            if (esOtroTaller) {
+                tallerNombre = val(etCustomTaller);
+                if (tallerNombre.isEmpty()) {
+                    Toast.makeText(ctx, "Ingresá el nombre del taller", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+            } else {
+                tallerNombre = selectedTaller != null ? selectedTaller.nombre : "Taller Particular";
+            }
 
             JSONObject body = new JSONObject();
             try {

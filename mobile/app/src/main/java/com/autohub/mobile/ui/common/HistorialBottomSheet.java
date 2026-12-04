@@ -1,9 +1,11 @@
 package com.autohub.mobile.ui.common;
 
+import android.app.Dialog;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
@@ -16,6 +18,8 @@ import com.autohub.mobile.R;
 import com.autohub.mobile.data.ApiClient;
 import com.autohub.mobile.data.UiFormatters;
 import com.autohub.mobile.model.HistorialData;
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
@@ -41,11 +45,28 @@ public class HistorialBottomSheet extends BottomSheetDialogFragment {
     }
 
     @Override
+    public void onStart() {
+        super.onStart();
+        setCancelable(true);
+        Dialog d = getDialog();
+        if (d instanceof BottomSheetDialog) {
+            d.setCanceledOnTouchOutside(true);
+            FrameLayout bs = d.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (bs != null) {
+                BottomSheetBehavior<FrameLayout> behavior = BottomSheetBehavior.from(bs);
+                behavior.setSkipCollapsed(true);
+                behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+            }
+        }
+    }
+
+    @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         int vehiculoId = getArguments() != null ? getArguments().getInt(ARG_VEHICULO_ID, 0) : 0;
 
         view.findViewById(R.id.btnHistClose).setOnClickListener(v -> dismiss());
+        view.findViewById(R.id.btnHistCerrarBottom).setOnClickListener(v -> dismiss());
         TextView tvTitle = view.findViewById(R.id.tvHistVehiculoTitle);
         TextView tvMeta = view.findViewById(R.id.tvHistVehiculoMeta);
         ProgressBar pb = view.findViewById(R.id.pbHistorial);
@@ -130,6 +151,7 @@ public class HistorialBottomSheet extends BottomSheetDialogFragment {
 
                     LinearLayout topRow = new LinearLayout(requireContext());
                     topRow.setOrientation(LinearLayout.HORIZONTAL);
+                    topRow.setGravity(android.view.Gravity.CENTER_VERTICAL);
                     TextView badge = new TextView(requireContext());
                     badge.setText(item.tipo);
                     badge.setTextSize(11f);
@@ -150,12 +172,43 @@ public class HistorialBottomSheet extends BottomSheetDialogFragment {
                     topRow.addView(fecha);
                     col.addView(topRow);
 
+                    if (item.estado != null && !item.estado.isEmpty()) {
+                        TextView tvEstado = new TextView(requireContext());
+                        tvEstado.setText("Estado: " + item.estado);
+                        tvEstado.setTextSize(11f);
+                        tvEstado.setTypeface(null, android.graphics.Typeface.BOLD);
+                        String estLow = item.estado.toLowerCase();
+                        int estBg;
+                        int estFg;
+                        if (estLow.contains("finaliz") || estLow.contains("entreg") || estLow.contains("complet")) {
+                            estBg = R.drawable.bg_pill_emerald;
+                            estFg = R.color.success_emerald;
+                        } else if (estLow.contains("espera") || estLow.contains("pendiente") || estLow.contains("diagnost")) {
+                            estBg = R.drawable.bg_pill_amber;
+                            estFg = R.color.warning_amber_dark;
+                        } else if (estLow.contains("cancel")) {
+                            estBg = R.drawable.bg_pill_red;
+                            estFg = R.color.sos_red_dark;
+                        } else {
+                            estBg = R.drawable.bg_pill_blue;
+                            estFg = R.color.brand_blue_dark;
+                        }
+                        tvEstado.setBackgroundResource(estBg);
+                        tvEstado.setTextColor(ContextCompat.getColor(requireContext(), estFg));
+                        tvEstado.setPadding((int) (8 * d), (int) (3 * d), (int) (8 * d), (int) (3 * d));
+                        LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(
+                                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                        elp.topMargin = (int) (6 * d);
+                        tvEstado.setLayoutParams(elp);
+                        col.addView(tvEstado);
+                    }
+
                     TextView title = new TextView(requireContext());
                     title.setText(item.titulo);
                     title.setTextSize(15f);
                     title.setTypeface(null, android.graphics.Typeface.BOLD);
                     title.setTextColor(ContextCompat.getColor(requireContext(), R.color.ink_primary));
-                    title.setPadding(0, (int) (4 * d), 0, 0);
+                    title.setPadding(0, (int) (6 * d), 0, 0);
                     col.addView(title);
 
                     if (item.descripcion != null && !item.descripcion.isEmpty()) {
@@ -165,6 +218,15 @@ public class HistorialBottomSheet extends BottomSheetDialogFragment {
                         desc.setTextColor(ContextCompat.getColor(requireContext(), R.color.ink_secondary));
                         desc.setPadding(0, (int) (4 * d), 0, 0);
                         col.addView(desc);
+                    }
+
+                    if (item.repuestos != null && !item.repuestos.isEmpty()) {
+                        TextView repTv = new TextView(requireContext());
+                        repTv.setText("Repuestos/Insumos: " + item.repuestos);
+                        repTv.setTextSize(12f);
+                        repTv.setTextColor(ContextCompat.getColor(requireContext(), R.color.ink_primary));
+                        repTv.setPadding(0, (int) (4 * d), 0, 0);
+                        col.addView(repTv);
                     }
 
                     StringBuilder meta = new StringBuilder();

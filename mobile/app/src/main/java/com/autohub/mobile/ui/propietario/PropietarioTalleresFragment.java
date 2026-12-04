@@ -139,13 +139,14 @@ public class PropietarioTalleresFragment extends Fragment implements Refreshable
         }
         markersJs.append("]");
 
+        String mapboxToken = "pk.eyJ1IjoiZ2Vyb2dpbGliZXJ0aSIsImEiOiJjbXgweHJlbDQwMGpwMnpvcXA1YTZpZXp2In0.Zmi6nwaJTPdv5fSceXGPPw";
         String html = "<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'>"
                 + "<link rel='stylesheet' href='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'/>"
                 + "<script src='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'></script>"
                 + "<style>html,body,#map{margin:0;padding:0;width:100%;height:100%;background:#f1f5f9;}</style></head><body>"
                 + "<div id='map'></div><script>"
                 + "var map=L.map('map').setView([-34.6037,-58.3816],11);"
-                + "L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{subdomains:'abcd',maxZoom:19,attribution:'© CARTO © OpenStreetMap'}).addTo(map);"
+                + "L.tileLayer('https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/512/{z}/{x}/{y}@2x?access_token=" + mapboxToken + "',{tileSize:512,zoomOffset:-1,maxZoom:19,attribution:'© Mapbox © OpenStreetMap'}).addTo(map);"
                 + "var pts=" + markersJs + ";"
                 + "var group=[];"
                 + "pts.forEach(function(p){var m=L.marker([p.lat,p.lng]).addTo(map).bindPopup('<b>'+p.name+'</b><br>'+p.dir);group.push([p.lat,p.lng]);});"

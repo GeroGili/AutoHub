@@ -1,6 +1,7 @@
 package com.autohub.mobile.ui.auth;
 
 import android.content.Intent;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.ArrayAdapter;
@@ -12,6 +13,9 @@ import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 
 import com.autohub.mobile.R;
 import com.autohub.mobile.data.ApiClient;
@@ -68,6 +72,25 @@ public class AuthActivity extends AppCompatActivity {
 
         setContentView(R.layout.activity_auth);
 
+        View authRoot = findViewById(R.id.authRootScroll);
+        ViewCompat.setOnApplyWindowInsetsListener(authRoot, (v, windowInsets) -> {
+            Insets sysBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
+            Insets ime = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
+            int bottomPad = windowInsets.isVisible(WindowInsetsCompat.Type.ime())
+                    ? Math.max(sysBars.bottom, ime.bottom) : sysBars.bottom;
+            v.setPadding(sysBars.left, sysBars.top, sysBars.right, bottomPad);
+            if (windowInsets.isVisible(WindowInsetsCompat.Type.ime())) {
+                View focused = getCurrentFocus();
+                if (focused != null) {
+                    focused.postDelayed(() -> {
+                        Rect r = new Rect(0, 0, focused.getWidth(), focused.getHeight() + 80);
+                        focused.requestRectangleOnScreen(r, false);
+                    }, 80);
+                }
+            }
+            return WindowInsetsCompat.CONSUMED;
+        });
+
         tvError = findViewById(R.id.tvAuthError);
         tvBackendStatus = findViewById(R.id.tvAuthBackendStatus);
         ImageButton btnServer = findViewById(R.id.btnServerSettings);
@@ -82,7 +105,6 @@ public class AuthActivity extends AppCompatActivity {
         Button btnLogin = findViewById(R.id.btnLoginSubmit);
 
         TextInputEditText etRegNombre = findViewById(R.id.etRegNombre);
-        TextInputEditText etRegUsername = findViewById(R.id.etRegUsername);
         TextInputEditText etRegEmail = findViewById(R.id.etRegEmail);
         TextInputEditText etRegTel = findViewById(R.id.etRegTelefono);
         TextInputEditText etRegPass = findViewById(R.id.etRegPassword);
@@ -150,43 +172,62 @@ public class AuthActivity extends AppCompatActivity {
         btnRegister.setOnClickListener(v -> {
             hideError();
             String nombre = text(etRegNombre);
-            String username = text(etRegUsername);
             String email = text(etRegEmail);
             String tel = text(etRegTel);
             String pass = text(etRegPass);
             String rol = spRegRol.getSelectedItemPosition() == 1 ? "provedor_asistencia" : "propietario";
 
-            if (nombre.isEmpty() || username.isEmpty() || email.isEmpty() || pass.isEmpty()) {
-                showError("Completá nombre, usuario, email y contraseña.");
+            if (nombre.isEmpty() || email.isEmpty() || pass.isEmpty()) {
+                showError("Completá nombre, email y contraseña.");
                 return;
             }
-            JSONObject body = new JSONObject();
-            try {
-                body.put("nombre_completo", nombre);
-                body.put("username", username);
-                body.put("email", email);
-                body.put("telefono", tel);
-                body.put("password", pass);
-                body.put("rol", rol);
-            } catch (Exception ignored) {}
-
-            btnRegister.setEnabled(false);
-            api.register(body, new ApiClient.Callback<JSONObject>() {
-                @Override
-                public void onSuccess(JSONObject data) {
-                    btnRegister.setEnabled(true);
-                    handleAuthSuccess(data);
-                }
-
-                @Override
-                public void onError(String message) {
-                    btnRegister.setEnabled(true);
-                    showError(message);
-                }
-            });
+            String baseUser = deriveUsername(email, nombre);
+            submitRegister(btnRegister, nombre, baseUser, email, tel, pass, rol, false);
         });
 
         buildQuickUsers();
+    }
+
+    private void submitRegister(Button btnRegister, String nombre, String username, String email, String tel, String pass, String rol, boolean retried) {
+        JSONObject body = new JSONObject();
+        try {
+            body.put("nombre_completo", nombre);
+            body.put("username", username);
+            body.put("email", email);
+            body.put("telefono", tel);
+            body.put("password", pass);
+            body.put("rol", rol);
+        } catch (Exception ignored) {}
+
+        btnRegister.setEnabled(false);
+        api.register(body, new ApiClient.Callback<JSONObject>() {
+            @Override
+            public void onSuccess(JSONObject data) {
+                btnRegister.setEnabled(true);
+                handleAuthSuccess(data);
+            }
+
+            @Override
+            public void onError(String message) {
+                if (!retried && message != null && message.toLowerCase().contains("usuario")) {
+                    String fallback = username + "_" + (100 + (int) (Math.random() * 900));
+                    submitRegister(btnRegister, nombre, fallback, email, tel, pass, rol, true);
+                    return;
+                }
+                btnRegister.setEnabled(true);
+                showError(message);
+            }
+        });
+    }
+
+    private String deriveUsername(String email, String nombre) {
+        String source = email.contains("@") ? email.substring(0, email.indexOf('@')) : nombre;
+        String clean = source.toLowerCase().replaceAll("[^a-z0-9_]", "_").replaceAll("_+", "_");
+        clean = clean.replaceAll("^_+|_+$", "");
+        if (clean.length() < 3) {
+            clean = "user_" + (1000 + (int) (Math.random() * 9000));
+        }
+        return clean.length() > 30 ? clean.substring(0, 30) : clean;
     }
 
     private void buildQuickUsers() {

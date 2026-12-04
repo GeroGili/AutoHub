@@ -7,14 +7,18 @@
     android:background="@color/surface_bg">
 
     <androidx.core.widget.NestedScrollView
+        android:id="@+id/scrollSos"
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:fillViewport="true">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="16dp">
+            android:padding="16dp"
+            android:paddingBottom="32dp">
 
             <!-- Emergency Card -->
             <com.google.android.material.card.MaterialCardView
@@ -134,7 +138,10 @@
                                 android:id="@+id/etSosDireccion"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:textSize="13sp" />
+                                android:inputType="textCapSentences|textPostalAddress"
+                                android:textColor="@color/ink_primary"
+                                android:textColorHint="@color/ink_muted"
+                                android:textSize="14sp" />
                         </com.google.android.material.textfield.TextInputLayout>
 
                         <com.google.android.material.textfield.TextInputLayout
@@ -148,7 +155,9 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:inputType="phone"
-                                android:textSize="13sp" />
+                                android:textColor="@color/ink_primary"
+                                android:textColorHint="@color/ink_muted"
+                                android:textSize="14sp" />
                         </com.google.android.material.textfield.TextInputLayout>
 
                         <com.google.android.material.textfield.TextInputLayout
@@ -161,7 +170,12 @@
                                 android:id="@+id/etSosDescripcion"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:textSize="13sp" />
+                                android:gravity="top|start"
+                                android:inputType="textCapSentences|textMultiLine"
+                                android:minLines="2"
+                                android:textColor="@color/ink_primary"
+                                android:textColorHint="@color/ink_muted"
+                                android:textSize="14sp" />
                         </com.google.android.material.textfield.TextInputLayout>
 
                         <com.google.android.material.button.MaterialButton

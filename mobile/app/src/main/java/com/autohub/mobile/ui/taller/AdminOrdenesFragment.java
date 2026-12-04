@@ -1,6 +1,6 @@
 package com.autohub.mobile.ui.taller;
 
-import android.app.AlertDialog;
+import android.app.DatePickerDialog;
 import android.os.Bundle;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -36,8 +36,11 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.List;
+import java.util.Locale;
 
 public class AdminOrdenesFragment extends Fragment implements Refreshable {
     public static final String[] ESTADOS_ORDEN = {
@@ -335,8 +338,20 @@ public class AdminOrdenesFragment extends Fragment implements Refreshable {
         etProb.setHint("Descripción del problema o servicio");
         etProb.setMinLines(2);
 
+        Calendar calEntrega = Calendar.getInstance();
+        calEntrega.add(Calendar.DAY_OF_MONTH, 2); // +48hs por defecto
+        SimpleDateFormat sdf = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
+        String defaultFecha = sdf.format(calEntrega.getTime());
+
         EditText etFecha = new EditText(requireContext());
-        etFecha.setHint("Fecha estimada (ej: Próximas 48hs)");
+        etFecha.setText(defaultFecha);
+        etFecha.setFocusable(false);
+        etFecha.setClickable(true);
+        etFecha.setOnClickListener(view -> new DatePickerDialog(requireContext(), (dp, y, m, day) -> {
+            Calendar picked = Calendar.getInstance();
+            picked.set(y, m, day);
+            etFecha.setText(sdf.format(picked.getTime()));
+        }, calEntrega.get(Calendar.YEAR), calEntrega.get(Calendar.MONTH), calEntrega.get(Calendar.DAY_OF_MONTH)).show());
 
         form.addView(label("Vehículo"));
         form.addView(spVeh);
@@ -344,7 +359,7 @@ public class AdminOrdenesFragment extends Fragment implements Refreshable {
         form.addView(spMec);
         form.addView(label("Problema reportado"));
         form.addView(etProb);
-        form.addView(label("Entrega estimada"));
+        form.addView(label("Fecha de entrega estimada (+48 hs sugerido)"));
         form.addView(etFecha);
 
         android.widget.ScrollView sv = new android.widget.ScrollView(requireContext());
@@ -361,7 +376,7 @@ public class AdminOrdenesFragment extends Fragment implements Refreshable {
                     String prob = etProb.getText().toString().trim();
                     if (prob.isEmpty()) prob = "Ingreso a taller";
                     String fecha = etFecha.getText().toString().trim();
-                    if (fecha.isEmpty()) fecha = "Próximas 48hs";
+                    if (fecha.isEmpty()) fecha = defaultFecha;
 
                     JSONObject body = new JSONObject();
                     try {
