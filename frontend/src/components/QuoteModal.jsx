@@ -2,28 +2,36 @@ import React, { useState } from 'react';
 import { FileText, Building2, Send, X, AlertCircle } from 'lucide-react';
 import { api } from '../api';
 
-export default function QuoteModal({ vehiculos, talleres, onClose, onSuccess }) {
+export default function QuoteModal({ vehiculos, talleres, currentUser, consumo = null, onClose, onSuccess }) {
   const [vehiculoId, setVehiculoId] = useState(vehiculos[0]?.id || '');
   const [tallerId, setTallerId] = useState(talleres[0]?.id || '');
   const [descripcion, setDescripcion] = useState('');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const limiteEventosAlcanzado = Boolean(consumo?.eventos_en_limite);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!vehiculoId || !tallerId) return;
+    setError('');
 
     try {
       setLoading(true);
-      await api.addPresupuesto({
+      const res = await api.addPresupuesto({
+        propietario_id: currentUser?.id,
         vehiculo_id: parseInt(vehiculoId),
         taller_id: parseInt(tallerId),
         descripcion_problema: descripcion
       });
+      if (res?.error) {
+        setError(res.error);
+        return;
+      }
       if (onSuccess) onSuccess();
       onClose();
     } catch (err) {
       console.error(err);
-      alert('Error al solicitar presupuesto.');
+      setError('Error al solicitar presupuesto.');
     } finally {
       setLoading(false);
     }
@@ -48,6 +56,23 @@ export default function QuoteModal({ vehiculos, talleres, onClose, onSuccess }) 
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          {limiteEventosAlcanzado && !error && (
+            <div className="p-3 bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-xl space-y-1">
+              <div className="font-bold">
+                Alcanzaste los {consumo.plan?.limite_eventos_mes} eventos mensuales de tu Plan {consumo.plan?.nombre}.
+              </div>
+              {consumo.plan_sugerido && (
+                <div>Solicitá un cambio a <strong>{consumo.plan_sugerido}</strong> para pedir más presupuestos este mes.</div>
+              )}
+            </div>
+          )}
+
+          {error && (
+            <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs font-semibold rounded-xl flex items-start gap-2">
+              <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
               Vehículo

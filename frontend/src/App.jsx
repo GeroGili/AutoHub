@@ -36,6 +36,7 @@ export default function App() {
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [vehiculos, setVehiculos] = useState([]);
   const [activeSosCount, setActiveSosCount] = useState(0);
+  const [sosRefreshKey, setSosRefreshKey] = useState(0);
 
   useEffect(() => {
     if (currentUser) {
@@ -131,6 +132,7 @@ export default function App() {
             {currentRole === 'propietario' && (
               <PropietarioView
                 currentUser={currentUser}
+                sosRefreshKey={sosRefreshKey}
                 onOpenSos={() => setShowSosModal(true)}
                 onOpenProfile={() => setShowProfileModal(true)}
               />
@@ -161,6 +163,7 @@ export default function App() {
           onClose={() => setShowSosModal(false)}
           onSuccess={() => {
             refreshVehiclesAndSos();
+            setSosRefreshKey((prev) => prev + 1);
           }}
         />
       )}

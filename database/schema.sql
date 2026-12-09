@@ -36,6 +36,25 @@ CREATE TABLE IF NOT EXISTS proveedores_asistencia (
     unidades_disponibles INTEGER DEFAULT 4
 );
 
+-- 2b. TABLA: Catálogo de Planes y Suscripciones
+CREATE TABLE IF NOT EXISTS suscripciones (
+    id SERIAL PRIMARY KEY,
+    codigo VARCHAR(50) UNIQUE NOT NULL,
+    nombre VARCHAR(80) NOT NULL,
+    publico VARCHAR(30) NOT NULL,                -- 'propietario', 'prestador', 'enterprise', 'super_admin'
+    limite_vehiculos INTEGER,                    -- NULL = Ilimitados
+    limite_eventos_mes INTEGER,                  -- NULL = Ilimitados
+    limite_servicios INTEGER,                    -- NULL = Ilimitados
+    incluye_estadisticas BOOLEAN NOT NULL DEFAULT FALSE,
+    incluye_sucursales BOOLEAN NOT NULL DEFAULT FALSE,
+    incluye_integraciones BOOLEAN NOT NULL DEFAULT FALSE,
+    descripcion TEXT,
+    precio_mensual NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+    activo BOOLEAN NOT NULL DEFAULT TRUE,
+    solo_super_admin BOOLEAN NOT NULL DEFAULT FALSE,
+    fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
 -- 3. TABLA: Usuarios y Roles del Sistema
 CREATE TABLE IF NOT EXISTS users (
     id SERIAL PRIMARY KEY,
@@ -47,6 +66,7 @@ CREATE TABLE IF NOT EXISTS users (
     rol VARCHAR(50) NOT NULL, -- 'propietario', 'admin_taller', 'mecanico', 'provedor_asistencia', 'super_admin'
     taller_id INTEGER REFERENCES talleres(id) ON DELETE SET NULL,
     proveedor_id INTEGER REFERENCES proveedores_asistencia(id) ON DELETE SET NULL,
+    suscripcion_id INTEGER REFERENCES suscripciones(id) ON DELETE SET NULL,
     avatar VARCHAR(255),
     fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -171,3 +191,23 @@ CREATE INDEX IF NOT EXISTS idx_ordenes_taller ON ordenes_trabajo(taller_id);
 CREATE INDEX IF NOT EXISTS idx_ordenes_mecanico ON ordenes_trabajo(mecanico_id);
 CREATE INDEX IF NOT EXISTS idx_asistencias_estado ON solicitudes_asistencia(estado);
 CREATE INDEX IF NOT EXISTS idx_inventario_taller ON inventario_repuestos(taller_id);
+CREATE INDEX IF NOT EXISTS idx_users_suscripcion ON users(suscripcion_id);
+
+-- Validación de exclusividad del plan Super Admin (PostgreSQL)
+CREATE OR REPLACE FUNCTION validar_suscripcion_super_admin()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.suscripcion_id IS NOT NULL AND EXISTS (
+        SELECT 1 FROM suscripciones
+        WHERE id = NEW.suscripcion_id AND solo_super_admin = TRUE
+    ) AND NEW.rol <> 'super_admin' THEN
+        RAISE EXCEPTION 'La suscripción Super Admin solo puede asignarse a usuarios con rol super_admin';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+DROP TRIGGER IF EXISTS trg_validar_suscripcion_super_admin ON users;
+CREATE TRIGGER trg_validar_suscripcion_super_admin
+BEFORE INSERT OR UPDATE OF suscripcion_id, rol ON users
+FOR EACH ROW EXECUTE FUNCTION validar_suscripcion_super_admin();

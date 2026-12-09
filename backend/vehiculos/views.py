@@ -3,6 +3,7 @@ from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from accounts.models import User
+from accounts.subscriptions import get_user_consumo
 from talleres.models import Taller, OrdenTrabajo
 from asistencias.models import SolicitudAsistencia
 from .models import Vehiculo, Mantenimiento, NotificacionMantenimiento
@@ -19,10 +20,26 @@ def vehiculos_list_create(request):
 
     data = request.data or {}
     propietario_id = data.get('propietario_id')
-    propietario = User.objects.filter(id=propietario_id).first() if propietario_id else None
+    propietario = User.objects.select_related('suscripcion').filter(id=propietario_id).first() if propietario_id else None
     if not propietario or propietario.rol != 'propietario':
         return Response(
             {'error': 'Solo los clientes propietarios pueden registrar vehículos.'},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    consumo = get_user_consumo(propietario)
+    if consumo['vehiculos_en_limite']:
+        plan = consumo['plan']
+        limite = plan['limite_vehiculos']
+        return Response(
+            {
+                'error': (
+                    f"Alcanzaste el límite de {limite} vehículo(s) permitido(s) en tu plan {plan['nombre']}. "
+                    f"Actualizá tu suscripción para sumar más vehículos."
+                ),
+                'code': 'LIMIT_VEHICLES_REACHED',
+                'consumo': consumo,
+            },
             status=status.HTTP_403_FORBIDDEN,
         )
 

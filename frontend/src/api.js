@@ -304,5 +304,41 @@ export const api = {
       body: JSON.stringify(data)
     });
     return res.json();
+  },
+
+  // Suscripciones y Consumo Mensual
+  async getSuscripciones(userId = null, publico = null) {
+    const params = [];
+    if (userId) params.push(`user_id=${userId}`);
+    if (publico) params.push(`publico=${encodeURIComponent(publico)}`);
+    const url = `${BASE_URL}/suscripciones${params.length ? '?' + params.join('&') : ''}`;
+    const res = await fetch(url);
+    return res.json();
+  },
+  async getConsumoUsuario(userId, mes = null) {
+    const url = mes
+      ? `${BASE_URL}/users/${userId}/consumo?mes=${encodeURIComponent(mes)}`
+      : `${BASE_URL}/users/${userId}/consumo`;
+    const res = await fetch(url);
+    return res.json();
+  },
+  async updateUserSuscripcion(userId, data) {
+    const res = await fetch(`${BASE_URL}/users/${userId}/suscripcion`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
+  async getSuperAdminUsoSuscripciones(adminUserId, filters = {}) {
+    const params = new URLSearchParams();
+    if (adminUserId) params.set('admin_user_id', adminUserId);
+    if (filters.mes) params.set('mes', filters.mes);
+    if (filters.rol) params.set('rol', filters.rol);
+    if (filters.plan_codigo) params.set('plan_codigo', filters.plan_codigo);
+    if (filters.estado_cupo) params.set('estado_cupo', filters.estado_cupo);
+    if (filters.search) params.set('search', filters.search);
+    const res = await fetch(`${BASE_URL}/superadmin/suscripciones-uso?${params.toString()}`);
+    return res.json();
   }
 };

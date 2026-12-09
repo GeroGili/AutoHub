@@ -57,6 +57,10 @@ urlpatterns = [
     re_path(r'^api/users/?$', accounts_views.users_list),
     re_path(r'^api/mecanicos/?$', accounts_views.add_mecanico),
     re_path(r'^api/users/(?P<user_id>\d+)/?$', accounts_views.user_detail),
+    re_path(r'^api/users/(?P<user_id>\d+)/consumo/?$', accounts_views.user_consumo),
+    re_path(r'^api/users/(?P<user_id>\d+)/suscripcion/?$', accounts_views.user_suscripcion_update),
+    re_path(r'^api/suscripciones/?$', accounts_views.suscripciones_list),
+    re_path(r'^api/superadmin/suscripciones-uso/?$', accounts_views.superadmin_suscripciones_uso),
 
     # Vehículos, Historial, Mantenimientos & Notificaciones (vehiculos)
     re_path(r'^api/vehiculos/?$', vehiculos_views.vehiculos_list_create),

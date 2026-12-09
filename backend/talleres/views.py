@@ -5,6 +5,7 @@ from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from accounts.models import User
+from accounts.subscriptions import get_default_plan_for_rol, get_user_consumo
 from vehiculos.models import Vehiculo
 from asistencias.models import ProveedorAsistencia, SolicitudAsistencia
 from .models import Taller, Presupuesto, OrdenTrabajo, InventarioRepuesto, Calificacion
@@ -28,10 +29,26 @@ def presupuestos_list_create(request):
     vehiculo_id = data.get('vehiculo_id')
     taller_id = data.get('taller_id')
 
-    propietario = User.objects.filter(id=propietario_id).first() if propietario_id else None
+    propietario = User.objects.select_related('suscripcion').filter(id=propietario_id).first() if propietario_id else None
     if not propietario or propietario.rol != 'propietario':
         return Response(
             {'error': 'Solo los clientes propietarios pueden solicitar presupuestos.'},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    consumo = get_user_consumo(propietario)
+    if consumo['eventos_en_limite']:
+        plan = consumo['plan']
+        limite = plan['limite_eventos_mes']
+        return Response(
+            {
+                'error': (
+                    f"Alcanzaste el límite de {limite} eventos mensuales incluidos en tu plan {plan['nombre']}. "
+                    f"Podés solicitar un cambio de plan o esperar al próximo mes."
+                ),
+                'code': 'LIMIT_EVENTS_REACHED',
+                'consumo': consumo,
+            },
             status=status.HTTP_403_FORBIDDEN,
         )
 
@@ -292,6 +309,7 @@ def talleres_list_create(request):
                 rol='admin_taller',
                 taller_id=nuevo_taller.id,
                 proveedor_id=None,
+                suscripcion=get_default_plan_for_rol('admin_taller'),
                 fecha_creacion=datetime.utcnow(),
             )
             nuevo_admin.set_password(admin_password)
@@ -447,6 +465,7 @@ def taller_update(request, t_id):
                 rol='admin_taller',
                 taller_id=t.id,
                 proveedor_id=None,
+                suscripcion=get_default_plan_for_rol('admin_taller'),
                 fecha_creacion=datetime.utcnow(),
             )
             nuevo_admin.set_password(admin_password)

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Car, Wrench, AlertTriangle, Shield, Plus, Clock, FileText, 
-  MapPin, CheckCircle, XCircle, Star, Phone, Gauge, Sparkles, AlertCircle, ArrowRight, User, Navigation, Pencil
+  MapPin, CheckCircle, XCircle, Star, Phone, Gauge, Sparkles, AlertCircle, ArrowRight, User, Navigation, Pencil, Crown
 } from 'lucide-react';
 import { api } from '../api';
 import HistorialModal from '../components/HistorialModal';
@@ -12,11 +12,12 @@ import RateModal from '../components/RateModal';
 import SosTrackingModal from '../components/SosTrackingModal';
 import MapaEstablecimientos from '../components/MapaEstablecimientos';
 
-export default function PropietarioView({ currentUser, onOpenSos, onOpenProfile }) {
+export default function PropietarioView({ currentUser, sosRefreshKey = 0, onOpenSos, onOpenProfile }) {
   const [vehiculos, setVehiculos] = useState([]);
   const [presupuestos, setPresupuestos] = useState([]);
   const [asistencias, setAsistencias] = useState([]);
   const [talleres, setTalleres] = useState([]);
+  const [consumo, setConsumo] = useState(null);
   const [loading, setLoading] = useState(true);
   const [notificaciones, setNotificaciones] = useState([]);
   const [confirmandoVehiculoId, setConfirmandoVehiculoId] = useState(null);
@@ -37,7 +38,7 @@ export default function PropietarioView({ currentUser, onOpenSos, onOpenProfile 
 
   useEffect(() => {
     loadData();
-  }, [currentUser]);
+  }, [currentUser, sosRefreshKey]);
 
   // Polling liviano de asistencias para que el banner SOS se actualice solo
   useEffect(() => {
@@ -68,11 +69,12 @@ export default function PropietarioView({ currentUser, onOpenSos, onOpenProfile 
       setLoading(true);
       setErrorCarga('');
       const ownerId = currentUser.id;
-      const [vData, pData, aData, tData] = await Promise.all([
+      const [vData, pData, aData, tData, cData] = await Promise.all([
         api.getVehiculos(ownerId),
         api.getPresupuestos(null, ownerId),
         api.getAsistencias(null, ownerId),
-        api.getTalleres()
+        api.getTalleres(),
+        api.getConsumoUsuario(ownerId).catch(() => null),
       ]);
       if (!Array.isArray(vData)) {
         throw new Error(vData?.error || 'Respuesta inválida del servidor al obtener vehículos.');
@@ -81,6 +83,7 @@ export default function PropietarioView({ currentUser, onOpenSos, onOpenProfile 
       setPresupuestos(Array.isArray(pData) ? pData : []);
       setAsistencias(Array.isArray(aData) ? aData : []);
       setTalleres(Array.isArray(tData) ? tData : []);
+      if (cData && !cData.error) setConsumo(cData);
       try {
         const nData = await api.getNotificacionesMantenimiento(ownerId);
         setNotificaciones(Array.isArray(nData) ? nData : []);
@@ -156,10 +159,37 @@ export default function PropietarioView({ currentUser, onOpenSos, onOpenProfile 
               <span className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
                 Cuenta activa
               </span>
+              {consumo?.plan && (
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-md">
+                  <Crown className="w-3.5 h-3.5 text-amber-500" />
+                  Plan {consumo.plan.nombre}
+                </span>
+              )}
             </div>
             <p className="text-xs sm:text-sm text-slate-500 mt-0.5 tabular-nums">
               Tenés <strong className="font-semibold text-slate-800">{vehiculos.length} {vehiculos.length === 1 ? 'vehículo' : 'vehículos'}</strong> registrados con historial y alertas al día.
             </p>
+            {consumo?.plan && (
+              <div className="flex flex-wrap items-center gap-2 mt-2 text-[11px] tabular-nums">
+                <span className={`px-2 py-0.5 rounded-md border font-medium ${
+                  consumo.vehiculos_en_limite
+                    ? 'bg-amber-50 border-amber-200 text-amber-800'
+                    : 'bg-slate-50 border-slate-200 text-slate-700'
+                }`}>
+                  Vehículos: <strong>{consumo.vehiculos_actuales}</strong> / {consumo.plan.limite_vehiculos ?? 'Ilimitados'}
+                </span>
+                <span className={`px-2 py-0.5 rounded-md border font-medium ${
+                  consumo.estado_cupo === 'excedido_sos'
+                    ? 'bg-red-50 border-red-200 text-red-700'
+                    : consumo.eventos_en_limite
+                    ? 'bg-amber-50 border-amber-200 text-amber-800'
+                    : 'bg-slate-50 border-slate-200 text-slate-700'
+                }`}>
+                  Eventos del mes: <strong>{consumo.eventos_mes}</strong> / {consumo.plan.limite_eventos_mes ?? 'Ilimitados'}
+                  {consumo.excedente_sos > 0 && ` (+${consumo.excedente_sos} SOS fuera de plan)`}
+                </span>
+              </div>
+            )}
           </div>
         </div>
 
@@ -560,6 +590,7 @@ export default function PropietarioView({ currentUser, onOpenSos, onOpenProfile 
       {showAddVehicle && (
           <VehiclesModal
               currentUser={currentUser}
+              consumo={consumo}
               onClose={() => setShowAddVehicle(false)}
               onSuccess={() => {
                   loadData();
@@ -572,6 +603,8 @@ export default function PropietarioView({ currentUser, onOpenSos, onOpenProfile 
         <QuoteModal
           vehiculos={vehiculos}
           talleres={talleres}
+          currentUser={currentUser}
+          consumo={consumo}
           onClose={() => setShowQuoteModal(false)}
           onSuccess={() => {
             loadData();

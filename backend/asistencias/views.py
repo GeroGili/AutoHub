@@ -5,6 +5,7 @@ from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from accounts.models import User
+from accounts.subscriptions import get_user_consumo
 from vehiculos.models import Vehiculo
 from .models import ProveedorAsistencia, SolicitudAsistencia
 
@@ -52,7 +53,7 @@ def asistencias_list_create(request):
     usuario_id = data.get('usuario_id')
     vehiculo_id = data.get('vehiculo_id')
 
-    usuario = User.objects.filter(id=usuario_id).first() if usuario_id else None
+    usuario = User.objects.select_related('suscripcion').filter(id=usuario_id).first() if usuario_id else None
     if not usuario or usuario.rol != 'propietario':
         return Response(
             {'error': 'Solo los clientes propietarios pueden solicitar asistencia SOS.'},
@@ -65,6 +66,9 @@ def asistencias_list_create(request):
             {'error': 'El vehículo seleccionado no te pertenece.'},
             status=status.HTTP_403_FORBIDDEN,
         )
+
+    consumo_previo = get_user_consumo(usuario)
+    fuera_de_plan = bool(consumo_previo['eventos_en_limite'])
 
     prov = ProveedorAsistencia.objects.order_by('id').first()
     nueva = SolicitudAsistencia.objects.create(
@@ -81,7 +85,10 @@ def asistencias_list_create(request):
         tiempo_estimado_min=int(data.get('tiempo_estimado_min') or 25),
         fecha_solicitud=datetime.utcnow(),
     )
-    return Response(nueva.to_dict(), status=status.HTTP_201_CREATED)
+    payload = nueva.to_dict()
+    payload['fuera_de_plan'] = fuera_de_plan
+    payload['consumo'] = get_user_consumo(usuario)
+    return Response(payload, status=status.HTTP_201_CREATED)
 
 
 @api_view(['PUT'])

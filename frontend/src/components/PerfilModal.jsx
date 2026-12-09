@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, User, Mail, Phone, AtSign, Pencil, CheckCircle2, KeyRound, Calendar, ShieldCheck } from 'lucide-react';
+import { X, User, Mail, Phone, AtSign, Pencil, CheckCircle2, KeyRound, Calendar, ShieldCheck, Crown } from 'lucide-react';
 import { api } from '../api';
 import CambioPasswordModal from './CambioPasswordModal';
 
@@ -30,19 +30,26 @@ export default function PerfilModal({ currentUser, onClose, onProfileUpdated }) 
   const [error, setError] = useState('');
   const [mensajeExito, setMensajeExito] = useState('');
   const [showCambioPassword, setShowCambioPassword] = useState(false);
+  const [consumo, setConsumo] = useState(null);
 
   useEffect(() => {
     let active = true;
     const syncProfile = async () => {
       if (!currentUser?.id) return;
       try {
-        const fresh = await api.getUser(currentUser.id);
+        const [fresh, consumoData] = await Promise.all([
+          api.getUser(currentUser.id),
+          api.getConsumoUsuario(currentUser.id).catch(() => null),
+        ]);
         if (active && fresh && !fresh.error && fresh.id) {
           setPerfil(fresh);
           setNombreCompleto(fresh.nombre_completo || '');
           setUsername(fresh.username || '');
           setEmail(fresh.email || '');
           setTelefono(fresh.telefono || '');
+        }
+        if (active && consumoData && !consumoData.error) {
+          setConsumo(consumoData);
         }
       } catch {
         // Mantiene datos locales actuales si falla la red
@@ -211,6 +218,71 @@ export default function PerfilModal({ currentUser, onClose, onProfileUpdated }) 
                     </span>
                   </div>
                 </div>
+
+                {/* Resumen de Suscripción */}
+                {(consumo?.plan || perfil?.suscripcion) && (() => {
+                  const plan = consumo?.plan || perfil.suscripcion;
+                  const esSuperAdmin = perfil.rol === 'super_admin' || plan.solo_super_admin;
+                  const esPropietario = perfil.rol === 'propietario';
+                  return (
+                    <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-slate-600 flex items-center gap-1.5">
+                          <Crown className="w-4 h-4 text-amber-500" />
+                          Suscripción vigente
+                        </span>
+                        <span className={`text-xs font-bold px-2.5 py-0.5 rounded-md border ${
+                          esSuperAdmin
+                            ? 'bg-slate-900 text-white border-slate-900'
+                            : 'bg-blue-50 text-blue-700 border-blue-200'
+                        }`}>
+                          {plan.nombre}
+                        </span>
+                      </div>
+                      {esSuperAdmin ? (
+                        <p className="text-xs text-slate-600">
+                          Acceso exclusivo de Administración General con recursos, estadísticas, sucursales e integraciones ilimitadas.
+                        </p>
+                      ) : esPropietario && consumo ? (
+                        <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
+                          <div className="bg-white border border-slate-200 rounded-lg px-3 py-2">
+                            <span className="text-slate-500 block text-[11px]">Vehículos</span>
+                            <strong className="text-slate-900 tabular-nums">
+                              {consumo.vehiculos_actuales} / {plan.limite_vehiculos ?? 'Ilimitados'}
+                            </strong>
+                          </div>
+                          <div className="bg-white border border-slate-200 rounded-lg px-3 py-2">
+                            <span className="text-slate-500 block text-[11px]">Eventos del mes</span>
+                            <strong className="text-slate-900 tabular-nums">
+                              {consumo.eventos_mes} / {plan.limite_eventos_mes ?? 'Ilimitados'}
+                            </strong>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex flex-wrap gap-1.5 pt-1 text-[11px]">
+                          <span className="bg-white border border-slate-200 text-slate-700 px-2 py-0.5 rounded-md font-medium">
+                            Servicios: {plan.limite_servicios ? `Hasta ${plan.limite_servicios}` : 'Ilimitados'}
+                          </span>
+                          {plan.incluye_estadisticas && (
+                            <span className="bg-emerald-50 border border-emerald-200 text-emerald-700 px-2 py-0.5 rounded-md font-medium">
+                              Estadísticas
+                            </span>
+                          )}
+                          {plan.incluye_sucursales && (
+                            <span className="bg-emerald-50 border border-emerald-200 text-emerald-700 px-2 py-0.5 rounded-md font-medium">
+                              Sucursales
+                            </span>
+                          )}
+                          {plan.incluye_integraciones && (
+                            <span className="bg-indigo-50 border border-indigo-200 text-indigo-700 px-2 py-0.5 rounded-md font-medium">
+                              Integraciones
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 pt-1">
                   <button

@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Car, Hash, Shield, Calendar, Fuel, Palette, X } from 'lucide-react';
 import { api } from '../api';
 
-export default function VehiclesModal({ currentUser, onClose, onSuccess }) {
+export default function VehiclesModal({ currentUser, consumo = null, onClose, onSuccess }) {
   const [marca, setMarca] = useState('');
   const [modelo, setModelo] = useState('');
   const [patente, setPatente] = useState('');
@@ -13,6 +13,7 @@ export default function VehiclesModal({ currentUser, onClose, onSuccess }) {
   const [color, setColor] = useState('Blanco');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const limiteAlcanzado = Boolean(consumo?.vehiculos_en_limite);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -75,6 +76,17 @@ export default function VehiclesModal({ currentUser, onClose, onSuccess }) {
         </div>
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          {limiteAlcanzado && !error && (
+            <div className="p-3 bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-xl space-y-1">
+              <div className="font-bold">
+                Alcanzaste el límite de {consumo.plan?.limite_vehiculos} vehículo(s) de tu Plan {consumo.plan?.nombre}.
+              </div>
+              {consumo.plan_sugerido && (
+                <div>Para sumar más unidades podés pasar a: <strong>{consumo.plan_sugerido}</strong>.</div>
+              )}
+            </div>
+          )}
+
           {error && (
             <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs font-semibold rounded-xl">
               {error}

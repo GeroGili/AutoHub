@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AlertCircle, Truck, Wrench, BatteryCharging, Disc, Fuel, Key, MapPin, Phone, Send, CheckCircle2, Navigation } from 'lucide-react';
 import { api } from '../api';
 import { obtenerDireccionPorCoordenadas } from '../config/mapbox';
@@ -23,6 +23,19 @@ export default function SosModal({ vehiculos, activeVehiculoId, currentUser, onC
   const [telefono, setTelefono] = useState('+54 11 5566-7788');
   const [loading, setLoading] = useState(false);
   const [sosResult, setSosResult] = useState(null);
+  const [consumo, setConsumo] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    if (currentUser?.id && currentUser.rol === 'propietario') {
+      api.getConsumoUsuario(currentUser.id)
+        .then((data) => {
+          if (active && data && !data.error) setConsumo(data);
+        })
+        .catch(() => {});
+    }
+    return () => { active = false; };
+  }, [currentUser?.id, currentUser?.rol]);
   const obtenerUbicacion = () => {
   if (!navigator.geolocation) {
     alert('Tu navegador no soporta geolocalización.');
@@ -140,6 +153,11 @@ export default function SosModal({ vehiculos, activeVehiculoId, currentUser, onC
                     ? 'Tu pedido fue transmitido al panel del proveedor de auxilio. Aguardando confirmación y despacho del móvil.'
                     : 'Tu solicitud ha sido recibida y asignada al proveedor disponible.'}
                 </p>
+                {sosResult.fuera_de_plan && (
+                  <span className="inline-block mt-2 text-xs font-semibold text-amber-800 bg-amber-100 border border-amber-200 px-3 py-1 rounded-full">
+                    Emergencia procesada fuera de plan (cupo mensual superado)
+                  </span>
+                )}
               </div>
 
               <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 text-left space-y-3 text-sm">
@@ -291,6 +309,13 @@ export default function SosModal({ vehiculos, activeVehiculoId, currentUser, onC
                   />
                 </div>
               </div>
+
+              {consumo?.eventos_en_limite && (
+                <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900">
+                  <strong className="font-bold block">Cupo mensual de eventos alcanzado ({consumo.eventos_mes} / {consumo.plan?.limite_eventos_mes})</strong>
+                  <span>Por tratarse de una emergencia SOS, podés enviar esta solicitud igualmente; quedará registrada como servicio adicional fuera de tu Plan {consumo.plan?.nombre}.</span>
+                </div>
+              )}
 
               {/* Submit Buttons */}
               <div className="pt-2 flex items-center gap-3">

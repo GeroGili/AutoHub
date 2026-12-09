@@ -1,10 +1,31 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Shield, Building2, Star, Users, Car, CheckCircle, 
-  XCircle, AlertTriangle, Eye, Activity, Sparkles, Filter, Plus, Pencil
+  XCircle, AlertTriangle, Eye, Activity, Sparkles, Filter, Plus, Pencil, Crown, Search, Calendar
 } from 'lucide-react';
 import { api } from '../api';
 import CrearTallerModal from '../components/CrearTallerModal';
+
+const ROL_LABEL = {
+  propietario: 'Propietario',
+  admin_taller: 'Admin Taller',
+  mecanico: 'Mecánico',
+  provedor_asistencia: 'Proveedor SOS',
+  super_admin: 'Super Admin',
+};
+
+const ESTADO_CUPO_BADGE = {
+  ilimitado: { label: 'Ilimitado', cls: 'bg-slate-100 text-slate-700 border-slate-200' },
+  disponible: { label: 'Disponible', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+  cerca_limite: { label: 'Cerca del límite', cls: 'bg-amber-50 text-amber-800 border-amber-200' },
+  al_limite: { label: 'Al límite', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
+  excedido_sos: { label: 'Excedente SOS', cls: 'bg-red-100 text-red-800 border-red-300' },
+};
+
+function currentMonthStr() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
 
 export default function SuperAdminView({ currentUser }) {
   const [stats, setStats] = useState(null);
@@ -15,26 +36,96 @@ export default function SuperAdminView({ currentUser }) {
   const [tallerAEditar, setTallerAEditar] = useState(null);
   const [mensajeExito, setMensajeExito] = useState('');
 
+  // Suscripciones y consumo mensual
+  const [mesFiltro, setMesFiltro] = useState(currentMonthStr);
+  const [planFiltro, setPlanFiltro] = useState('');
+  const [estadoFiltro, setEstadoFiltro] = useState('');
+  const [searchFiltro, setSearchFiltro] = useState('');
+  const [catalogoPlanes, setCatalogoPlanes] = useState([]);
+  const [usoSuscripciones, setUsoSuscripciones] = useState({ mes: currentMonthStr(), resumen: null, usuarios: [] });
+  const [loadingUso, setLoadingUso] = useState(false);
+  const [cambiandoUserId, setCambiandoUserId] = useState(null);
+  const [mensajeSuscripcion, setMensajeSuscripcion] = useState('');
+
   useEffect(() => {
     loadData();
   }, []);
 
+  useEffect(() => {
+    if (currentUser?.id) {
+      loadSuscripcionesUso();
+    }
+  }, [currentUser?.id, mesFiltro, planFiltro, estadoFiltro]);
+
   const loadData = async () => {
     try {
       setLoading(true);
-      const [sData, tData, cData] = await Promise.all([
+      const [sData, tData, cData, planesData] = await Promise.all([
         api.getStats(),
         api.getTalleres(),
-        api.getCalificaciones()
+        api.getCalificaciones(),
+        api.getSuscripciones(currentUser?.id).catch(() => []),
       ]);
       setStats(sData);
       setTalleres(tData);
       setCalificaciones(cData);
+      if (Array.isArray(planesData)) setCatalogoPlanes(planesData);
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
     }
+  };
+
+  const loadSuscripcionesUso = async (overrideSearch = searchFiltro) => {
+    if (!currentUser?.id) return;
+    try {
+      setLoadingUso(true);
+      const data = await api.getSuperAdminUsoSuscripciones(currentUser.id, {
+        mes: mesFiltro,
+        plan_codigo: planFiltro,
+        estado_cupo: estadoFiltro,
+        search: overrideSearch,
+      });
+      if (data && !data.error) {
+        setUsoSuscripciones(data);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoadingUso(false);
+    }
+  };
+
+  const handleCambiarPlanUsuario = async (targetUserId, nuevoCodigo) => {
+    if (!currentUser?.id || !nuevoCodigo) return;
+    try {
+      setCambiandoUserId(targetUserId);
+      setMensajeSuscripcion('');
+      const res = await api.updateUserSuscripcion(targetUserId, {
+        admin_user_id: currentUser.id,
+        codigo: nuevoCodigo,
+      });
+      if (res?.error) {
+        setMensajeSuscripcion(`Error: ${res.error}`);
+        return;
+      }
+      setMensajeSuscripcion(res.message || 'Suscripción actualizada correctamente.');
+      await loadSuscripcionesUso();
+    } catch (err) {
+      console.error(err);
+      setMensajeSuscripcion('No se pudo actualizar la suscripción.');
+    } finally {
+      setCambiandoUserId(null);
+    }
+  };
+
+  const getPlanesCompatibles = (rol) => {
+    return catalogoPlanes.filter((p) => {
+      if (p.solo_super_admin) return false;
+      if (rol === 'propietario') return p.publico === 'propietario' || p.publico === 'enterprise';
+      return p.publico === 'prestador' || p.publico === 'enterprise';
+    });
   };
 
   const handleUpdateTallerEstado = async (id, nuevoEstado) => {
@@ -265,6 +356,222 @@ export default function SuperAdminView({ currentUser }) {
                   </td>
                 </tr>
               ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Caso de Uso: SUSCRIPCIONES Y CONSUMO MENSUAL */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-slate-100">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <Crown className="w-5 h-5 text-amber-500" />
+              Suscripciones y Consumo Mensual
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Seguimiento de eventos mensuales (presupuestos + SOS), cupos por plan y cambios de suscripción
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
+              <Calendar className="w-3.5 h-3.5 text-slate-500" />
+              <input
+                type="month"
+                value={mesFiltro}
+                onChange={(e) => setMesFiltro(e.target.value || currentMonthStr())}
+                className="bg-transparent text-xs font-semibold text-slate-700 focus:outline-none"
+                aria-label="Mes a consultar"
+              />
+            </div>
+
+            <select
+              value={planFiltro}
+              onChange={(e) => setPlanFiltro(e.target.value)}
+              className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700"
+            >
+              <option value="">Todos los planes</option>
+              {catalogoPlanes
+                .filter((p) => !p.solo_super_admin)
+                .map((p) => (
+                  <option key={p.id} value={p.codigo}>
+                    {p.publico === 'prestador' ? `Prestador ${p.nombre}` : p.publico === 'propietario' ? `Propietario ${p.nombre}` : p.nombre}
+                  </option>
+                ))}
+            </select>
+
+            <select
+              value={estadoFiltro}
+              onChange={(e) => setEstadoFiltro(e.target.value)}
+              className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700"
+            >
+              <option value="">Todos los estados</option>
+              <option value="disponible">Disponible</option>
+              <option value="cerca_limite">Cerca del límite</option>
+              <option value="al_limite">Al límite</option>
+              <option value="excedido_sos">Con excedente SOS</option>
+              <option value="ilimitado">Ilimitado</option>
+            </select>
+
+            <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
+              <Search className="w-3.5 h-3.5 text-slate-400" />
+              <input
+                type="text"
+                value={searchFiltro}
+                onChange={(e) => setSearchFiltro(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') loadSuscripcionesUso(e.target.value);
+                }}
+                placeholder="Buscar usuario..."
+                className="bg-transparent text-xs text-slate-700 w-32 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => loadSuscripcionesUso(searchFiltro)}
+                className="text-[11px] font-semibold text-blue-600 hover:text-blue-700"
+              >
+                Filtrar
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {usoSuscripciones?.resumen && (
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+            <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5">
+              <span className="text-[11px] font-semibold text-slate-500 block">Cuentas monitoreadas</span>
+              <span className="text-xl font-extrabold text-slate-900 tabular-nums">
+                {usoSuscripciones.resumen.total_usuarios}
+              </span>
+            </div>
+            <div className="bg-blue-50/70 border border-blue-200/80 rounded-xl p-3.5">
+              <span className="text-[11px] font-semibold text-blue-700 block">Eventos del mes ({usoSuscripciones.mes})</span>
+              <span className="text-xl font-extrabold text-blue-900 tabular-nums">
+                {usoSuscripciones.resumen.total_eventos_mes}
+              </span>
+            </div>
+            <div className="bg-amber-50/70 border border-amber-200/80 rounded-xl p-3.5">
+              <span className="text-[11px] font-semibold text-amber-800 block">Al límite / Cerca</span>
+              <span className="text-xl font-extrabold text-amber-900 tabular-nums">
+                {usoSuscripciones.resumen.al_limite} / {usoSuscripciones.resumen.cerca_limite}
+              </span>
+            </div>
+            <div className="bg-red-50/70 border border-red-200/80 rounded-xl p-3.5">
+              <span className="text-[11px] font-semibold text-red-700 block">Excedentes SOS</span>
+              <span className="text-xl font-extrabold text-red-900 tabular-nums">
+                {usoSuscripciones.resumen.con_excedente_sos}
+              </span>
+            </div>
+          </div>
+        )}
+
+        {mensajeSuscripcion && (
+          <div className={`p-3 rounded-xl border text-xs font-semibold flex items-center justify-between ${
+            mensajeSuscripcion.startsWith('Error')
+              ? 'bg-red-50 border-red-200 text-red-700'
+              : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+          }`}>
+            <span>{mensajeSuscripcion}</span>
+            <button type="button" onClick={() => setMensajeSuscripcion('')} className="font-bold ml-3">✕</button>
+          </div>
+        )}
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider">
+              <tr>
+                <th className="p-3">Usuario / Rol</th>
+                <th className="p-3">Plan Actual</th>
+                <th className="p-3 text-center">Vehículos</th>
+                <th className="p-3 text-center">Eventos del Mes</th>
+                <th className="p-3 text-center">Estado de Cupo</th>
+                <th className="p-3 text-right">Cambiar Plan</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {loadingUso ? (
+                <tr>
+                  <td colSpan={6} className="p-6 text-center text-slate-400">
+                    Cargando consumo mensual...
+                  </td>
+                </tr>
+              ) : (usoSuscripciones?.usuarios || []).length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="p-6 text-center text-slate-400">
+                    No se encontraron usuarios con los filtros seleccionados.
+                  </td>
+                </tr>
+              ) : (
+                usoSuscripciones.usuarios.map((item) => {
+                  const u = item.usuario;
+                  const plan = item.plan;
+                  const badge = ESTADO_CUPO_BADGE[item.estado_cupo] || ESTADO_CUPO_BADGE.disponible;
+                  const compatibles = getPlanesCompatibles(u.rol);
+                  const esPropietario = u.rol === 'propietario';
+                  return (
+                    <tr key={u.id} className="hover:bg-slate-50/70 transition-colors">
+                      <td className="p-3">
+                        <div className="font-bold text-slate-900">{u.nombre_completo}</div>
+                        <div className="text-[11px] text-slate-500">
+                          @{u.username} • <span className="font-medium text-slate-700">{ROL_LABEL[u.rol] || u.rol}</span>
+                        </div>
+                      </td>
+                      <td className="p-3">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-semibold">
+                          {plan.publico === 'prestador' ? `Prestador ${plan.nombre}` : plan.nombre}
+                        </span>
+                      </td>
+                      <td className="p-3 text-center tabular-nums">
+                        {esPropietario ? (
+                          <span className="font-semibold text-slate-800">
+                            {item.vehiculos_actuales} / {plan.limite_vehiculos ?? 'Ilim.'}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </td>
+                      <td className="p-3 text-center tabular-nums">
+                        {esPropietario ? (
+                          <div>
+                            <span className="font-bold text-slate-900">
+                              {item.eventos_mes} / {plan.limite_eventos_mes ?? 'Ilim.'}
+                            </span>
+                            <div className="text-[10px] text-slate-500">
+                              {item.presupuestos_mes} pres. + {item.asistencias_mes} SOS
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="text-[11px] text-slate-600">
+                            {plan.limite_servicios ? `Hasta ${plan.limite_servicios} serv.` : 'Servicios ilim.'}
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-3 text-center">
+                        <span className={`inline-block text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${badge.cls}`}>
+                          {badge.label}
+                          {item.excedente_sos > 0 ? ` (+${item.excedente_sos})` : ''}
+                        </span>
+                      </td>
+                      <td className="p-3 text-right">
+                        <select
+                          value={plan.codigo}
+                          disabled={cambiandoUserId === u.id || compatibles.length === 0}
+                          onChange={(e) => handleCambiarPlanUsuario(u.id, e.target.value)}
+                          className="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-medium text-slate-800 disabled:opacity-50"
+                          aria-label={`Cambiar suscripción de ${u.nombre_completo}`}
+                        >
+                          {compatibles.map((p) => (
+                            <option key={p.id} value={p.codigo}>
+                              {p.publico === 'prestador' ? `Prestador ${p.nombre}` : p.publico === 'propietario' ? `Propietario ${p.nombre}` : p.nombre}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
