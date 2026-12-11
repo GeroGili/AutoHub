@@ -1,5 +1,5 @@
 from datetime import datetime
-from django.db import transaction
+from django.db import connection, transaction
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
@@ -515,6 +515,82 @@ def suscripcion_plan_update(request, plan_id):
     )
 
 
+_PAGOS_SCHEMA_READY = False
+
+
+def _ensure_pagos_schema():
+    """Garantiza que pagos_suscripcion exista y tenga la columna mp_order_id (migrando desde mp_preference_id si hace falta)."""
+    global _PAGOS_SCHEMA_READY
+    if _PAGOS_SCHEMA_READY:
+        return
+    with connection.cursor() as cursor:
+        if connection.vendor == 'postgresql':
+            cursor.execute(
+                """
+                SELECT column_name
+                FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'pagos_suscripcion'
+                """
+            )
+            cols = {row[0] for row in cursor.fetchall()}
+            if not cols:
+                cursor.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS public.pagos_suscripcion (
+                        id SERIAL PRIMARY KEY,
+                        usuario_id INTEGER NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+                        suscripcion_id INTEGER NOT NULL REFERENCES public.suscripciones(id) ON DELETE RESTRICT,
+                        monto NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+                        moneda VARCHAR(10) NOT NULL DEFAULT 'ARS',
+                        estado VARCHAR(30) NOT NULL DEFAULT 'pendiente',
+                        mp_order_id VARCHAR(120) UNIQUE,
+                        mp_payment_id VARCHAR(120),
+                        detalle_estado TEXT,
+                        es_simulacion BOOLEAN NOT NULL DEFAULT FALSE,
+                        fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                        fecha_aprobacion TIMESTAMP
+                    )
+                    """
+                )
+            elif 'mp_order_id' not in cols and 'mp_preference_id' in cols:
+                cursor.execute(
+                    "ALTER TABLE public.pagos_suscripcion RENAME COLUMN mp_preference_id TO mp_order_id"
+                )
+            elif 'mp_order_id' not in cols:
+                cursor.execute(
+                    "ALTER TABLE public.pagos_suscripcion ADD COLUMN IF NOT EXISTS mp_order_id VARCHAR(120)"
+                )
+        else:
+            cursor.execute("PRAGMA table_info(pagos_suscripcion)")
+            cols = {row[1] for row in cursor.fetchall()}
+            if not cols:
+                cursor.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS pagos_suscripcion (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT,
+                        usuario_id INTEGER NOT NULL,
+                        suscripcion_id INTEGER NOT NULL,
+                        monto REAL NOT NULL DEFAULT 0.0,
+                        moneda VARCHAR(10) NOT NULL DEFAULT 'ARS',
+                        estado VARCHAR(30) NOT NULL DEFAULT 'pendiente',
+                        mp_order_id VARCHAR(120) UNIQUE,
+                        mp_payment_id VARCHAR(120),
+                        detalle_estado TEXT,
+                        es_simulacion INTEGER NOT NULL DEFAULT 0,
+                        fecha_creacion DATETIME,
+                        fecha_aprobacion DATETIME
+                    )
+                    """
+                )
+            elif 'mp_order_id' not in cols and 'mp_preference_id' in cols:
+                cursor.execute(
+                    "ALTER TABLE pagos_suscripcion RENAME COLUMN mp_preference_id TO mp_order_id"
+                )
+            elif 'mp_order_id' not in cols:
+                cursor.execute("ALTER TABLE pagos_suscripcion ADD COLUMN mp_order_id VARCHAR(120)")
+    _PAGOS_SCHEMA_READY = True
+
+
 def _aplicar_resultado_orden(pago, order_data):
     """Actualiza PagoSuscripcion y promueve el plan del usuario de forma idempotente."""
     parsed = interpretar_estado_orden(order_data)
@@ -537,6 +613,7 @@ def _aplicar_resultado_orden(pago, order_data):
 
 @api_view(['POST'])
 def mp_crear_orden(request):
+    _ensure_pagos_schema()
     data = request.data or {}
     usuario_id = data.get('usuario_id')
     suscripcion_id = data.get('suscripcion_id')
@@ -624,6 +701,7 @@ def mp_crear_orden(request):
 
 @api_view(['POST'])
 def mp_confirmar_orden(request):
+    _ensure_pagos_schema()
     data = request.data or {}
     pago_id = data.get('pago_id')
     order_id = (data.get('order_id') or '').strip() or None
@@ -679,6 +757,7 @@ def mp_confirmar_orden(request):
 
 @api_view(['POST'])
 def mp_webhook(request):
+    _ensure_pagos_schema()
     data = request.data or {}
     event_type = str(data.get('type') or request.query_params.get('type') or '').lower()
     action = str(data.get('action') or '').lower()
@@ -703,6 +782,7 @@ def mp_webhook(request):
 
 @api_view(['POST'])
 def user_upgrade_plan(request, user_id):
+    _ensure_pagos_schema()
     usuario = User.objects.select_related('suscripcion').filter(id=user_id).first()
     if not usuario:
         return Response({'error': 'Usuario no encontrado.'}, status=status.HTTP_404_NOT_FOUND)
@@ -778,6 +858,7 @@ def pagos_historial(request):
     pagos_list = []
     db_warning = None
     try:
+        _ensure_pagos_schema()
         qs = PagoSuscripcion.objects.select_related('usuario', 'suscripcion').order_by('-id')
         if usuario_id:
             qs = qs.filter(usuario_id=usuario_id)
