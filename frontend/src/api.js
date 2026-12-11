@@ -340,5 +340,44 @@ export const api = {
     if (filters.search) params.set('search', filters.search);
     const res = await fetch(`${BASE_URL}/superadmin/suscripciones-uso?${params.toString()}`);
     return res.json();
+  },
+  async updateSuscripcionPlan(planId, data) {
+    const res = await fetch(`${BASE_URL}/suscripciones/${planId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
+  async upgradePlanPropietario(userId, data) {
+    const res = await fetch(`${BASE_URL}/users/${userId}/upgrade-plan`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
+  async crearOrdenMercadoPago(data) {
+    const res = await fetch(`${BASE_URL}/pagos/mercadopago/orden`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
+  async confirmarOrdenMercadoPago(data) {
+    const res = await fetch(`${BASE_URL}/pagos/mercadopago/confirmar`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
+  async getHistorialPagos(usuarioId = null, adminUserId = null) {
+    const params = new URLSearchParams();
+    if (usuarioId) params.set('usuario_id', usuarioId);
+    if (adminUserId) params.set('admin_user_id', adminUserId);
+    const res = await fetch(`${BASE_URL}/pagos/historial?${params.toString()}`);
+    return res.json();
   }
 };

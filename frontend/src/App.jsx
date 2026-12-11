@@ -7,6 +7,7 @@ import MecanicoView from './views/MecanicoView';
 import AsistenciaView from './views/AsistenciaView';
 import SuperAdminView from './views/SuperAdminView';
 import ComparativaView from './views/ComparativaView';
+import PlanesView from './views/PlanesView';
 import SosModal from './components/SosModal';
 import LoginModal from './components/LoginModal';
 import PerfilModal from './components/PerfilModal';
@@ -37,6 +38,60 @@ export default function App() {
   const [vehiculos, setVehiculos] = useState([]);
   const [activeSosCount, setActiveSosCount] = useState(0);
   const [sosRefreshKey, setSosRefreshKey] = useState(0);
+  const [mpReturnNotice, setMpReturnNotice] = useState(null);
+
+  useEffect(() => {
+    if (!currentUser?.id || currentUser.rol !== 'propietario') return;
+    const params = new URLSearchParams(window.location.search);
+    const mpStatus = params.get('mp_status');
+    const pagoId = params.get('pago_id');
+    const orderId = params.get('order_id') || params.get('id');
+    const externalRef = params.get('external_reference');
+    if (!mpStatus && !pagoId && !orderId) return;
+
+    window.history.replaceState({}, '', window.location.pathname);
+    setCurrentRole('planes');
+
+    if (mpStatus === 'failure' && !pagoId && !orderId) {
+      setMpReturnNotice({
+        tipo: 'error',
+        mensaje: 'El pago en Mercado Pago fue rechazado o cancelado. Podés intentar nuevamente.',
+      });
+      return;
+    }
+
+    api.confirmarOrdenMercadoPago({
+      pago_id: pagoId ? Number(pagoId) : null,
+      order_id: orderId || null,
+      external_reference: externalRef || null,
+      usuario_id: currentUser.id,
+    })
+      .then((res) => {
+        if (res?.success && res?.user) {
+          handleProfileUpdated(res.user);
+          setMpReturnNotice({
+            tipo: 'success',
+            mensaje: `¡Pago confirmado por Mercado Pago! Ya tenés activo el Plan ${res.user.suscripcion?.nombre || ''}.`,
+          });
+        } else if (res?.estado === 'en_proceso') {
+          setMpReturnNotice({
+            tipo: 'info',
+            mensaje: 'Tu pago está pendiente de acreditación en Mercado Pago. Cuando se acredite se activará automáticamente.',
+          });
+        } else {
+          setMpReturnNotice({
+            tipo: 'error',
+            mensaje: res?.error || 'El pago no fue aprobado en Mercado Pago.',
+          });
+        }
+      })
+      .catch(() => {
+        setMpReturnNotice({
+          tipo: 'error',
+          mensaje: 'No pudimos verificar el estado del pago al regresar de Mercado Pago.',
+        });
+      });
+  }, [currentUser?.id]);
 
   useEffect(() => {
     if (currentUser) {
@@ -135,6 +190,7 @@ export default function App() {
                 sosRefreshKey={sosRefreshKey}
                 onOpenSos={() => setShowSosModal(true)}
                 onOpenProfile={() => setShowProfileModal(true)}
+                onOpenPlanes={() => setCurrentRole('planes')}
               />
             )}
             {currentRole === 'admin_taller' && (
@@ -148,6 +204,14 @@ export default function App() {
             )}
             {currentRole === 'super_admin' && (
               <SuperAdminView currentUser={currentUser} />
+            )}
+            {currentRole === 'planes' && (
+              <PlanesView
+                currentUser={currentUser}
+                onUserUpdated={handleProfileUpdated}
+                mpReturnNotice={mpReturnNotice}
+                onClearMpNotice={() => setMpReturnNotice(null)}
+              />
             )}
             {currentRole === 'comparativa' && (
               <ComparativaView />

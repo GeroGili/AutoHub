@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   Shield, Wrench, Truck, User, Building2, BarChart3,
-  LogIn, LogOut, KeyRound, LifeBuoy, ArrowRight
+  LogIn, LogOut, KeyRound, LifeBuoy, ArrowRight, Crown
 } from 'lucide-react';
 import autohubIsotipo from '../assets/autohub-isotipo.png';
 import autohubWordmark from '../assets/autohub-wordmark.png';
@@ -12,6 +12,7 @@ const ROLES = [
   { id: 'mecanico', label: 'Taller en rampa', icon: Wrench },
   { id: 'asistencia', label: 'Central de auxilio', icon: Truck },
   { id: 'super_admin', label: 'Administración', icon: Shield },
+  { id: 'planes', label: 'Planes', icon: Crown },
   { id: 'comparativa', label: 'Por qué AutoHub', icon: BarChart3 },
 ];
 
@@ -53,7 +54,11 @@ export default function Navbar({
   const visibleRoles = currentUser
     ? (currentUser.rol === 'super_admin'
         ? ROLES
-        : ROLES.filter((r) => r.id === userRoleMapping[currentUser.rol] || r.id === 'comparativa'))
+        : ROLES.filter((r) => (
+            r.id === userRoleMapping[currentUser.rol]
+            || r.id === 'comparativa'
+            || (currentUser.rol === 'propietario' && r.id === 'planes')
+          )))
     : ROLES.filter((r) => r.id === 'comparativa');
 
   const homeRole = currentUser ? (userRoleMapping[currentUser.rol] || 'propietario') : 'login';

@@ -183,6 +183,22 @@ CREATE TABLE IF NOT EXISTS calificaciones (
     reportado BOOLEAN DEFAULT FALSE
 );
 
+-- 12. TABLA: Pagos y Auditoría de Suscripciones (Mercado Pago Orders API)
+CREATE TABLE IF NOT EXISTS pagos_suscripcion (
+    id SERIAL PRIMARY KEY,
+    usuario_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    suscripcion_id INTEGER NOT NULL REFERENCES suscripciones(id) ON DELETE RESTRICT,
+    monto NUMERIC(12, 2) NOT NULL DEFAULT 0.00,
+    moneda VARCHAR(10) NOT NULL DEFAULT 'ARS',
+    estado VARCHAR(30) NOT NULL DEFAULT 'pendiente', -- 'pendiente', 'aprobado', 'rechazado', 'cancelado', 'en_proceso'
+    mp_order_id VARCHAR(120) UNIQUE,
+    mp_payment_id VARCHAR(120),
+    detalle_estado TEXT,
+    es_simulacion BOOLEAN NOT NULL DEFAULT FALSE,
+    fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    fecha_aprobacion TIMESTAMP
+);
+
 -- Índices para optimización de consultas
 CREATE INDEX IF NOT EXISTS idx_vehiculos_propietario ON vehiculos(propietario_id);
 CREATE INDEX IF NOT EXISTS idx_vehiculos_patente ON vehiculos(patente);
@@ -192,6 +208,8 @@ CREATE INDEX IF NOT EXISTS idx_ordenes_mecanico ON ordenes_trabajo(mecanico_id);
 CREATE INDEX IF NOT EXISTS idx_asistencias_estado ON solicitudes_asistencia(estado);
 CREATE INDEX IF NOT EXISTS idx_inventario_taller ON inventario_repuestos(taller_id);
 CREATE INDEX IF NOT EXISTS idx_users_suscripcion ON users(suscripcion_id);
+CREATE INDEX IF NOT EXISTS idx_pagos_suscripcion_usuario ON pagos_suscripcion(usuario_id);
+CREATE INDEX IF NOT EXISTS idx_pagos_suscripcion_estado ON pagos_suscripcion(estado);
 
 -- Validación de exclusividad del plan Super Admin (PostgreSQL)
 CREATE OR REPLACE FUNCTION validar_suscripcion_super_admin()

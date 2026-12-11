@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { FileText, Building2, Send, X, AlertCircle } from 'lucide-react';
 import { api } from '../api';
 
-export default function QuoteModal({ vehiculos, talleres, currentUser, consumo = null, onClose, onSuccess }) {
+export default function QuoteModal({ vehiculos, talleres, currentUser, consumo = null, onOpenPlanes = null, onClose, onSuccess }) {
   const [vehiculoId, setVehiculoId] = useState(vehiculos[0]?.id || '');
   const [tallerId, setTallerId] = useState(talleres[0]?.id || '');
   const [descripcion, setDescripcion] = useState('');
@@ -63,6 +63,15 @@ export default function QuoteModal({ vehiculos, talleres, currentUser, consumo =
               </div>
               {consumo.plan_sugerido && (
                 <div>Solicitá un cambio a <strong>{consumo.plan_sugerido}</strong> para pedir más presupuestos este mes.</div>
+              )}
+              {onOpenPlanes && (
+                <button
+                  type="button"
+                  onClick={onOpenPlanes}
+                  className="mt-1 inline-block font-bold text-slate-950 underline hover:text-blue-700"
+                >
+                  Ver planes y mejorar suscripción →
+                </button>
               )}
             </div>
           )}

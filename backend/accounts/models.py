@@ -123,3 +123,69 @@ class User(models.Model):
             'avatar': self.avatar,
             'fecha_creacion': _fmt_dt(self.fecha_creacion),
         }
+
+
+class PagoSuscripcion(models.Model):
+    usuario = models.ForeignKey(
+        User,
+        db_column='usuario_id',
+        on_delete=models.CASCADE,
+        related_name='pagos_suscripcion',
+    )
+    suscripcion = models.ForeignKey(
+        Suscripcion,
+        db_column='suscripcion_id',
+        on_delete=models.PROTECT,
+        related_name='pagos',
+    )
+    monto = models.FloatField(default=0.0)
+    moneda = models.CharField(max_length=10, default='ARS')
+    estado = models.CharField(max_length=30, default='pendiente')
+    mp_order_id = models.CharField(max_length=120, unique=True, null=True, blank=True)
+    mp_payment_id = models.CharField(max_length=120, null=True, blank=True)
+    detalle_estado = models.TextField(null=True, blank=True)
+    es_simulacion = models.BooleanField(default=False)
+    fecha_creacion = models.DateTimeField(default=datetime.utcnow)
+    fecha_aprobacion = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'pagos_suscripcion'
+        managed = False
+
+    def __str__(self):
+        return f"Pago #{self.id} - {self.usuario_id} -> {self.suscripcion_id} ({self.estado})"
+
+    def to_dict(self):
+        plan_nombre = None
+        plan_codigo = None
+        try:
+            if self.suscripcion_id and self.suscripcion:
+                plan_nombre = self.suscripcion.nombre
+                plan_codigo = self.suscripcion.codigo
+        except Exception:
+            pass
+
+        usuario_nombre = None
+        try:
+            if self.usuario_id and self.usuario:
+                usuario_nombre = self.usuario.nombre_completo
+        except Exception:
+            pass
+
+        return {
+            'id': self.id,
+            'usuario_id': self.usuario_id,
+            'usuario_nombre': usuario_nombre,
+            'suscripcion_id': self.suscripcion_id,
+            'plan_codigo': plan_codigo,
+            'plan_nombre': plan_nombre,
+            'monto': float(self.monto or 0),
+            'moneda': self.moneda,
+            'estado': self.estado,
+            'mp_order_id': self.mp_order_id,
+            'mp_payment_id': self.mp_payment_id,
+            'detalle_estado': self.detalle_estado,
+            'es_simulacion': bool(self.es_simulacion),
+            'fecha_creacion': _fmt_dt(self.fecha_creacion),
+            'fecha_aprobacion': _fmt_dt(self.fecha_aprobacion),
+        }

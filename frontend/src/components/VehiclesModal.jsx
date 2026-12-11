@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Car, Hash, Shield, Calendar, Fuel, Palette, X } from 'lucide-react';
 import { api } from '../api';
 
-export default function VehiclesModal({ currentUser, consumo = null, onClose, onSuccess }) {
+export default function VehiclesModal({ currentUser, consumo = null, onOpenPlanes = null, onClose, onSuccess }) {
   const [marca, setMarca] = useState('');
   const [modelo, setModelo] = useState('');
   const [patente, setPatente] = useState('');
@@ -83,6 +83,15 @@ export default function VehiclesModal({ currentUser, consumo = null, onClose, on
               </div>
               {consumo.plan_sugerido && (
                 <div>Para sumar más unidades podés pasar a: <strong>{consumo.plan_sugerido}</strong>.</div>
+              )}
+              {onOpenPlanes && (
+                <button
+                  type="button"
+                  onClick={onOpenPlanes}
+                  className="mt-1 inline-block font-bold text-slate-950 underline hover:text-blue-700"
+                >
+                  Ver planes y mejorar suscripción →
+                </button>
               )}
             </div>
           )}

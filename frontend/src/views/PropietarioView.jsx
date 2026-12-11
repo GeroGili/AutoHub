@@ -12,7 +12,7 @@ import RateModal from '../components/RateModal';
 import SosTrackingModal from '../components/SosTrackingModal';
 import MapaEstablecimientos from '../components/MapaEstablecimientos';
 
-export default function PropietarioView({ currentUser, sosRefreshKey = 0, onOpenSos, onOpenProfile }) {
+export default function PropietarioView({ currentUser, sosRefreshKey = 0, onOpenSos, onOpenProfile, onOpenPlanes }) {
   const [vehiculos, setVehiculos] = useState([]);
   const [presupuestos, setPresupuestos] = useState([]);
   const [asistencias, setAsistencias] = useState([]);
@@ -160,10 +160,21 @@ export default function PropietarioView({ currentUser, sosRefreshKey = 0, onOpen
                 Cuenta activa
               </span>
               {consumo?.plan && (
-                <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-md">
-                  <Crown className="w-3.5 h-3.5 text-amber-500" />
-                  Plan {consumo.plan.nombre}
-                </span>
+                <>
+                  <span className="inline-flex items-center gap-1 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-md">
+                    <Crown className="w-3.5 h-3.5 text-amber-500" />
+                    Plan {consumo.plan.nombre}
+                  </span>
+                  {onOpenPlanes && consumo.plan.codigo !== 'propietario_full' && (
+                    <button
+                      type="button"
+                      onClick={onOpenPlanes}
+                      className="text-xs font-semibold text-slate-900 bg-cyan-100 hover:bg-cyan-200 border border-cyan-300 px-2.5 py-0.5 rounded-md transition-colors"
+                    >
+                      Mejorar plan
+                    </button>
+                  )}
+                </>
               )}
             </div>
             <p className="text-xs sm:text-sm text-slate-500 mt-0.5 tabular-nums">
@@ -591,6 +602,10 @@ export default function PropietarioView({ currentUser, sosRefreshKey = 0, onOpen
           <VehiclesModal
               currentUser={currentUser}
               consumo={consumo}
+              onOpenPlanes={() => {
+                  setShowAddVehicle(false);
+                  if (onOpenPlanes) onOpenPlanes();
+              }}
               onClose={() => setShowAddVehicle(false)}
               onSuccess={() => {
                   loadData();
@@ -605,6 +620,10 @@ export default function PropietarioView({ currentUser, sosRefreshKey = 0, onOpen
           talleres={talleres}
           currentUser={currentUser}
           consumo={consumo}
+          onOpenPlanes={() => {
+            setShowQuoteModal(false);
+            if (onOpenPlanes) onOpenPlanes();
+          }}
           onClose={() => setShowQuoteModal(false)}
           onSuccess={() => {
             loadData();

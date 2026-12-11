@@ -1,8 +1,16 @@
 from datetime import datetime
+from django.db import transaction
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
-from .models import User, Suscripcion
+from .mercadopago_service import (
+    MercadoPagoError,
+    consultar_orden_mp,
+    crear_orden_checkout,
+    interpretar_estado_orden,
+    is_mp_configured,
+)
+from .models import User, Suscripcion, PagoSuscripcion
 from .subscriptions import (
     PRESTADOR_ROLES,
     get_bulk_consumo,
@@ -465,6 +473,318 @@ def superadmin_suscripciones_uso(request):
                 'por_plan': por_plan,
             },
             'usuarios': filtered,
+        },
+        status=status.HTTP_200_OK,
+    )
+
+
+@api_view(['PUT'])
+def suscripcion_plan_update(request, plan_id):
+    data = request.data or {}
+    admin_user_id = data.get('admin_user_id') or request.query_params.get('admin_user_id')
+    if not _is_super_admin(admin_user_id):
+        return Response(
+            {'error': 'Solo el Administrador General (SuperAdmin) puede editar precios o planes.'},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    plan = Suscripcion.objects.filter(id=plan_id).first()
+    if not plan:
+        return Response({'error': 'Plan no encontrado.'}, status=status.HTTP_404_NOT_FOUND)
+
+    if 'precio_mensual' in data:
+        try:
+            precio = float(data['precio_mensual'])
+        except (TypeError, ValueError):
+            return Response({'error': 'El precio mensual debe ser un número válido.'}, status=status.HTTP_400_BAD_REQUEST)
+        if precio < 0:
+            return Response({'error': 'El precio mensual no puede ser negativo.'}, status=status.HTTP_400_BAD_REQUEST)
+        plan.precio_mensual = round(precio, 2)
+
+    if 'descripcion' in data:
+        plan.descripcion = (data['descripcion'] or '').strip()
+
+    plan.save()
+    return Response(
+        {
+            'success': True,
+            'message': f"Plan {plan.nombre} actualizado.",
+            'plan': plan.to_dict(),
+        },
+        status=status.HTTP_200_OK,
+    )
+
+
+def _aplicar_resultado_orden(pago, order_data):
+    """Actualiza PagoSuscripcion y promueve el plan del usuario de forma idempotente."""
+    parsed = interpretar_estado_orden(order_data)
+    with transaction.atomic():
+        pago.estado = parsed['estado']
+        if parsed['mp_payment_id']:
+            pago.mp_payment_id = parsed['mp_payment_id']
+        pago.detalle_estado = parsed['detalle']
+        if parsed['estado'] == 'aprobado' and not pago.fecha_aprobacion:
+            pago.fecha_aprobacion = datetime.utcnow()
+        pago.save()
+
+        if parsed['estado'] == 'aprobado':
+            usuario = pago.usuario
+            if usuario.suscripcion_id != pago.suscripcion_id:
+                usuario.suscripcion_id = pago.suscripcion_id
+                usuario.save()
+    return pago
+
+
+@api_view(['POST'])
+def mp_crear_orden(request):
+    data = request.data or {}
+    usuario_id = data.get('usuario_id')
+    suscripcion_id = data.get('suscripcion_id')
+    codigo = (data.get('codigo') or '').strip()
+    origin_url = (data.get('origin_url') or '').strip() or request.build_absolute_uri('/').rstrip('/')
+
+    usuario = User.objects.select_related('suscripcion').filter(id=usuario_id).first() if usuario_id else None
+    if not usuario or usuario.rol != 'propietario':
+        return Response(
+            {'error': 'Solo los propietarios pueden iniciar pagos de suscripción.'},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    if suscripcion_id:
+        plan = Suscripcion.objects.filter(id=suscripcion_id, activo=True).first()
+    elif codigo:
+        plan = Suscripcion.objects.filter(codigo=codigo, activo=True).first()
+    else:
+        return Response({'error': 'Indicá el plan a contratar.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    if not plan or plan.solo_super_admin or plan.publico != 'propietario':
+        return Response(
+            {'error': 'El plan seleccionado no está disponible para propietarios.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if usuario.suscripcion_id == plan.id:
+        return Response(
+            {'error': f"Ya tenés activo el Plan {plan.nombre}."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if float(plan.precio_mensual or 0) <= 0:
+        return Response(
+            {
+                'error': (
+                    f"El Plan {plan.nombre} todavía no tiene un precio definido para cobrar por Mercado Pago. "
+                    f"Cargá un monto mayor a $0 desde el panel SuperAdmin."
+                ),
+                'code': 'PRICE_NOT_SET',
+            },
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if not is_mp_configured():
+        return Response(
+            {
+                'error': 'Mercado Pago no está configurado en el servidor (falta la variable MP_ACCESS_TOKEN).',
+                'code': 'MP_NOT_CONFIGURED',
+            },
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+    pago = PagoSuscripcion.objects.create(
+        usuario=usuario,
+        suscripcion=plan,
+        monto=float(plan.precio_mensual),
+        moneda='ARS',
+        estado='pendiente',
+        es_simulacion=False,
+        fecha_creacion=datetime.utcnow(),
+    )
+
+    try:
+        mp_res = crear_orden_checkout(pago, plan, usuario, origin_url)
+    except MercadoPagoError as exc:
+        pago.estado = 'rechazado'
+        pago.detalle_estado = exc.message
+        pago.save()
+        return Response({'error': exc.message}, status=exc.status_code)
+
+    pago.mp_order_id = mp_res['order_id']
+    pago.save()
+
+    return Response(
+        {
+            'success': True,
+            'pago': pago.to_dict(),
+            'order_id': mp_res['order_id'],
+            'checkout_url': mp_res['checkout_url'],
+        },
+        status=status.HTTP_201_CREATED,
+    )
+
+
+@api_view(['POST'])
+def mp_confirmar_orden(request):
+    data = request.data or {}
+    pago_id = data.get('pago_id')
+    order_id = (data.get('order_id') or '').strip() or None
+    external_ref = (data.get('external_reference') or '').strip()
+    usuario_id = data.get('usuario_id')
+
+    if not pago_id and external_ref.startswith('autohub_pago_'):
+        try:
+            pago_id = int(external_ref.replace('autohub_pago_', '', 1))
+        except ValueError:
+            pago_id = None
+
+    pago = None
+    if pago_id:
+        pago = PagoSuscripcion.objects.select_related('usuario', 'suscripcion').filter(id=pago_id).first()
+    elif order_id:
+        pago = PagoSuscripcion.objects.select_related('usuario', 'suscripcion').filter(mp_order_id=order_id).first()
+
+    if not pago:
+        return Response({'error': 'Registro de pago no encontrado.'}, status=status.HTTP_404_NOT_FOUND)
+
+    if usuario_id and int(usuario_id) != pago.usuario_id:
+        return Response({'error': 'No tenés permiso para consultar este pago.'}, status=status.HTTP_403_FORBIDDEN)
+
+    if order_id and not pago.mp_order_id:
+        pago.mp_order_id = order_id
+        pago.save()
+
+    if pago.estado != 'aprobado':
+        if not pago.mp_order_id:
+            return Response(
+                {'error': 'La orden aún no tiene un identificador de Mercado Pago asociado.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            order_data = consultar_orden_mp(pago.mp_order_id)
+        except MercadoPagoError as exc:
+            return Response({'error': exc.message}, status=exc.status_code)
+        _aplicar_resultado_orden(pago, order_data)
+
+    usuario = User.objects.select_related('suscripcion').get(id=pago.usuario_id)
+    return Response(
+        {
+            'success': pago.estado == 'aprobado',
+            'estado': pago.estado,
+            'pago': pago.to_dict(),
+            'user': usuario.to_dict(),
+            'consumo': get_user_consumo(usuario),
+        },
+        status=status.HTTP_200_OK,
+    )
+
+
+@api_view(['POST'])
+def mp_webhook(request):
+    data = request.data or {}
+    event_type = str(data.get('type') or request.query_params.get('type') or '').lower()
+    action = str(data.get('action') or '').lower()
+    data_obj = data.get('data') if isinstance(data.get('data'), dict) else {}
+    order_id = (
+        data_obj.get('id')
+        or request.query_params.get('data.id')
+        or request.query_params.get('id')
+    )
+
+    if order_id and ('order' in event_type or action.startswith('order') or not event_type):
+        pago = PagoSuscripcion.objects.select_related('usuario', 'suscripcion').filter(mp_order_id=str(order_id)).first()
+        if pago and pago.estado != 'aprobado' and is_mp_configured():
+            try:
+                order_data = consultar_orden_mp(str(order_id))
+                _aplicar_resultado_orden(pago, order_data)
+            except Exception:
+                pass
+
+    return Response({'received': True}, status=status.HTTP_200_OK)
+
+
+@api_view(['POST'])
+def user_upgrade_plan(request, user_id):
+    usuario = User.objects.select_related('suscripcion').filter(id=user_id).first()
+    if not usuario:
+        return Response({'error': 'Usuario no encontrado.'}, status=status.HTTP_404_NOT_FOUND)
+    if usuario.rol != 'propietario':
+        return Response(
+            {'error': 'Solo los propietarios pueden cambiar su plan desde esta opción.'},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    data = request.data or {}
+    suscripcion_id = data.get('suscripcion_id')
+    codigo = (data.get('codigo') or '').strip()
+    simular_demo = bool(data.get('simular_demo'))
+
+    if suscripcion_id:
+        plan = Suscripcion.objects.filter(id=suscripcion_id, activo=True).first()
+    elif codigo:
+        plan = Suscripcion.objects.filter(codigo=codigo, activo=True).first()
+    else:
+        return Response({'error': 'Indicá el plan al que querés cambiar.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    if not plan or plan.solo_super_admin or plan.publico != 'propietario':
+        return Response({'error': 'Plan no válido para propietarios.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    es_free = plan.codigo == 'propietario_free' and float(plan.precio_mensual or 0) == 0
+    if not es_free:
+        if is_mp_configured() and float(plan.precio_mensual or 0) > 0:
+            return Response(
+                {'error': 'Este plan requiere completar el pago a través de Mercado Pago.'},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        if not simular_demo:
+            return Response(
+                {'error': 'Para activar un plan pago sin pasarela activa, confirmá el modo demo o configurá Mercado Pago.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+    with transaction.atomic():
+        usuario.suscripcion = plan
+        usuario.save()
+        if not es_free:
+            PagoSuscripcion.objects.create(
+                usuario=usuario,
+                suscripcion=plan,
+                monto=float(plan.precio_mensual or 0),
+                moneda='ARS',
+                estado='aprobado',
+                detalle_estado='Activación en Modo Demo (sin MP_ACCESS_TOKEN o precio por definir)',
+                es_simulacion=True,
+                fecha_creacion=datetime.utcnow(),
+                fecha_aprobacion=datetime.utcnow(),
+            )
+
+    return Response(
+        {
+            'success': True,
+            'message': f"Tu cuenta ahora tiene activo el Plan {plan.nombre}.",
+            'user': usuario.to_dict(),
+            'consumo': get_user_consumo(usuario),
+        },
+        status=status.HTTP_200_OK,
+    )
+
+
+@api_view(['GET'])
+def pagos_historial(request):
+    usuario_id = request.query_params.get('usuario_id')
+    admin_user_id = request.query_params.get('admin_user_id')
+
+    qs = PagoSuscripcion.objects.select_related('usuario', 'suscripcion').order_by('-id')
+    if _is_super_admin(admin_user_id):
+        if usuario_id:
+            qs = qs.filter(usuario_id=usuario_id)
+    elif usuario_id:
+        qs = qs.filter(usuario_id=usuario_id)
+    else:
+        return Response({'error': 'Indicá usuario_id para consultar el historial.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    return Response(
+        {
+            'mp_configured': is_mp_configured(),
+            'pagos': [p.to_dict() for p in qs[:50]],
         },
         status=status.HTTP_200_OK,
     )

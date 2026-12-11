@@ -59,8 +59,14 @@ urlpatterns = [
     re_path(r'^api/users/(?P<user_id>\d+)/?$', accounts_views.user_detail),
     re_path(r'^api/users/(?P<user_id>\d+)/consumo/?$', accounts_views.user_consumo),
     re_path(r'^api/users/(?P<user_id>\d+)/suscripcion/?$', accounts_views.user_suscripcion_update),
+    re_path(r'^api/users/(?P<user_id>\d+)/upgrade-plan/?$', accounts_views.user_upgrade_plan),
     re_path(r'^api/suscripciones/?$', accounts_views.suscripciones_list),
+    re_path(r'^api/suscripciones/(?P<plan_id>\d+)/?$', accounts_views.suscripcion_plan_update),
     re_path(r'^api/superadmin/suscripciones-uso/?$', accounts_views.superadmin_suscripciones_uso),
+    re_path(r'^api/pagos/mercadopago/orden/?$', accounts_views.mp_crear_orden),
+    re_path(r'^api/pagos/mercadopago/confirmar/?$', accounts_views.mp_confirmar_orden),
+    re_path(r'^api/pagos/mercadopago/webhook/?$', accounts_views.mp_webhook),
+    re_path(r'^api/pagos/historial/?$', accounts_views.pagos_historial),
 
     # Vehículos, Historial, Mantenimientos & Notificaciones (vehiculos)
     re_path(r'^api/vehiculos/?$', vehiculos_views.vehiculos_list_create),
