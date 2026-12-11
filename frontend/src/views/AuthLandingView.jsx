@@ -5,6 +5,7 @@ import {
   ArrowRight, KeyRound, Check
 } from 'lucide-react';
 import { api } from '../api';
+import { loginWithGooglePopup } from '../utils/googleAuth';
 import CambioPasswordModal from '../components/CambioPasswordModal';
 import autohubIsotipo from '../assets/autohub-isotipo.png';
 
@@ -115,15 +116,13 @@ export default function AuthLandingView({ onLoginSuccess, onExploreCompetitors }
     setError('');
     setLoading(true);
     try {
-      const res = await api.loginWithGoogle(null);
-      if (res.pending) {
-        setError('El acceso con Google estará disponible próximamente. Por ahora podés ingresar con tu email y contraseña.');
-        return;
+      const res = await loginWithGooglePopup();
+      if (res?.cancelled) return;
+      if (res?.user) {
+        onLoginSuccess(res.user);
       }
-      if (res.error) { setError(res.error); return; }
-      onLoginSuccess(res.user);
-    } catch {
-      setError('Error al conectar con Google.');
+    } catch (err) {
+      setError(err?.message || 'Error al conectar con Google.');
     } finally {
       setLoading(false);
     }

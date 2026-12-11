@@ -1,8 +1,11 @@
+import re
+import secrets
 from datetime import datetime
 from django.db import connection, transaction
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
+from .google_auth import GoogleAuthError, is_google_auth_configured, verify_google_token
 from .mercadopago_service import (
     MercadoPagoError,
     consultar_orden_mp,
@@ -55,14 +58,81 @@ def login_view(request):
         )
 
 
+def _generate_unique_username(email):
+    local_part = (email.split('@')[0] if '@' in email else email) or 'usuario'
+    base = re.sub(r'[^a-zA-Z0-9_]', '_', local_part).strip('_').lower()[:40] or 'usuario'
+    candidate = base
+    suffix = 1
+    while User.objects.filter(username__iexact=candidate).exists():
+        candidate = f"{base[:34]}_{suffix}"
+        suffix += 1
+    return candidate
+
+
 @api_view(['POST'])
 def google_login(request):
+    if not is_google_auth_configured():
+        return Response(
+            {
+                'error': 'La autenticación con Google estará disponible próximamente.',
+                'pending': True,
+            },
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+
+    data = request.data or {}
+    access_token = (data.get('access_token') or '').strip() or None
+    credential = (data.get('credential') or '').strip() or None
+
+    if not access_token and not credential:
+        return Response(
+            {'error': 'Falta el token de Google para iniciar sesión.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        profile = verify_google_token(access_token=access_token, credential=credential)
+    except GoogleAuthError as exc:
+        return Response({'error': exc.message}, status=exc.status_code)
+
+    email = profile['email']
+    avatar = (profile.get('avatar') or '')[:255] or None
+    nombre = (profile.get('nombre') or email.split('@')[0])[:120]
+
+    user = User.objects.select_related('suscripcion').filter(email__iexact=email).first()
+    is_new_user = False
+
+    if user:
+        if avatar and not user.avatar:
+            user.avatar = avatar
+            user.save()
+    else:
+        is_new_user = True
+        user = User(
+            username=_generate_unique_username(email),
+            email=email,
+            nombre_completo=nombre,
+            rol='propietario',
+            suscripcion=get_default_plan_for_rol('propietario'),
+            avatar=avatar,
+            fecha_creacion=datetime.utcnow(),
+        )
+        user.set_password(secrets.token_urlsafe(32))
+        user.save()
+
     return Response(
         {
-            'error': 'La autenticación con Google estará disponible próximamente.',
-            'pending': True,
+            'success': True,
+            'is_new_user': is_new_user,
+            'message': (
+                f"Cuenta creada con Google. ¡Bienvenido {user.nombre_completo}!"
+                if is_new_user
+                else f"Bienvenido {user.nombre_completo}"
+            ),
+            'token': f"autohub-token-{user.id}-{user.rol}",
+            'user': user.to_dict(),
         },
-        status=status.HTTP_503_SERVICE_UNAVAILABLE,
+        status=status.HTTP_201_CREATED if is_new_user else status.HTTP_200_OK,
     )
 
 

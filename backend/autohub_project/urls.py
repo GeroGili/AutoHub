@@ -5,6 +5,7 @@ from django.db import connection
 from django.http import JsonResponse
 from django.urls import path, re_path
 from accounts import views as accounts_views
+from accounts.google_auth import is_google_auth_configured
 from accounts.mercadopago_service import is_mp_configured
 from vehiculos import views as vehiculos_views
 from talleres import views as talleres_views
@@ -23,6 +24,7 @@ def health_check(request):
                 'db_connected': True,
                 'engine': engine.split('.')[-1],
                 'mp_configured': is_mp_configured(),
+                'google_configured': is_google_auth_configured(),
             },
             status=200,
         )
