@@ -5,6 +5,7 @@ from django.db import connection
 from django.http import JsonResponse
 from django.urls import path, re_path
 from accounts import views as accounts_views
+from accounts.mercadopago_service import is_mp_configured
 from vehiculos import views as vehiculos_views
 from talleres import views as talleres_views
 from asistencias import views as asistencias_views
@@ -17,7 +18,12 @@ def health_check(request):
             cursor.execute('SELECT 1')
             cursor.fetchone()
         return JsonResponse(
-            {'ok': True, 'db_connected': True, 'engine': engine.split('.')[-1]},
+            {
+                'ok': True,
+                'db_connected': True,
+                'engine': engine.split('.')[-1],
+                'mp_configured': is_mp_configured(),
+            },
             status=200,
         )
     except Exception as exc:

@@ -105,6 +105,9 @@ export default function PlanesView({ currentUser, onUserUpdated, mpReturnNotice 
       if (historialData && !historialData.error) {
         setMpConfigured(Boolean(historialData.mp_configured));
         setPagos(Array.isArray(historialData.pagos) ? historialData.pagos : []);
+        if (historialData.db_warning) {
+          setFeedback({ tipo: 'error', mensaje: historialData.db_warning });
+        }
       }
       if (Array.isArray(usersData)) {
         setUsuarios(usersData.filter((u) => u.rol !== 'super_admin'));

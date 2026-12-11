@@ -772,19 +772,24 @@ def pagos_historial(request):
     usuario_id = request.query_params.get('usuario_id')
     admin_user_id = request.query_params.get('admin_user_id')
 
-    qs = PagoSuscripcion.objects.select_related('usuario', 'suscripcion').order_by('-id')
-    if _is_super_admin(admin_user_id):
-        if usuario_id:
-            qs = qs.filter(usuario_id=usuario_id)
-    elif usuario_id:
-        qs = qs.filter(usuario_id=usuario_id)
-    else:
+    if not _is_super_admin(admin_user_id) and not usuario_id:
         return Response({'error': 'Indicá usuario_id para consultar el historial.'}, status=status.HTTP_400_BAD_REQUEST)
 
-    return Response(
-        {
-            'mp_configured': is_mp_configured(),
-            'pagos': [p.to_dict() for p in qs[:50]],
-        },
-        status=status.HTTP_200_OK,
-    )
+    pagos_list = []
+    db_warning = None
+    try:
+        qs = PagoSuscripcion.objects.select_related('usuario', 'suscripcion').order_by('-id')
+        if usuario_id:
+            qs = qs.filter(usuario_id=usuario_id)
+        pagos_list = [p.to_dict() for p in qs[:50]]
+    except Exception as exc:
+        db_warning = f"Verificá que la tabla pagos_suscripcion exista en Supabase ({exc})."
+
+    payload = {
+        'mp_configured': is_mp_configured(),
+        'pagos': pagos_list,
+    }
+    if db_warning:
+        payload['db_warning'] = db_warning
+
+    return Response(payload, status=status.HTTP_200_OK)
