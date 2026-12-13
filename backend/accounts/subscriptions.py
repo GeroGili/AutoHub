@@ -226,3 +226,113 @@ def get_bulk_consumo(users_qs, mes_param=None):
             **consumo,
         })
     return mes_str, items
+
+
+MESES_ES = ('', 'Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic')
+
+
+def build_clase_resumen(por_plan, total_usuarios):
+    """Construye el desglose ordenado por clase de suscripción incluyendo MRR estimado."""
+    planes = list(Suscripcion.objects.filter(activo=True, solo_super_admin=False).order_by('id'))
+    clases = []
+    mrr_total = 0.0
+    for p in planes:
+        cantidad = int(por_plan.get(p.codigo, 0))
+        porcentaje = round((cantidad / total_usuarios) * 100) if total_usuarios > 0 else 0
+        precio = float(p.precio_mensual or 0)
+        mrr_estimado = round(cantidad * precio, 2)
+        mrr_total += mrr_estimado
+        etiqueta = (
+            f"Prestador {p.nombre}" if p.publico == 'prestador'
+            else f"Propietario {p.nombre}" if p.publico == 'propietario'
+            else p.nombre
+        )
+        clases.append({
+            'id': p.id,
+            'codigo': p.codigo,
+            'nombre': p.nombre,
+            'etiqueta': etiqueta,
+            'publico': p.publico,
+            'precio_mensual': precio,
+            'cantidad': cantidad,
+            'porcentaje': porcentaje,
+            'mrr_estimado': mrr_estimado,
+        })
+    return clases, round(mrr_total, 2)
+
+
+def get_superadmin_dashboard_series(mes_param=None, months_count=6):
+    """Devuelve serie mensual (últimos N meses hasta mes_param) de actividad, altas y pagos."""
+    from talleres.models import Presupuesto
+    from asistencias.models import SolicitudAsistencia
+    from .models import PagoSuscripcion, User
+
+    mes_str, _, _ = parse_mes_range(mes_param)
+    end_year, end_month = [int(x) for x in mes_str.split('-')]
+
+    buckets = []
+    for offset in range(months_count - 1, -1, -1):
+        total_months = (end_year * 12 + (end_month - 1)) - offset
+        y, m0 = divmod(total_months, 12)
+        m = m0 + 1
+        key = f"{y:04d}-{m:02d}"
+        buckets.append({
+            'mes': key,
+            'label': f"{MESES_ES[m]} {str(y)[-2:]}",
+            'presupuestos': 0,
+            'asistencias': 0,
+            'eventos': 0,
+            'altas': 0,
+            'pagos_aprobados': 0,
+            'ingresos': 0.0,
+        })
+
+    bucket_map = {b['mes']: b for b in buckets}
+    first_y, first_m = [int(x) for x in buckets[0]['mes'].split('-')]
+    range_start = datetime(first_y, first_m, 1, 0, 0, 0)
+    if end_month == 12:
+        range_end = datetime(end_year + 1, 1, 1, 0, 0, 0)
+    else:
+        range_end = datetime(end_year, end_month + 1, 1, 0, 0, 0)
+
+    for dt in Presupuesto.objects.filter(
+        fecha_solicitud__gte=range_start, fecha_solicitud__lt=range_end
+    ).values_list('fecha_solicitud', flat=True):
+        if dt:
+            b = bucket_map.get(f"{dt.year:04d}-{dt.month:02d}")
+            if b:
+                b['presupuestos'] += 1
+                b['eventos'] += 1
+
+    for dt in SolicitudAsistencia.objects.filter(
+        fecha_solicitud__gte=range_start, fecha_solicitud__lt=range_end
+    ).values_list('fecha_solicitud', flat=True):
+        if dt:
+            b = bucket_map.get(f"{dt.year:04d}-{dt.month:02d}")
+            if b:
+                b['asistencias'] += 1
+                b['eventos'] += 1
+
+    for dt in User.objects.exclude(rol='super_admin').filter(
+        fecha_creacion__gte=range_start, fecha_creacion__lt=range_end
+    ).values_list('fecha_creacion', flat=True):
+        if dt:
+            b = bucket_map.get(f"{dt.year:04d}-{dt.month:02d}")
+            if b:
+                b['altas'] += 1
+
+    try:
+        for dt, monto in PagoSuscripcion.objects.filter(
+            estado='aprobado',
+            fecha_aprobacion__gte=range_start,
+            fecha_aprobacion__lt=range_end,
+        ).values_list('fecha_aprobacion', 'monto'):
+            if dt:
+                b = bucket_map.get(f"{dt.year:04d}-{dt.month:02d}")
+                if b:
+                    b['pagos_aprobados'] += 1
+                    b['ingresos'] = round(b['ingresos'] + float(monto or 0), 2)
+    except Exception:
+        pass
+
+    return buckets

@@ -16,8 +16,10 @@ from .mercadopago_service import (
 from .models import User, Suscripcion, PagoSuscripcion
 from .subscriptions import (
     PRESTADOR_ROLES,
+    build_clase_resumen,
     get_bulk_consumo,
     get_default_plan_for_rol,
+    get_superadmin_dashboard_series,
     get_user_consumo,
 )
 
@@ -531,6 +533,9 @@ def superadmin_suscripciones_uso(request):
                 continue
         filtered.append(item)
 
+    por_clase, mrr_total = build_clase_resumen(por_plan, len(all_items))
+    serie_mensual = get_superadmin_dashboard_series(mes_str, months_count=6)
+
     return Response(
         {
             'mes': mes_str,
@@ -541,6 +546,9 @@ def superadmin_suscripciones_uso(request):
                 'con_excedente_sos': con_excedente_sos,
                 'cerca_limite': cerca_limite,
                 'por_plan': por_plan,
+                'por_clase': por_clase,
+                'mrr_total': mrr_total,
+                'serie_mensual': serie_mensual,
             },
             'usuarios': filtered,
         },

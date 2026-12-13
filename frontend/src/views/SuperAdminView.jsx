@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { api } from '../api';
 import CrearTallerModal from '../components/CrearTallerModal';
+import SuscripcionesTablero from '../components/SuscripcionesTablero';
 
 const ROL_LABEL = {
   propietario: 'Propietario',
@@ -438,29 +439,23 @@ export default function SuperAdminView({ currentUser }) {
         </div>
 
         {usoSuscripciones?.resumen && (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3.5">
-              <span className="text-[11px] font-semibold text-slate-500 block">Cuentas monitoreadas</span>
-              <span className="text-xl font-extrabold text-slate-900 tabular-nums">
-                {usoSuscripciones.resumen.total_usuarios}
+          <div className="space-y-4">
+            <SuscripcionesTablero
+              resumen={usoSuscripciones.resumen}
+              mes={usoSuscripciones.mes}
+              planActivoFiltro={planFiltro}
+              onSelectPlanFiltro={(codigo) => setPlanFiltro(codigo)}
+            />
+
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+              <span className="bg-blue-50 border border-blue-200 text-blue-800 px-2.5 py-1 rounded-lg tabular-nums">
+                Eventos del mes ({usoSuscripciones.mes}): {usoSuscripciones.resumen.total_eventos_mes}
               </span>
-            </div>
-            <div className="bg-blue-50/70 border border-blue-200/80 rounded-xl p-3.5">
-              <span className="text-[11px] font-semibold text-blue-700 block">Eventos del mes ({usoSuscripciones.mes})</span>
-              <span className="text-xl font-extrabold text-blue-900 tabular-nums">
-                {usoSuscripciones.resumen.total_eventos_mes}
+              <span className="bg-amber-50 border border-amber-200 text-amber-800 px-2.5 py-1 rounded-lg tabular-nums">
+                Cuentas al límite / cerca: {usoSuscripciones.resumen.al_limite} / {usoSuscripciones.resumen.cerca_limite}
               </span>
-            </div>
-            <div className="bg-amber-50/70 border border-amber-200/80 rounded-xl p-3.5">
-              <span className="text-[11px] font-semibold text-amber-800 block">Al límite / Cerca</span>
-              <span className="text-xl font-extrabold text-amber-900 tabular-nums">
-                {usoSuscripciones.resumen.al_limite} / {usoSuscripciones.resumen.cerca_limite}
-              </span>
-            </div>
-            <div className="bg-red-50/70 border border-red-200/80 rounded-xl p-3.5">
-              <span className="text-[11px] font-semibold text-red-700 block">Excedentes SOS</span>
-              <span className="text-xl font-extrabold text-red-900 tabular-nums">
-                {usoSuscripciones.resumen.con_excedente_sos}
+              <span className="bg-red-50 border border-red-200 text-red-700 px-2.5 py-1 rounded-lg tabular-nums">
+                Excedentes SOS: {usoSuscripciones.resumen.con_excedente_sos}
               </span>
             </div>
           </div>
