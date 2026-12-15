@@ -3,15 +3,7 @@
     <item
         android:id="@+id/nav_prop_garage"
         android:icon="@drawable/ic_car"
-        android:title="Garage" />
-    <item
-        android:id="@+id/nav_prop_presupuestos"
-        android:icon="@drawable/ic_file_text"
-        android:title="Presupuestos" />
-    <item
-        android:id="@+id/nav_prop_talleres"
-        android:icon="@drawable/ic_map_pin"
-        android:title="Talleres" />
+        android:title="Vehículos" />
     <item
         android:id="@+id/nav_prop_sos"
         android:icon="@drawable/ic_sos"

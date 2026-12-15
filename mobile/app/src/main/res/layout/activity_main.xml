@@ -64,15 +64,6 @@
                 android:src="@drawable/ic_refresh"
                 app:tint="@color/ink_secondary" />
 
-            <ImageButton
-                android:id="@+id/btnTopComparativa"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="Comparativa"
-                android:src="@drawable/ic_star"
-                app:tint="@color/warning_amber" />
-
             <TextView
                 android:id="@+id/btnTopProfile"
                 android:layout_width="36dp"

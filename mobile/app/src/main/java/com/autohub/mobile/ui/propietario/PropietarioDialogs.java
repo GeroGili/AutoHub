@@ -5,12 +5,12 @@ import android.content.Context;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.LinearLayout;
-import android.widget.RatingBar;
 import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -19,7 +19,6 @@ import androidx.appcompat.app.AlertDialog;
 
 import com.autohub.mobile.data.ApiClient;
 import com.autohub.mobile.data.UiFormatters;
-import com.autohub.mobile.model.ProveedorAsistencia;
 import com.autohub.mobile.model.Taller;
 import com.autohub.mobile.model.User;
 import com.autohub.mobile.model.Vehiculo;
@@ -221,7 +220,7 @@ public class PropietarioDialogs {
 
         EditText etDesc = addField(ctx, form, "Descripción / Memo del service");
         etDesc.setMinLines(3);
-        etDesc.setGravity(android.view.Gravity.TOP | android.view.Gravity.START);
+        etDesc.setGravity(Gravity.TOP | Gravity.START);
         etDesc.setHint("Detallá repuestos instalados, marca de aceite, observaciones...");
 
         AlertDialog dialog = new MaterialAlertDialogBuilder(ctx)
@@ -286,176 +285,6 @@ public class PropietarioDialogs {
         dialog.show();
     }
 
-    public static void showRequestQuote(Context ctx, User user, List<Vehiculo> vehiculos, List<Taller> talleres, Integer preselectedTallerId, Runnable onSuccess) {
-        if (vehiculos == null || vehiculos.isEmpty()) {
-            Toast.makeText(ctx, "Primero agregá un vehículo en tu garage", Toast.LENGTH_LONG).show();
-            return;
-        }
-        if (talleres == null || talleres.isEmpty()) {
-            Toast.makeText(ctx, "No hay talleres disponibles en este momento", Toast.LENGTH_LONG).show();
-            return;
-        }
-
-        LinearLayout form = createFormLayout(ctx);
-
-        addLabel(ctx, form, "Vehículo");
-        Spinner spVeh = new Spinner(ctx);
-        List<String> vLabels = new ArrayList<>();
-        for (Vehiculo v : vehiculos) vLabels.add(v.getTitulo() + " (" + v.patente + ")");
-        spVeh.setAdapter(new ArrayAdapter<>(ctx, android.R.layout.simple_spinner_dropdown_item, vLabels));
-        form.addView(spVeh);
-
-        addLabel(ctx, form, "Taller mecánico destino");
-        Spinner spTaller = new Spinner(ctx);
-        List<String> tLabels = new ArrayList<>();
-        int selectedIdx = 0;
-        for (int i = 0; i < talleres.size(); i++) {
-            Taller t = talleres.get(i);
-            tLabels.add(t.nombre + " (★ " + String.format(Locale.US, "%.1f", t.calificacionPromedio) + ")");
-            if (preselectedTallerId != null && t.id == preselectedTallerId) selectedIdx = i;
-        }
-        spTaller.setAdapter(new ArrayAdapter<>(ctx, android.R.layout.simple_spinner_dropdown_item, tLabels));
-        spTaller.setSelection(selectedIdx);
-        form.addView(spTaller);
-
-        EditText etDesc = addField(ctx, form, "Describí el problema o servicio que necesitás");
-        etDesc.setMinLines(3);
-
-        AlertDialog dialog = new MaterialAlertDialogBuilder(ctx)
-                .setTitle("Solicitar presupuesto")
-                .setView(wrapScroll(ctx, form))
-                .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Enviar solicitud", null)
-                .create();
-
-        dialog.setOnShowListener(dlg -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(btn -> {
-            String desc = val(etDesc);
-            if (desc.isEmpty()) {
-                Toast.makeText(ctx, "Contanos qué problema o service querés cotizar", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            Vehiculo v = vehiculos.get(spVeh.getSelectedItemPosition());
-            Taller t = talleres.get(spTaller.getSelectedItemPosition());
-
-            JSONObject body = new JSONObject();
-            try {
-                body.put("propietario_id", user.id);
-                body.put("vehiculo_id", v.id);
-                body.put("taller_id", t.id);
-                body.put("descripcion_problema", desc);
-            } catch (Exception ignored) {}
-
-            btn.setEnabled(false);
-            new ApiClient(ctx).addPresupuesto(body, new ApiClient.Callback<JSONObject>() {
-                @Override
-                public void onSuccess(JSONObject data) {
-                    dialog.dismiss();
-                    Toast.makeText(ctx, "Presupuesto solicitado a " + t.nombre, Toast.LENGTH_SHORT).show();
-                    if (onSuccess != null) onSuccess.run();
-                }
-
-                @Override
-                public void onError(String message) {
-                    btn.setEnabled(true);
-                    Toast.makeText(ctx, message, Toast.LENGTH_LONG).show();
-                }
-            });
-        }));
-        dialog.show();
-    }
-
-    public static void showRateService(Context ctx, User user, List<Taller> talleres, List<ProveedorAsistencia> proveedores, Runnable onSuccess) {
-        LinearLayout form = createFormLayout(ctx);
-
-        addLabel(ctx, form, "Tipo de servicio a calificar");
-        Spinner spTipoEntidad = new Spinner(ctx);
-        spTipoEntidad.setAdapter(new ArrayAdapter<>(ctx, android.R.layout.simple_spinner_dropdown_item,
-                new String[]{"Taller mecánico", "Auxilio vial / Grúa"}));
-        form.addView(spTipoEntidad);
-
-        addLabel(ctx, form, "Seleccioná el establecimiento o proveedor");
-        Spinner spDestino = new Spinner(ctx);
-        form.addView(spDestino);
-
-        List<String> tallerNames = new ArrayList<>();
-        if (talleres != null) for (Taller t : talleres) tallerNames.add(t.nombre);
-        List<String> provNames = new ArrayList<>();
-        if (proveedores != null) for (ProveedorAsistencia p : proveedores) provNames.add(p.nombre);
-
-        spTipoEntidad.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
-            @Override
-            public void onItemSelected(AdapterView<?> parent, View view, int pos, long id) {
-                List<String> items = pos == 0 ? tallerNames : provNames;
-                spDestino.setAdapter(new ArrayAdapter<>(ctx, android.R.layout.simple_spinner_dropdown_item, items));
-            }
-
-            @Override public void onNothingSelected(AdapterView<?> parent) {}
-        });
-
-        addLabel(ctx, form, "Puntuación");
-        RatingBar rb = new RatingBar(ctx, null, android.R.attr.ratingBarStyle);
-        rb.setNumStars(5);
-        rb.setStepSize(1f);
-        rb.setRating(5f);
-        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        rb.setLayoutParams(rlp);
-        form.addView(rb);
-
-        EditText etComentario = addField(ctx, form, "Tu opinión (atención, tiempos, calidad)");
-        etComentario.setMinLines(3);
-
-        AlertDialog dialog = new MaterialAlertDialogBuilder(ctx)
-                .setTitle("Calificar servicio")
-                .setView(wrapScroll(ctx, form))
-                .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Publicar calificación", null)
-                .create();
-
-        dialog.setOnShowListener(dlg -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(btn -> {
-            boolean esTaller = spTipoEntidad.getSelectedItemPosition() == 0;
-            int idx = spDestino.getSelectedItemPosition();
-            if ((esTaller && (talleres == null || idx < 0 || idx >= talleres.size()))
-                    || (!esTaller && (proveedores == null || idx < 0 || idx >= proveedores.size()))) {
-                Toast.makeText(ctx, "No hay destino seleccionado", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            String comentario = val(etComentario);
-            if (comentario.isEmpty()) {
-                Toast.makeText(ctx, "Escribí un breve comentario", Toast.LENGTH_SHORT).show();
-                return;
-            }
-
-            JSONObject body = new JSONObject();
-            try {
-                body.put("usuario_id", user.id);
-                body.put("tipo_entidad", esTaller ? "taller" : "proveedor_asistencia");
-                if (esTaller) body.put("taller_id", talleres.get(idx).id);
-                else body.put("proveedor_id", proveedores.get(idx).id);
-                body.put("puntuacion", Math.max(1, Math.round(rb.getRating())));
-                body.put("comentario", comentario);
-            } catch (Exception ignored) {}
-
-            btn.setEnabled(false);
-            new ApiClient(ctx).addCalificacion(body, new ApiClient.Callback<JSONObject>() {
-                @Override
-                public void onSuccess(JSONObject data) {
-                    dialog.dismiss();
-                    Toast.makeText(ctx, "¡Gracias por tu calificación!", Toast.LENGTH_SHORT).show();
-                    if (onSuccess != null) onSuccess.run();
-                }
-
-                @Override
-                public void onError(String message) {
-                    btn.setEnabled(true);
-                    Toast.makeText(ctx, message, Toast.LENGTH_LONG).show();
-                }
-            });
-        }));
-        dialog.show();
-    }
-
-    // ---- Small UI helpers ----
     private static LinearLayout createFormLayout(Context ctx) {
         LinearLayout form = new LinearLayout(ctx);
         form.setOrientation(LinearLayout.VERTICAL);

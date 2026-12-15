@@ -22,7 +22,6 @@ import com.autohub.mobile.R;
 import com.autohub.mobile.data.ApiClient;
 import com.autohub.mobile.data.UiFormatters;
 import com.autohub.mobile.model.NotificacionMantenimiento;
-import com.autohub.mobile.model.ProveedorAsistencia;
 import com.autohub.mobile.model.SolicitudAsistencia;
 import com.autohub.mobile.model.Taller;
 import com.autohub.mobile.model.User;
@@ -60,7 +59,6 @@ public class PropietarioGarageFragment extends Fragment implements Refreshable {
 
     private List<Vehiculo> vehiculos = new ArrayList<>();
     private List<Taller> talleres = new ArrayList<>();
-    private List<ProveedorAsistencia> proveedores = new ArrayList<>();
     private List<NotificacionMantenimiento> notificaciones = new ArrayList<>();
     private SolicitudAsistencia activeSos;
 
@@ -107,10 +105,12 @@ public class PropietarioGarageFragment extends Fragment implements Refreshable {
         swipe.setOnRefreshListener(this::refreshData);
         view.findViewById(R.id.btnGarageAddVehicle).setOnClickListener(v -> openAddVehicle());
         view.findViewById(R.id.tvGarageNewAutoLink).setOnClickListener(v -> openAddVehicle());
-        view.findViewById(R.id.btnGarageQuote).setOnClickListener(v ->
-                PropietarioDialogs.showRequestQuote(requireContext(), user, vehiculos, talleres, null, this::refreshData));
-        view.findViewById(R.id.btnGarageRate).setOnClickListener(v ->
-                PropietarioDialogs.showRateService(requireContext(), user, talleres, proveedores, this::refreshData));
+        view.findViewById(R.id.btnGarageQuickSos).setOnClickListener(v -> {
+            if (getActivity() instanceof MainActivity) {
+                Integer firstId = vehiculos.isEmpty() ? null : vehiculos.get(0).id;
+                ((MainActivity) getActivity()).openPropietarioSosTab(firstId);
+            }
+        });
 
         refreshData();
     }
@@ -145,7 +145,7 @@ public class PropietarioGarageFragment extends Fragment implements Refreshable {
                 swipe.setRefreshing(false);
                 vehiculos = Vehiculo.listFromJson(data);
                 String word = vehiculos.size() == 1 ? "vehículo" : "vehículos";
-                tvSummary.setText("Tenés " + vehiculos.size() + " " + word + " con historial y alertas al día.");
+                tvSummary.setText("Tenés " + vehiculos.size() + " " + word + " con historial, service y auxilio SOS.");
                 renderVehiculos();
             }
 
@@ -175,17 +175,6 @@ public class PropietarioGarageFragment extends Fragment implements Refreshable {
             public void onSuccess(JSONArray data) {
                 if (!isAdded()) return;
                 talleres = Taller.listFromJson(data);
-            }
-
-            @Override
-            public void onError(String message) {}
-        });
-
-        api.getProveedores(new ApiClient.Callback<JSONArray>() {
-            @Override
-            public void onSuccess(JSONArray data) {
-                if (!isAdded()) return;
-                proveedores = ProveedorAsistencia.listFromJson(data);
             }
 
             @Override
@@ -298,24 +287,13 @@ public class PropietarioGarageFragment extends Fragment implements Refreshable {
                 col.addView(line);
             }
 
-            LinearLayout btnRow = new LinearLayout(requireContext());
-            btnRow.setOrientation(LinearLayout.HORIZONTAL);
-            btnRow.setPadding(0, (int) (10 * d), 0, 0);
-
-            MaterialButton btnQuote = new MaterialButton(requireContext(), null,
-                    com.google.android.material.R.attr.materialButtonOutlinedStyle);
-            btnQuote.setText("Pedir presupuesto");
-            btnQuote.setTextSize(12f);
-            btnQuote.setOnClickListener(v ->
-                    PropietarioDialogs.showRequestQuote(requireContext(), user, vehiculos, talleres, null, this::refreshData));
-
             MaterialButton btnDone = new MaterialButton(requireContext());
-            btnDone.setText("Realizado");
+            btnDone.setText("✓ Marcar como realizado");
             btnDone.setTextSize(12f);
             btnDone.setBackgroundTintList(ContextCompat.getColorStateList(requireContext(), R.color.warning_amber));
             LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            dlp.leftMargin = (int) (8 * d);
+            dlp.topMargin = (int) (10 * d);
             btnDone.setLayoutParams(dlp);
             btnDone.setOnClickListener(v -> {
                 btnDone.setEnabled(false);
@@ -336,9 +314,7 @@ public class PropietarioGarageFragment extends Fragment implements Refreshable {
                 });
             });
 
-            btnRow.addView(btnQuote);
-            btnRow.addView(btnDone);
-            col.addView(btnRow);
+            col.addView(btnDone);
             card.addView(col);
             containerNotif.addView(card);
         }

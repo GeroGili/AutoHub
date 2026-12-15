@@ -88,20 +88,9 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="Llevá el historial al día, pedí presupuestos a talleres verificados y solicitá auxilio en ruta con seguimiento en vivo."
+            android:text="Consultá el historial de tus vehículos, cargá tus mantenimientos, solicitá auxilio SOS en vivo y gestioná órdenes de taller."
             android:textColor="@color/ink_secondary"
             android:textSize="13sp" />
-
-        <TextView
-            android:id="@+id/tvVerComparativa"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:paddingVertical="4dp"
-            android:text="Ver qué diferencia a AutoHub de otras apps →"
-            android:textColor="@color/brand_blue"
-            android:textSize="13sp"
-            android:textStyle="bold" />
 
         <!-- Main Auth Card -->
         <com.google.android.material.card.MaterialCardView
@@ -262,27 +251,12 @@
                             android:inputType="textPassword" />
                     </com.google.android.material.textfield.TextInputLayout>
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:text="Tipo de cuenta"
-                        android:textColor="@color/ink_secondary"
-                        android:textSize="12sp"
-                        android:textStyle="bold" />
-
-                    <Spinner
-                        android:id="@+id/spRegRol"
-                        android:layout_width="match_parent"
-                        android:layout_height="44dp"
-                        android:layout_marginTop="4dp" />
-
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnRegisterSubmit"
                         android:layout_width="match_parent"
                         android:layout_height="48dp"
                         android:layout_marginTop="12dp"
-                        android:text="Crear mi cuenta"
+                        android:text="Crear cuenta de propietario"
                         app:cornerRadius="12dp" />
                 </LinearLayout>
             </LinearLayout>

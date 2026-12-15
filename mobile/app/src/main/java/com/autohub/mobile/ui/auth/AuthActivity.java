@@ -4,11 +4,9 @@ import android.content.Intent;
 import android.graphics.Rect;
 import android.os.Bundle;
 import android.view.View;
-import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
-import android.widget.Spinner;
 import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
@@ -22,7 +20,6 @@ import com.autohub.mobile.data.ApiClient;
 import com.autohub.mobile.data.SessionManager;
 import com.autohub.mobile.model.User;
 import com.autohub.mobile.ui.common.CambioPasswordDialog;
-import com.autohub.mobile.ui.common.ComparativaBottomSheet;
 import com.autohub.mobile.ui.common.ServerConfigDialog;
 import com.autohub.mobile.ui.main.MainActivity;
 import com.google.android.material.card.MaterialCardView;
@@ -47,11 +44,10 @@ public class AuthActivity extends AppCompatActivity {
     }
 
     private static final QuickPreset[] QUICK_USERS = {
-            new QuickPreset("Propietario", "juan.perez@email.com", "Juan Carlos Pérez", "Vehículos, historial, presupuestos y SOS"),
-            new QuickPreset("Admin de taller", "martin@tallersanmartin.com.ar", "Martín Rodríguez", "Órdenes, cotizaciones, stock y mecánicos"),
-            new QuickPreset("Mecánico", "lucas.mecanica@tallersanmartin.com.ar", "Lucas Gómez", "Diagnósticos en rampa e imputación de repuestos"),
-            new QuickPreset("Auxilio vial", "operaciones@gruasrapidas24.com", "Carlos Méndez", "Despacho de grúas y asistencia 24 hs"),
-            new QuickPreset("Administración", "admin@autohub.com.ar", "Lic. Fernando Torres", "Habilitación de talleres y moderación de reseñas")
+            new QuickPreset("Propietario", "juan.perez@email.com", "Juan Carlos Pérez", "Vehículos, historial, mantenimientos y SOS"),
+            new QuickPreset("Admin de taller", "martin@tallersanmartin.com.ar", "Martín Rodríguez", "Crear y editar órdenes de trabajo del taller"),
+            new QuickPreset("Mecánico", "lucas.mecanica@tallersanmartin.com.ar", "Lucas Gómez", "Editar estado y diagnóstico de órdenes de trabajo"),
+            new QuickPreset("Super Admin", "admin@autohub.com.ar", "Lic. Fernando Torres", "Alta de talleres, admins y estadísticas de red")
     };
 
     private ApiClient api;
@@ -94,7 +90,6 @@ public class AuthActivity extends AppCompatActivity {
         tvError = findViewById(R.id.tvAuthError);
         tvBackendStatus = findViewById(R.id.tvAuthBackendStatus);
         ImageButton btnServer = findViewById(R.id.btnServerSettings);
-        TextView tvComparativa = findViewById(R.id.tvVerComparativa);
         TabLayout tabLayout = findViewById(R.id.tabAuthMode);
         LinearLayout layoutLogin = findViewById(R.id.layoutLoginForm);
         LinearLayout layoutReg = findViewById(R.id.layoutRegisterForm);
@@ -108,19 +103,10 @@ public class AuthActivity extends AppCompatActivity {
         TextInputEditText etRegEmail = findViewById(R.id.etRegEmail);
         TextInputEditText etRegTel = findViewById(R.id.etRegTelefono);
         TextInputEditText etRegPass = findViewById(R.id.etRegPassword);
-        Spinner spRegRol = findViewById(R.id.spRegRol);
         Button btnRegister = findViewById(R.id.btnRegisterSubmit);
-
-        ArrayAdapter<String> roleAdapter = new ArrayAdapter<>(
-                this,
-                android.R.layout.simple_spinner_dropdown_item,
-                new String[]{"Propietario de vehículo", "Empresa de auxilio vial"}
-        );
-        spRegRol.setAdapter(roleAdapter);
 
         btnServer.setOnClickListener(v -> ServerConfigDialog.show(this, this::checkBackendStatus));
         tvBackendStatus.setOnClickListener(v -> ServerConfigDialog.show(this, this::checkBackendStatus));
-        tvComparativa.setOnClickListener(v -> new ComparativaBottomSheet().show(getSupportFragmentManager(), "comparativa"));
         checkBackendStatus();
 
         tabLayout.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
@@ -175,14 +161,13 @@ public class AuthActivity extends AppCompatActivity {
             String email = text(etRegEmail);
             String tel = text(etRegTel);
             String pass = text(etRegPass);
-            String rol = spRegRol.getSelectedItemPosition() == 1 ? "provedor_asistencia" : "propietario";
 
             if (nombre.isEmpty() || email.isEmpty() || pass.isEmpty()) {
                 showError("Completá nombre, email y contraseña.");
                 return;
             }
             String baseUser = deriveUsername(email, nombre);
-            submitRegister(btnRegister, nombre, baseUser, email, tel, pass, rol, false);
+            submitRegister(btnRegister, nombre, baseUser, email, tel, pass, "propietario", false);
         });
 
         buildQuickUsers();
@@ -315,6 +300,14 @@ public class AuthActivity extends AppCompatActivity {
         String token = data.optString("token", "");
         if (user == null || user.id <= 0) {
             showError("No se pudo recuperar el usuario de la respuesta.");
+            return;
+        }
+        String role = user.normalizedRole();
+        if (!"propietario".equals(role)
+                && !"admin_taller".equals(role)
+                && !"mecanico".equals(role)
+                && !"super_admin".equals(role)) {
+            showError("Este perfil está disponible en la versión web. La app móvil admite Propietario, Admin de taller, Mecánico y Super Admin.");
             return;
         }
         session.saveSession(user, token);

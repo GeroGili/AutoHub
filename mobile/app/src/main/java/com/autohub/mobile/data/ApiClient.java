@@ -294,6 +294,14 @@ public class ApiClient {
         requestObject("GET", "/dashboard/stats", null, cb);
     }
 
+    public void getSuperAdminUsoSuscripciones(int adminUserId, String mes, Callback<JSONObject> cb) {
+        StringBuilder path = new StringBuilder("/superadmin/suscripciones-uso?admin_user_id=").append(adminUserId);
+        if (mes != null && !mes.trim().isEmpty()) {
+            path.append("&mes=").append(encode(mes.trim()));
+        }
+        requestObject("GET", path.toString(), null, cb);
+    }
+
     // ---------------- HTTP CORE + AUTO DISCOVERY ----------------
     private void requestObject(String method, String path, JSONObject body, Callback<JSONObject> cb) {
         executor.execute(() -> {

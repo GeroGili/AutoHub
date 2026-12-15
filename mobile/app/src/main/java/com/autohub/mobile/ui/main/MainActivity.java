@@ -23,23 +23,14 @@ import com.autohub.mobile.data.SessionManager;
 import com.autohub.mobile.data.UiFormatters;
 import com.autohub.mobile.model.SolicitudAsistencia;
 import com.autohub.mobile.model.User;
-import com.autohub.mobile.ui.asistencia.AsistenciaDispatchFragment;
 import com.autohub.mobile.ui.auth.AuthActivity;
-import com.autohub.mobile.ui.common.ComparativaBottomSheet;
 import com.autohub.mobile.ui.common.PerfilBottomSheet;
 import com.autohub.mobile.ui.common.Refreshable;
-import com.autohub.mobile.ui.mecanico.MecanicoRampaFragment;
 import com.autohub.mobile.ui.propietario.PropietarioGarageFragment;
-import com.autohub.mobile.ui.propietario.PropietarioPresupuestosFragment;
 import com.autohub.mobile.ui.propietario.PropietarioSosFragment;
-import com.autohub.mobile.ui.propietario.PropietarioTalleresFragment;
-import com.autohub.mobile.ui.superadmin.SuperAdminResenasFragment;
-import com.autohub.mobile.ui.superadmin.SuperAdminResumenFragment;
+import com.autohub.mobile.ui.superadmin.SuperAdminEstadisticasFragment;
 import com.autohub.mobile.ui.superadmin.SuperAdminTalleresFragment;
-import com.autohub.mobile.ui.taller.AdminEquipoFragment;
-import com.autohub.mobile.ui.taller.AdminInventarioFragment;
-import com.autohub.mobile.ui.taller.AdminOrdenesFragment;
-import com.autohub.mobile.ui.taller.AdminPresupuestosFragment;
+import com.autohub.mobile.ui.taller.OrdenesTrabajoFragment;
 import com.google.android.material.badge.BadgeDrawable;
 import com.google.android.material.bottomnavigation.BottomNavigationView;
 
@@ -52,10 +43,12 @@ public class MainActivity extends AppCompatActivity {
     private SessionManager session;
     private User user;
     private BottomNavigationView bottomNav;
+    private View bottomDivider;
     private TextView tvRoleSubtitle;
     private TextView btnProfile;
     private Fragment currentFragment;
     private Integer pendingSosVehiculoId;
+    private boolean showBottomNav = true;
     private int homeTabId = R.id.nav_prop_garage;
     private long lastBackPressMs = 0L;
 
@@ -74,14 +67,15 @@ public class MainActivity extends AppCompatActivity {
         api = new ApiClient(this);
         session = api.getSession();
         user = session.getUser();
-        if (user == null) {
+        if (user == null || !isSupportedMobileRole(user.normalizedRole())) {
+            session.clearSession();
             goToAuth();
             return;
         }
 
         setContentView(R.layout.activity_main);
         View rootLayout = findViewById(R.id.mainRootLayout);
-        View bottomDivider = findViewById(R.id.bottomNavDivider);
+        bottomDivider = findViewById(R.id.bottomNavDivider);
         tvRoleSubtitle = findViewById(R.id.tvTopRoleSubtitle);
         btnProfile = findViewById(R.id.btnTopProfile);
         bottomNav = findViewById(R.id.bottomNav);
@@ -94,8 +88,9 @@ public class MainActivity extends AppCompatActivity {
             int bottomPad = imeVisible ? Math.max(sysBars.bottom, ime.bottom) : sysBars.bottom;
             v.setPadding(sysBars.left, sysBars.top, sysBars.right, bottomPad);
 
-            bottomNav.setVisibility(imeVisible ? View.GONE : View.VISIBLE);
-            bottomDivider.setVisibility(imeVisible ? View.GONE : View.VISIBLE);
+            int navVis = (showBottomNav && !imeVisible) ? View.VISIBLE : View.GONE;
+            bottomNav.setVisibility(navVis);
+            bottomDivider.setVisibility(navVis);
 
             if (imeVisible) {
                 View focused = getCurrentFocus();
@@ -116,9 +111,6 @@ public class MainActivity extends AppCompatActivity {
                 ((Refreshable) currentFragment).refreshData();
             }
         });
-
-        findViewById(R.id.btnTopComparativa).setOnClickListener(v ->
-                new ComparativaBottomSheet().show(getSupportFragmentManager(), "comparativa"));
 
         btnProfile.setOnClickListener(v -> {
             PerfilBottomSheet sheet = new PerfilBottomSheet();
@@ -144,7 +136,7 @@ public class MainActivity extends AppCompatActivity {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                if (bottomNav != null && bottomNav.getSelectedItemId() != homeTabId) {
+                if (showBottomNav && bottomNav != null && bottomNav.getSelectedItemId() != homeTabId) {
                     bottomNav.setSelectedItemId(homeTabId);
                     return;
                 }
@@ -159,10 +151,19 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+    private boolean isSupportedMobileRole(String role) {
+        return "propietario".equals(role)
+                || "admin_taller".equals(role)
+                || "mecanico".equals(role)
+                || "super_admin".equals(role);
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
-        badgeHandler.postDelayed(badgePoll, 10000);
+        if ("propietario".equals(user != null ? user.normalizedRole() : "")) {
+            badgeHandler.postDelayed(badgePoll, 10000);
+        }
     }
 
     @Override
@@ -172,15 +173,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void refreshSosBadge() {
-        if (user == null || bottomNav == null) return;
-        String role = user.normalizedRole();
-        if (!"propietario".equals(role) && !"asistencia".equals(role)) return;
+        if (user == null || bottomNav == null || !showBottomNav) return;
+        if (!"propietario".equals(user.normalizedRole())) return;
 
-        Integer provId = "asistencia".equals(role) ? (user.proveedorId != null ? user.proveedorId : 1) : null;
-        Integer userId = "propietario".equals(role) ? user.id : null;
-        int itemId = "asistencia".equals(role) ? R.id.nav_asis_despacho : R.id.nav_prop_sos;
-
-        api.getAsistencias(provId, userId, new ApiClient.Callback<JSONArray>() {
+        api.getAsistencias(null, user.id, new ApiClient.Callback<JSONArray>() {
             @Override
             public void onSuccess(JSONArray data) {
                 if (isFinishing() || isDestroyed()) return;
@@ -190,13 +186,13 @@ public class MainActivity extends AppCompatActivity {
                     if (a.isActiva()) count++;
                 }
                 if (count > 0) {
-                    BadgeDrawable badge = bottomNav.getOrCreateBadge(itemId);
+                    BadgeDrawable badge = bottomNav.getOrCreateBadge(R.id.nav_prop_sos);
                     badge.setBackgroundColor(ContextCompat.getColor(MainActivity.this, R.color.sos_red));
                     badge.setBadgeTextColor(ContextCompat.getColor(MainActivity.this, R.color.white));
                     badge.setNumber(count);
                     badge.setVisible(true);
                 } else {
-                    bottomNav.removeBadge(itemId);
+                    bottomNav.removeBadge(R.id.nav_prop_sos);
                 }
             }
 
@@ -215,57 +211,42 @@ public class MainActivity extends AppCompatActivity {
         bottomNav.getMenu().clear();
 
         if ("admin_taller".equals(role)) {
-            homeTabId = R.id.nav_taller_ordenes;
-            bottomNav.inflateMenu(R.menu.menu_admin_taller);
-            bottomNav.setOnItemSelectedListener(item -> {
-                int id = item.getItemId();
-                if (id == R.id.nav_taller_ordenes) showFragment(new AdminOrdenesFragment());
-                else if (id == R.id.nav_taller_cotizar) showFragment(new AdminPresupuestosFragment());
-                else if (id == R.id.nav_taller_inventario) showFragment(AdminInventarioFragment.newInstance(false));
-                else if (id == R.id.nav_taller_equipo) showFragment(new AdminEquipoFragment());
-                return true;
-            });
-            bottomNav.setSelectedItemId(R.id.nav_taller_ordenes);
+            showBottomNav = false;
+            bottomNav.setVisibility(View.GONE);
+            bottomDivider.setVisibility(View.GONE);
+            showFragment(OrdenesTrabajoFragment.newInstance(true));
         } else if ("mecanico".equals(role)) {
-            homeTabId = R.id.nav_mec_rampa;
-            bottomNav.inflateMenu(R.menu.menu_mecanico);
-            bottomNav.setOnItemSelectedListener(item -> {
-                int id = item.getItemId();
-                if (id == R.id.nav_mec_rampa) showFragment(new MecanicoRampaFragment());
-                else if (id == R.id.nav_mec_inventario) showFragment(AdminInventarioFragment.newInstance(true));
-                return true;
-            });
-            bottomNav.setSelectedItemId(R.id.nav_mec_rampa);
-        } else if ("asistencia".equals(role)) {
-            homeTabId = R.id.nav_asis_despacho;
-            bottomNav.inflateMenu(R.menu.menu_asistencia);
-            bottomNav.setOnItemSelectedListener(item -> {
-                int id = item.getItemId();
-                if (id == R.id.nav_asis_despacho) showFragment(AsistenciaDispatchFragment.newInstance(false));
-                else if (id == R.id.nav_asis_historial) showFragment(AsistenciaDispatchFragment.newInstance(true));
-                return true;
-            });
-            bottomNav.setSelectedItemId(R.id.nav_asis_despacho);
+            showBottomNav = false;
+            bottomNav.setVisibility(View.GONE);
+            bottomDivider.setVisibility(View.GONE);
+            showFragment(OrdenesTrabajoFragment.newInstance(false));
         } else if ("super_admin".equals(role)) {
-            homeTabId = R.id.nav_sa_resumen;
+            showBottomNav = true;
+            bottomNav.setVisibility(View.VISIBLE);
+            bottomDivider.setVisibility(View.VISIBLE);
+            homeTabId = R.id.nav_sa_talleres;
             bottomNav.inflateMenu(R.menu.menu_super_admin);
             bottomNav.setOnItemSelectedListener(item -> {
                 int id = item.getItemId();
-                if (id == R.id.nav_sa_resumen) showFragment(new SuperAdminResumenFragment());
-                else if (id == R.id.nav_sa_talleres) showFragment(new SuperAdminTalleresFragment());
-                else if (id == R.id.nav_sa_resenas) showFragment(new SuperAdminResenasFragment());
+                if (id == R.id.nav_sa_talleres) {
+                    showFragment(new SuperAdminTalleresFragment());
+                } else if (id == R.id.nav_sa_estadisticas) {
+                    showFragment(new SuperAdminEstadisticasFragment());
+                }
                 return true;
             });
-            bottomNav.setSelectedItemId(R.id.nav_sa_resumen);
+            bottomNav.setSelectedItemId(R.id.nav_sa_talleres);
         } else {
+            showBottomNav = true;
+            bottomNav.setVisibility(View.VISIBLE);
+            bottomDivider.setVisibility(View.VISIBLE);
             homeTabId = R.id.nav_prop_garage;
             bottomNav.inflateMenu(R.menu.menu_propietario);
             bottomNav.setOnItemSelectedListener(item -> {
                 int id = item.getItemId();
-                if (id == R.id.nav_prop_garage) showFragment(new PropietarioGarageFragment());
-                else if (id == R.id.nav_prop_presupuestos) showFragment(new PropietarioPresupuestosFragment());
-                else if (id == R.id.nav_prop_talleres) showFragment(new PropietarioTalleresFragment());
-                else if (id == R.id.nav_prop_sos) {
+                if (id == R.id.nav_prop_garage) {
+                    showFragment(new PropietarioGarageFragment());
+                } else if (id == R.id.nav_prop_sos) {
                     PropietarioSosFragment f = new PropietarioSosFragment();
                     if (pendingSosVehiculoId != null) {
                         f.setPreselectedVehiculoId(pendingSosVehiculoId);
@@ -281,7 +262,9 @@ public class MainActivity extends AppCompatActivity {
 
     public void openPropietarioSosTab(int vehiculoId) {
         this.pendingSosVehiculoId = vehiculoId;
-        bottomNav.setSelectedItemId(R.id.nav_prop_sos);
+        if (bottomNav != null) {
+            bottomNav.setSelectedItemId(R.id.nav_prop_sos);
+        }
     }
 
     private void showFragment(Fragment fragment) {
