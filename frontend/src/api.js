@@ -280,6 +280,22 @@ export const api = {
     const res = await fetch(`${BASE_URL}/proveedores`);
     return res.json();
   },
+  async addProveedor(data) {
+    const res = await fetch(`${BASE_URL}/proveedores`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
+  async updateProveedor(id, data) {
+    const res = await fetch(`${BASE_URL}/proveedores/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
 
   // Calificaciones
   async getCalificaciones(tallerId = null, tipo = null) {

@@ -101,4 +101,5 @@ urlpatterns = [
     re_path(r'^api/asistencias/?$', asistencias_views.asistencias_list_create),
     re_path(r'^api/asistencias/(?P<a_id>\d+)/?$', asistencias_views.asistencia_update),
     re_path(r'^api/proveedores/?$', asistencias_views.proveedores_list),
+    re_path(r'^api/proveedores/(?P<p_id>\d+)/?$', asistencias_views.proveedor_update),
 ]

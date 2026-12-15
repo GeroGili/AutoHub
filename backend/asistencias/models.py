@@ -30,6 +30,20 @@ class ProveedorAsistencia(models.Model):
         return self.nombre
 
     def to_dict(self):
+        admin_usuario = None
+        try:
+            admin = self.usuarios.filter(rol__in=['provedor_asistencia', 'proveedor_asistencia']).first()
+            if admin:
+                admin_usuario = {
+                    'id': admin.id,
+                    'username': admin.username,
+                    'nombre_completo': admin.nombre_completo,
+                    'email': admin.email,
+                    'telefono': admin.telefono,
+                }
+        except Exception:
+            admin_usuario = None
+
         return {
             'id': self.id,
             'nombre': self.nombre,
@@ -42,6 +56,7 @@ class ProveedorAsistencia(models.Model):
             'longitud': self.longitud,
             'calificacion_promedio': round(self.calificacion_promedio, 1) if self.calificacion_promedio is not None else 4.9,
             'unidades_disponibles': self.unidades_disponibles,
+            'admin_usuario': admin_usuario,
         }
 
 

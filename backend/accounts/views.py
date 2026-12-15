@@ -209,6 +209,18 @@ def register_view(request):
             status=status.HTTP_403_FORBIDDEN,
         )
 
+    if rol in ('provedor_asistencia', 'proveedor_asistencia'):
+        return Response(
+            {'error': 'Los prestadores de auxilio vial solo pueden ser dados de alta por el Administrador General de AutoHub.'},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    if rol == 'super_admin':
+        return Response(
+            {'error': 'No está permitido registrarse como Administrador General.'},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
     if User.objects.filter(username__iexact=username).exists():
         return Response(
             {'error': 'El nombre de usuario ya está en uso.'},

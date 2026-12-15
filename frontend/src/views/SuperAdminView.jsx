@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Shield, Building2, Star, Users, Car, CheckCircle, 
-  XCircle, AlertTriangle, Eye, Activity, Sparkles, Filter, Plus, Pencil, Crown, Search, Calendar
+  XCircle, AlertTriangle, Eye, Activity, Sparkles, Filter, Plus, Pencil, Crown, Search, Calendar, Truck
 } from 'lucide-react';
 import { api } from '../api';
 import CrearTallerModal from '../components/CrearTallerModal';
+import CrearProveedorModal from '../components/CrearProveedorModal';
 import SuscripcionesTablero from '../components/SuscripcionesTablero';
 
 const ROL_LABEL = {
@@ -31,11 +32,15 @@ function currentMonthStr() {
 export default function SuperAdminView({ currentUser }) {
   const [stats, setStats] = useState(null);
   const [talleres, setTalleres] = useState([]);
+  const [proveedores, setProveedores] = useState([]);
   const [calificaciones, setCalificaciones] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showCrearTallerModal, setShowCrearTallerModal] = useState(false);
   const [tallerAEditar, setTallerAEditar] = useState(null);
+  const [showCrearProveedorModal, setShowCrearProveedorModal] = useState(false);
+  const [proveedorAEditar, setProveedorAEditar] = useState(null);
   const [mensajeExito, setMensajeExito] = useState('');
+  const [mensajeProveedor, setMensajeProveedor] = useState('');
 
   // Suscripciones y consumo mensual
   const [mesFiltro, setMesFiltro] = useState(currentMonthStr);
@@ -61,14 +66,16 @@ export default function SuperAdminView({ currentUser }) {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [sData, tData, cData, planesData] = await Promise.all([
+      const [sData, tData, pData, cData, planesData] = await Promise.all([
         api.getStats(),
         api.getTalleres(),
+        api.getProveedores().catch(() => []),
         api.getCalificaciones(),
         api.getSuscripciones(currentUser?.id).catch(() => []),
       ]);
       setStats(sData);
       setTalleres(tData);
+      setProveedores(Array.isArray(pData) ? pData : []);
       setCalificaciones(cData);
       if (Array.isArray(planesData)) setCatalogoPlanes(planesData);
     } catch (err) {
@@ -132,6 +139,15 @@ export default function SuperAdminView({ currentUser }) {
   const handleUpdateTallerEstado = async (id, nuevoEstado) => {
     try {
       await api.updateTaller(id, { estado: nuevoEstado });
+      loadData();
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleUpdateProveedorEstado = async (id, nuevoEstado) => {
+    try {
+      await api.updateProveedor(id, { admin_user_id: currentUser?.id, estado: nuevoEstado });
       loadData();
     } catch (err) {
       console.error(err);
@@ -349,6 +365,119 @@ export default function SuperAdminView({ currentUser }) {
                       <button
                         type="button"
                         onClick={() => { setMensajeExito(''); setTallerAEditar(t); }}
+                        className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-lg text-[11px] font-bold transition-colors inline-flex items-center gap-1"
+                      >
+                        <Pencil className="w-3 h-3" /> Modificar
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Caso de Uso: GESTIONAR PRESTADORES DE AUXILIO VIAL (SOS) */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <Truck className="w-5 h-5 text-red-600" />
+              Gestión y alta de prestadores de auxilio vial (SOS)
+            </h2>
+            <p className="text-xs text-slate-500">
+              Alta exclusiva de centrales de grúas/auxilio, cobertura operativa y usuario de acceso
+            </p>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <span className="text-xs bg-slate-100 text-slate-700 px-3 py-1.5 rounded-xl font-semibold tabular-nums">
+              Total prestadores: {proveedores.length}
+            </span>
+            <button
+              type="button"
+              onClick={() => { setMensajeProveedor(''); setShowCrearProveedorModal(true); }}
+              className="flex items-center gap-1.5 bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-xl text-xs font-semibold shadow-sm transition-colors"
+            >
+              <Plus className="w-4 h-4" /> Nuevo prestador SOS
+            </button>
+          </div>
+        </div>
+
+        {mensajeProveedor && (
+          <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold rounded-xl flex items-center justify-between">
+            <span>✓ {mensajeProveedor}</span>
+            <button onClick={() => setMensajeProveedor('')} className="text-emerald-600 hover:text-emerald-900 font-black">✕</button>
+          </div>
+        )}
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold uppercase tracking-wider">
+              <tr>
+                <th className="p-3.5">Prestador / Zona</th>
+                <th className="p-3.5">Usuario Asignado</th>
+                <th className="p-3.5">Servicios</th>
+                <th className="p-3.5 text-center">Móviles</th>
+                <th className="p-3.5 text-center">Estado</th>
+                <th className="p-3.5 text-center">Acciones Super Admin</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {proveedores.map((p) => (
+                <tr key={p.id} className="hover:bg-slate-50/70 transition-colors">
+                  <td className="p-3.5">
+                    <div className="font-bold text-slate-900">{p.nombre}</div>
+                    <div className="text-[10px] text-slate-500">{p.cobertura_zona} • {p.telefono}</div>
+                  </td>
+                  <td className="p-3.5">
+                    {p.admin_usuario ? (
+                      <div>
+                        <div className="font-bold text-indigo-900">{p.admin_usuario.nombre_completo}</div>
+                        <div className="text-[10px] text-slate-500 font-mono">
+                          @{p.admin_usuario.username} • {p.admin_usuario.email}
+                        </div>
+                      </div>
+                    ) : (
+                      <span className="text-[11px] text-slate-400 italic">Sin usuario asignado</span>
+                    )}
+                  </td>
+                  <td className="p-3.5 text-slate-700 max-w-[220px] truncate" title={p.tipos_servicio}>
+                    {p.tipos_servicio}
+                  </td>
+                  <td className="p-3.5 text-center font-bold text-slate-800 tabular-nums">
+                    {p.unidades_disponibles}
+                  </td>
+                  <td className="p-3.5 text-center">
+                    <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase ${
+                      p.estado === 'disponible' ? 'bg-emerald-100 text-emerald-800' :
+                      p.estado === 'ocupado' ? 'bg-amber-100 text-amber-800' :
+                      'bg-rose-100 text-rose-800'
+                    }`}>
+                      {p.estado}
+                    </span>
+                  </td>
+                  <td className="p-3.5 text-center">
+                    <div className="flex flex-wrap items-center justify-center gap-1.5">
+                      {p.estado !== 'disponible' && (
+                        <button
+                          onClick={() => handleUpdateProveedorEstado(p.id, 'disponible')}
+                          className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold transition-colors"
+                        >
+                          Habilitar
+                        </button>
+                      )}
+                      {p.estado === 'disponible' && (
+                        <button
+                          onClick={() => handleUpdateProveedorEstado(p.id, 'inactivo')}
+                          className="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-[11px] font-bold transition-colors"
+                        >
+                          Desactivar
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => { setMensajeProveedor(''); setProveedorAEditar(p); }}
                         className="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 rounded-lg text-[11px] font-bold transition-colors inline-flex items-center gap-1"
                       >
                         <Pencil className="w-3 h-3" /> Modificar
@@ -639,6 +768,29 @@ export default function SuperAdminView({ currentUser }) {
                 : `Taller "${tallerGuardado.nombre}" creado con éxito junto a su administrador (${tallerGuardado.admin_usuario?.email || 'asignado'}).`
             );
             loadData();
+          }}
+        />
+      )}
+
+      {(showCrearProveedorModal || proveedorAEditar) && (
+        <CrearProveedorModal
+          currentUser={currentUser}
+          proveedorEditar={proveedorAEditar}
+          onClose={() => {
+            setShowCrearProveedorModal(false);
+            setProveedorAEditar(null);
+          }}
+          onSuccess={(provGuardado) => {
+            const fueEdicion = Boolean(proveedorAEditar);
+            setShowCrearProveedorModal(false);
+            setProveedorAEditar(null);
+            setMensajeProveedor(
+              fueEdicion
+                ? `Prestador "${provGuardado.nombre}" actualizado correctamente.`
+                : `Prestador "${provGuardado.nombre}" creado con éxito junto a su usuario (${provGuardado.admin_usuario?.email || 'asignado'}).`
+            );
+            loadData();
+            loadSuscripcionesUso();
           }}
         />
       )}

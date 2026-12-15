@@ -393,10 +393,12 @@ export default function AuthLandingView({ onLoginSuccess, onExploreCompetitors }
                         className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-medium focus:border-blue-500 focus:outline-none"
                       >
                         <option value="propietario">Propietario</option>
-                        <option value="provedor_asistencia">Auxilio / Grúa</option>
                       </select>
                     </div>
                   </div>
+                  <p className="text-[11px] text-slate-500">
+                    Talleres, mecánicos y prestadores de auxilio vial son dados de alta por la administración.
+                  </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 mb-1">Email</label>

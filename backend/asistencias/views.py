@@ -1,11 +1,12 @@
 import math
 from datetime import datetime
+from django.db import transaction
 from django.db.models import Q
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from accounts.models import User
-from accounts.subscriptions import get_user_consumo
+from accounts.subscriptions import get_default_plan_for_rol, get_user_consumo
 from vehiculos.models import Vehiculo
 from .models import ProveedorAsistencia, SolicitudAsistencia
 
@@ -118,9 +119,278 @@ def asistencia_update(request, a_id):
     return Response(a.to_dict(), status=status.HTTP_200_OK)
 
 
-@api_view(['GET'])
+def _require_super_admin(admin_user_id):
+    if not admin_user_id:
+        return None
+    u = User.objects.filter(id=admin_user_id).first()
+    if u and u.rol == 'super_admin':
+        return u
+    return None
+
+
+@api_view(['GET', 'POST'])
 def proveedores_list(request):
+    if request.method == 'GET':
+        estado = request.query_params.get('estado')
+        qs = ProveedorAsistencia.objects.all()
+        if estado:
+            qs = qs.filter(estado=estado)
+        return Response([p.to_dict() for p in qs.order_by('id')], status=status.HTTP_200_OK)
+
+    data = request.data or {}
+    admin_user_id = data.get('admin_user_id') or request.query_params.get('admin_user_id')
+    if not _require_super_admin(admin_user_id):
+        return Response(
+            {'error': 'Solo el Administrador General (SuperAdmin) puede dar de alta prestadores de auxilio.'},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    nombre = (data.get('nombre') or '').strip()
+    telefono = (data.get('telefono') or '').strip()
+    email = (data.get('email') or '').strip()
+    tipos_servicio = (data.get('tipos_servicio') or 'Grúa, Mecánica ligera, Batería, Neumáticos, Combustible').strip()
+    cobertura_zona = (data.get('cobertura_zona') or 'AMBA y alrededores').strip()
+    estado = data.get('estado') or 'disponible'
+
+    if not all([nombre, telefono, email]):
+        return Response(
+            {'error': 'Nombre, teléfono y email del prestador de auxilio son obligatorios.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    admin_data = data.get('admin_usuario') or {}
+    usr_nombre = (admin_data.get('nombre_completo') or data.get('admin_nombre') or '').strip()
+    usr_username = (admin_data.get('username') or data.get('admin_username') or '').strip()
+    usr_email = (admin_data.get('email') or data.get('admin_email') or '').strip()
+    usr_password = admin_data.get('password') or data.get('admin_password') or ''
+    usr_telefono = (admin_data.get('telefono') or data.get('admin_telefono') or telefono).strip()
+
+    if not all([usr_nombre, usr_username, usr_email, usr_password]):
+        return Response(
+            {'error': 'Faltan datos obligatorios del usuario de acceso para el prestador de auxilio.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if len(usr_password) < 6:
+        return Response(
+            {'error': 'La contraseña del prestador debe tener al menos 6 caracteres.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if User.objects.filter(username__iexact=usr_username).exists():
+        return Response(
+            {'error': f"El nombre de usuario '{usr_username}' ya está en uso."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if User.objects.filter(email__iexact=usr_email).exists():
+        return Response(
+            {'error': f"Ya existe una cuenta registrada con el email '{usr_email}'."},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        unidades = int(data.get('unidades_disponibles') if data.get('unidades_disponibles') is not None else 4)
+        calif = float(data.get('calificacion_promedio') if data.get('calificacion_promedio') is not None else 4.9)
+        lat = float(data.get('latitud') if data.get('latitud') is not None else -34.6080)
+        lng = float(data.get('longitud') if data.get('longitud') is not None else -58.3750)
+    except (TypeError, ValueError):
+        return Response(
+            {'error': 'Coordenadas, calificación o unidades inválidas.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if unidades < 0 or not (1.0 <= calif <= 5.0):
+        return Response(
+            {'error': 'Verificá las unidades disponibles y la calificación (1.0 a 5.0).'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    try:
+        with transaction.atomic():
+            nuevo_prov = ProveedorAsistencia.objects.create(
+                nombre=nombre,
+                telefono=telefono,
+                email=email,
+                tipos_servicio=tipos_servicio,
+                cobertura_zona=cobertura_zona,
+                estado=estado,
+                latitud=lat,
+                longitud=lng,
+                calificacion_promedio=round(calif, 1),
+                unidades_disponibles=unidades,
+            )
+            nuevo_user = User(
+                username=usr_username,
+                nombre_completo=usr_nombre,
+                email=usr_email,
+                telefono=usr_telefono,
+                rol='provedor_asistencia',
+                taller_id=None,
+                proveedor_id=nuevo_prov.id,
+                suscripcion=get_default_plan_for_rol('provedor_asistencia'),
+                fecha_creacion=datetime.utcnow(),
+            )
+            nuevo_user.set_password(usr_password)
+            nuevo_user.save()
+
+        return Response(
+            {
+                'success': True,
+                'message': f"Prestador '{nuevo_prov.nombre}' y usuario '{nuevo_user.username}' creados exitosamente.",
+                'proveedor': nuevo_prov.to_dict(),
+            },
+            status=status.HTTP_201_CREATED,
+        )
+    except Exception:
+        return Response(
+            {'error': 'No se pudo crear el prestador de auxilio en la base de datos.'},
+            status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        )
+
+
+@api_view(['PUT'])
+def proveedor_update(request, p_id):
+    data = request.data or {}
+    admin_user_id = data.get('admin_user_id') or request.query_params.get('admin_user_id')
+    if not _require_super_admin(admin_user_id):
+        return Response(
+            {'error': 'Solo el Administrador General (SuperAdmin) puede modificar prestadores de auxilio.'},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    p = ProveedorAsistencia.objects.filter(id=p_id).first()
+    if not p:
+        return Response({'error': 'Prestador de auxilio no encontrado.'}, status=status.HTTP_404_NOT_FOUND)
+
+    if 'estado' in data:
+        p.estado = data['estado']
+    if 'nombre' in data:
+        nombre = (data.get('nombre') or '').strip()
+        if not nombre:
+            return Response({'error': 'El nombre del prestador es obligatorio.'}, status=status.HTTP_400_BAD_REQUEST)
+        p.nombre = nombre
+    if 'telefono' in data:
+        telefono = (data.get('telefono') or '').strip()
+        if not telefono:
+            return Response({'error': 'El teléfono del prestador es obligatorio.'}, status=status.HTTP_400_BAD_REQUEST)
+        p.telefono = telefono
+    if 'email' in data:
+        email = (data.get('email') or '').strip()
+        if not email:
+            return Response({'error': 'El email del prestador es obligatorio.'}, status=status.HTTP_400_BAD_REQUEST)
+        p.email = email
+    if 'tipos_servicio' in data:
+        p.tipos_servicio = (data.get('tipos_servicio') or '').strip() or p.tipos_servicio
+    if 'cobertura_zona' in data:
+        p.cobertura_zona = (data.get('cobertura_zona') or '').strip() or p.cobertura_zona
+    if 'unidades_disponibles' in data and data['unidades_disponibles'] is not None:
+        try:
+            u = int(data['unidades_disponibles'])
+        except (TypeError, ValueError):
+            return Response({'error': 'Unidades disponibles inválidas.'}, status=status.HTTP_400_BAD_REQUEST)
+        if u < 0:
+            return Response({'error': 'Las unidades disponibles no pueden ser negativas.'}, status=status.HTTP_400_BAD_REQUEST)
+        p.unidades_disponibles = u
+    if 'latitud' in data and data['latitud'] is not None:
+        try:
+            p.latitud = float(data['latitud'])
+        except (TypeError, ValueError):
+            return Response({'error': 'Latitud inválida.'}, status=status.HTTP_400_BAD_REQUEST)
+    if 'longitud' in data and data['longitud'] is not None:
+        try:
+            p.longitud = float(data['longitud'])
+        except (TypeError, ValueError):
+            return Response({'error': 'Longitud inválida.'}, status=status.HTTP_400_BAD_REQUEST)
+    if 'calificacion_promedio' in data and data['calificacion_promedio'] is not None:
+        try:
+            calif = float(data['calificacion_promedio'])
+        except (TypeError, ValueError):
+            return Response({'error': 'Calificación inválida.'}, status=status.HTTP_400_BAD_REQUEST)
+        if not (1.0 <= calif <= 5.0):
+            return Response({'error': 'La calificación debe estar entre 1.0 y 5.0.'}, status=status.HTTP_400_BAD_REQUEST)
+        p.calificacion_promedio = round(calif, 1)
+
+    admin_data = data.get('admin_usuario')
+    if isinstance(admin_data, dict):
+        usr_actual = User.objects.filter(
+            proveedor_id=p.id, rol__in=['provedor_asistencia', 'proveedor_asistencia']
+        ).first()
+        usr_nombre = (admin_data.get('nombre_completo') or '').strip()
+        usr_username = (admin_data.get('username') or '').strip()
+        usr_email = (admin_data.get('email') or '').strip()
+        usr_password = admin_data.get('password') or ''
+        usr_telefono = (admin_data.get('telefono') or p.telefono).strip()
+
+        if usr_actual:
+            if not all([usr_nombre, usr_username, usr_email]):
+                return Response(
+                    {'error': 'Nombre, usuario y email de la cuenta del prestador son obligatorios.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if User.objects.filter(username__iexact=usr_username).exclude(id=usr_actual.id).exists():
+                return Response(
+                    {'error': f"El nombre de usuario '{usr_username}' ya está en uso."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if User.objects.filter(email__iexact=usr_email).exclude(id=usr_actual.id).exists():
+                return Response(
+                    {'error': f"Ya existe una cuenta registrada con el email '{usr_email}'."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if usr_password and len(usr_password) < 6:
+                return Response(
+                    {'error': 'La nueva contraseña debe tener al menos 6 caracteres.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            usr_actual.nombre_completo = usr_nombre
+            usr_actual.username = usr_username
+            usr_actual.email = usr_email
+            usr_actual.telefono = usr_telefono
+            if usr_password:
+                usr_actual.set_password(usr_password)
+            usr_actual.save()
+        elif any([usr_nombre, usr_username, usr_email, usr_password]):
+            if not all([usr_nombre, usr_username, usr_email, usr_password]):
+                return Response(
+                    {'error': 'Completá todos los datos del usuario para vincularlo al prestador.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if len(usr_password) < 6:
+                return Response(
+                    {'error': 'La contraseña debe tener al menos 6 caracteres.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if User.objects.filter(username__iexact=usr_username).exists():
+                return Response(
+                    {'error': f"El nombre de usuario '{usr_username}' ya está en uso."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if User.objects.filter(email__iexact=usr_email).exists():
+                return Response(
+                    {'error': f"Ya existe una cuenta registrada con el email '{usr_email}'."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            nuevo_usr = User(
+                username=usr_username,
+                nombre_completo=usr_nombre,
+                email=usr_email,
+                telefono=usr_telefono,
+                rol='provedor_asistencia',
+                taller_id=None,
+                proveedor_id=p.id,
+                suscripcion=get_default_plan_for_rol('provedor_asistencia'),
+                fecha_creacion=datetime.utcnow(),
+            )
+            nuevo_usr.set_password(usr_password)
+            nuevo_usr.save()
+
+    p.save()
     return Response(
-        [p.to_dict() for p in ProveedorAsistencia.objects.order_by('id')],
+        {
+            'success': True,
+            'message': f"Prestador '{p.nombre}' actualizado exitosamente.",
+            'proveedor': p.to_dict(),
+        },
         status=status.HTTP_200_OK,
     )
