@@ -325,6 +325,11 @@ export default function AdminTallerView({ currentUser }) {
                 {tallerActual?.estado === 'pendiente' ? 'Taller en revisión' : 'Taller verificado'}
               </span>
               <span className="text-xs text-slate-500 tabular-nums">CUIT: {tallerActual?.cuit || 'Sin informar'}</span>
+              {tallerActual?.rubro_nombre && (
+                <span className="bg-indigo-50 text-indigo-700 text-[11px] font-semibold px-2 py-0.5 rounded-md border border-indigo-200">
+                  {tallerActual.rubro_nombre}
+                </span>
+              )}
               {tallerActual?.especialidad && (
                 <span className="text-xs text-slate-500 hidden sm:inline">• {tallerActual.especialidad}</span>
               )}

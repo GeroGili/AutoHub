@@ -10,12 +10,43 @@ def _fmt_dt(val, fmt='%Y-%m-%d %H:%M'):
     return str(val)
 
 
+class Rubro(models.Model):
+    nombre = models.CharField(max_length=100, unique=True)
+    descripcion = models.CharField(max_length=255, null=True, blank=True)
+    activo = models.BooleanField(default=True)
+    fecha_creacion = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'rubros'
+        managed = False
+
+    def __str__(self):
+        return self.nombre
+
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'nombre': self.nombre,
+            'descripcion': self.descripcion or '',
+            'activo': bool(self.activo),
+            'fecha_creacion': _fmt_dt(self.fecha_creacion),
+        }
+
+
 class Taller(models.Model):
     nombre = models.CharField(max_length=150)
     direccion = models.CharField(max_length=200)
     telefono = models.CharField(max_length=50)
     email = models.CharField(max_length=120)
     cuit = models.CharField(max_length=30, null=True, blank=True)
+    rubro = models.ForeignKey(
+        Rubro,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        db_column='rubro_id',
+        related_name='talleres',
+    )
     especialidad = models.CharField(max_length=150, default='Mecánica Integral')
     estado = models.CharField(max_length=50, default='aprobado')  # pendiente, aprobado, suspendido
     calificacion_promedio = models.FloatField(default=4.8)
@@ -46,6 +77,13 @@ class Taller(models.Model):
         except Exception:
             admin_usuario = None
 
+        rubro_nombre = None
+        if self.rubro_id:
+            try:
+                rubro_nombre = self.rubro.nombre if self.rubro else None
+            except Exception:
+                rubro_nombre = None
+
         return {
             'id': self.id,
             'nombre': self.nombre,
@@ -53,6 +91,8 @@ class Taller(models.Model):
             'telefono': self.telefono,
             'email': self.email,
             'cuit': self.cuit,
+            'rubro_id': self.rubro_id,
+            'rubro_nombre': rubro_nombre,
             'especialidad': self.especialidad,
             'estado': self.estado,
             'calificacion_promedio': round(self.calificacion_promedio, 1) if self.calificacion_promedio is not None else 4.8,

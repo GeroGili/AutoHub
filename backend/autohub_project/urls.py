@@ -93,6 +93,8 @@ urlpatterns = [
     re_path(r'^api/inventario/(?P<item_id>\d+)/?$', talleres_views.inventario_update),
     re_path(r'^api/talleres/?$', talleres_views.talleres_list_create),
     re_path(r'^api/talleres/(?P<t_id>\d+)/?$', talleres_views.taller_update),
+    re_path(r'^api/rubros/?$', talleres_views.rubros_list_create),
+    re_path(r'^api/rubros/(?P<r_id>\d+)/?$', talleres_views.rubro_detail),
     re_path(r'^api/calificaciones/?$', talleres_views.calificaciones_list_create),
     re_path(r'^api/calificaciones/(?P<c_id>\d+)/moderar/?$', talleres_views.calificacion_moderar),
     re_path(r'^api/dashboard/stats/?$', talleres_views.dashboard_stats),

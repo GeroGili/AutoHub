@@ -1,20 +1,27 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Building2, User, Mail, Phone, MapPin, FileText, Clock, Star,
-  Lock, Eye, EyeOff, Navigation, CheckCircle2, X, Wrench
+  Lock, Eye, EyeOff, Navigation, CheckCircle2, X, Wrench, Tags
 } from 'lucide-react';
 import { api } from '../api';
 import { buscarCoordenadasPorDireccion } from '../config/mapbox';
 
-export default function CrearTallerModal({ tallerEditar = null, onClose, onSuccess }) {
+export default function CrearTallerModal({ tallerEditar = null, rubrosIniciales = null, onClose, onSuccess }) {
   const esEdicion = Boolean(tallerEditar);
   const adminPrevio = tallerEditar?.admin_usuario || null;
+
+  // Catálogo de rubros administrados por Super Admin
+  const [rubros, setRubros] = useState(Array.isArray(rubrosIniciales) ? rubrosIniciales : []);
+  const [loadingRubros, setLoadingRubros] = useState(!Array.isArray(rubrosIniciales));
 
   // Campos de la tabla public.talleres
   const [nombre, setNombre] = useState(tallerEditar?.nombre || '');
   const [cuit, setCuit] = useState(tallerEditar?.cuit || '');
+  const [rubroId, setRubroId] = useState(
+    tallerEditar?.rubro_id != null ? String(tallerEditar.rubro_id) : ''
+  );
   const [especialidad, setEspecialidad] = useState(
-    tallerEditar?.especialidad || 'Inyección Electrónica, Frenos y Distribución'
+    tallerEditar?.especialidad || ''
   );
   const [direccion, setDireccion] = useState(tallerEditar?.direccion || '');
   const [telefono, setTelefono] = useState(tallerEditar?.telefono || '');
@@ -48,6 +55,29 @@ export default function CrearTallerModal({ tallerEditar = null, onClose, onSucce
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    let mounted = true;
+    const cargarRubros = async () => {
+      try {
+        const data = await api.getRubros(false);
+        if (mounted && Array.isArray(data)) {
+          setRubros(data);
+        }
+      } catch (err) {
+        console.error('Error cargando rubros:', err);
+      } finally {
+        if (mounted) setLoadingRubros(false);
+      }
+    };
+    cargarRubros();
+    return () => { mounted = false; };
+  }, []);
+
+  const rubrosDisponibles = rubros.filter(
+    (r) => r.activo || (esEdicion && String(r.id) === String(rubroId))
+  );
+  const rubroSeleccionado = rubrosDisponibles.find((r) => String(r.id) === String(rubroId)) || null;
+
   const geocodificarDireccion = async () => {
     if (!direccion.trim()) {
       setError('Escribí primero la dirección del taller para buscar sus coordenadas.');
@@ -75,6 +105,15 @@ export default function CrearTallerModal({ tallerEditar = null, onClose, onSucce
     e.preventDefault();
     setError('');
 
+    if (!rubroId) {
+      setError('Debés seleccionar un rubro antes de cargar la especialidad.');
+      return;
+    }
+    if (!especialidad.trim()) {
+      setError('La especialidad del taller es obligatoria.');
+      return;
+    }
+
     try {
       setLoading(true);
       const payload = {
@@ -83,18 +122,21 @@ export default function CrearTallerModal({ tallerEditar = null, onClose, onSucce
         telefono,
         email,
         cuit,
-        especialidad,
+        rubro_id: parseInt(rubroId, 10),
+        especialidad: especialidad.trim(),
         estado,
         calificacion_promedio: parseFloat(calificacionPromedio),
         total_calificaciones: parseInt(totalCalificaciones, 10) || 0,
         horario_atencion: horarioAtencion,
         latitud: parseFloat(latitud),
         longitud: parseFloat(longitud),
-        admin_nombre: adminNombre,
-        admin_username: adminUsername,
-        admin_email: adminEmail,
-        admin_telefono: adminTelefono || telefono,
-        admin_password: adminPassword,
+        admin_usuario: {
+          nombre_completo: adminNombre,
+          username: adminUsername,
+          email: adminEmail,
+          telefono: adminTelefono || telefono,
+          password: adminPassword,
+        },
       };
 
       const res = esEdicion
@@ -192,33 +234,72 @@ export default function CrearTallerModal({ tallerEditar = null, onClose, onSucce
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                  Rubro *
+                </label>
+                <div className="relative">
+                  <Tags className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                  <select
+                    value={rubroId}
+                    onChange={(e) => setRubroId(e.target.value)}
+                    disabled={loadingRubros}
+                    className="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-indigo-500 focus:outline-none disabled:bg-slate-100"
+                    required
+                  >
+                    <option value="">
+                      {loadingRubros ? 'Cargando rubros...' : '-- Seleccioná un rubro primero --'}
+                    </option>
+                    {rubrosDisponibles.map((r) => (
+                      <option key={r.id} value={String(r.id)}>
+                        {r.nombre}{!r.activo ? ' (Inactivo)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
                   Especialidad *
                 </label>
                 <input
                   type="text"
                   value={especialidad}
                   onChange={(e) => setEspecialidad(e.target.value)}
-                  placeholder="Ej: Inyección Electrónica, Frenos y Distribución"
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                  disabled={!rubroId}
+                  placeholder={
+                    rubroSeleccionado
+                      ? `Especialidad dentro de ${rubroSeleccionado.nombre}`
+                      : 'Seleccioná primero un rubro para habilitar'
+                  }
+                  className={`w-full px-3 py-2 border rounded-xl text-xs font-medium focus:ring-2 focus:ring-indigo-500 focus:outline-none ${
+                    rubroId
+                      ? 'bg-slate-50 border-slate-300 text-slate-900'
+                      : 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
+                  }`}
                   required
                 />
+                {!rubroId && (
+                  <p className="text-[10px] text-amber-700 font-semibold mt-1">
+                    Elegí primero el rubro del taller para cargar su especialidad.
+                  </p>
+                )}
               </div>
+            </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                  Horario de Atención *
-                </label>
-                <div className="relative">
-                  <Clock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-                  <input
-                    type="text"
-                    value={horarioAtencion}
-                    onChange={(e) => setHorarioAtencion(e.target.value)}
-                    placeholder="Lun a Vie 08:00 - 18:30 / Sáb 08:30 - 13:00"
-                    className="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                    required
-                  />
-                </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                Horario de Atención *
+              </label>
+              <div className="relative">
+                <Clock className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                <input
+                  type="text"
+                  value={horarioAtencion}
+                  onChange={(e) => setHorarioAtencion(e.target.value)}
+                  placeholder="Lun a Vie 08:00 - 18:30 / Sáb 08:30 - 13:00"
+                  className="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                  required
+                />
               </div>
             </div>
 

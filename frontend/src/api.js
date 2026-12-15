@@ -275,6 +275,37 @@ export const api = {
     return res.json();
   },
 
+  // Rubros de Talleres
+  async getRubros(soloActivos = false) {
+    const url = soloActivos ? `${BASE_URL}/rubros?solo_activos=true` : `${BASE_URL}/rubros`;
+    const res = await fetch(url);
+    return res.json();
+  },
+  async addRubro(data) {
+    const res = await fetch(`${BASE_URL}/rubros`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
+  async updateRubro(id, data) {
+    const res = await fetch(`${BASE_URL}/rubros/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data)
+    });
+    return res.json();
+  },
+  async deleteRubro(id, adminUserId) {
+    const res = await fetch(`${BASE_URL}/rubros/${id}?admin_user_id=${encodeURIComponent(adminUserId)}`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ admin_user_id: adminUserId })
+    });
+    return res.json();
+  },
+
   // Proveedores
   async getProveedores() {
     const res = await fetch(`${BASE_URL}/proveedores`);

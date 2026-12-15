@@ -4,6 +4,15 @@
 -- Compatible con: PostgreSQL (Supabase, Neon, Railway, RDS), MySQL, SQLite
 -- ==============================================================================
 
+-- 0. TABLA: Rubros de Talleres (Clasificador administrado por Super Admin)
+CREATE TABLE IF NOT EXISTS rubros (
+    id SERIAL PRIMARY KEY,
+    nombre VARCHAR(100) UNIQUE NOT NULL,
+    descripcion VARCHAR(255),
+    activo BOOLEAN NOT NULL DEFAULT TRUE,
+    fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
 -- 1. TABLA: Talleres Mecánicos
 CREATE TABLE IF NOT EXISTS talleres (
     id SERIAL PRIMARY KEY,
@@ -12,6 +21,7 @@ CREATE TABLE IF NOT EXISTS talleres (
     telefono VARCHAR(50) NOT NULL,
     email VARCHAR(120) NOT NULL,
     cuit VARCHAR(30),
+    rubro_id INTEGER REFERENCES rubros(id) ON DELETE SET NULL,
     especialidad VARCHAR(150) DEFAULT 'Mecánica Integral',
     estado VARCHAR(50) DEFAULT 'aprobado', -- 'aprobado', 'pendiente', 'suspendido'
     calificacion_promedio NUMERIC(3, 1) DEFAULT 4.8,
@@ -210,6 +220,7 @@ CREATE INDEX IF NOT EXISTS idx_inventario_taller ON inventario_repuestos(taller_
 CREATE INDEX IF NOT EXISTS idx_users_suscripcion ON users(suscripcion_id);
 CREATE INDEX IF NOT EXISTS idx_pagos_suscripcion_usuario ON pagos_suscripcion(usuario_id);
 CREATE INDEX IF NOT EXISTS idx_pagos_suscripcion_estado ON pagos_suscripcion(estado);
+CREATE INDEX IF NOT EXISTS idx_talleres_rubro ON talleres(rubro_id);
 
 -- Validación de exclusividad del plan Super Admin (PostgreSQL)
 CREATE OR REPLACE FUNCTION validar_suscripcion_super_admin()

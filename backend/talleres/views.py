@@ -1,14 +1,88 @@
 from datetime import datetime
 from django.db import connection, IntegrityError, transaction
-from django.db.models import F
+from django.db.models import Count, F
 from rest_framework import status
 from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from accounts.models import User
+from accounts.views import _is_super_admin
 from accounts.subscriptions import get_default_plan_for_rol, get_user_consumo
 from vehiculos.models import Vehiculo
 from asistencias.models import ProveedorAsistencia, SolicitudAsistencia
-from .models import Taller, Presupuesto, OrdenTrabajo, InventarioRepuesto, Calificacion
+from .models import Rubro, Taller, Presupuesto, OrdenTrabajo, InventarioRepuesto, Calificacion
+
+
+DEFAULT_RUBROS = (
+    ('Mecánica General', 'Mantenimiento preventivo, tren delantero, frenos, suspensión y motor'),
+    ('Electricidad y Electrónica', 'Inyección electrónica, diagnóstico computarizado, baterías y alternadores'),
+    ('Chapa y Pintura', 'Carrocería, chapería integral, cabina de pintura y estética vehicular'),
+    ('Gomería y Alineación', 'Neumáticos, balanceo, alineación 3D y reparación de llantas'),
+    ('Aire Acondicionado', 'Climatización automotriz, carga de gas, compresores y radiadores'),
+    ('Lubricentro y Diagnóstico', 'Cambio de aceite y filtros, fluidos de transmisión y chequeo rápido'),
+)
+_RUBROS_READY_DBS = set()
+
+
+def _ensure_rubros_schema():
+    """Garantiza tabla rubros, columna talleres.rubro_id y catálogo inicial."""
+    db_key = str(connection.settings_dict.get('NAME') or 'default')
+    if db_key in _RUBROS_READY_DBS:
+        return
+
+    with connection.cursor() as cursor:
+        if connection.vendor == 'postgresql':
+            cursor.execute(
+                """
+                CREATE TABLE IF NOT EXISTS rubros (
+                    id SERIAL PRIMARY KEY,
+                    nombre VARCHAR(100) UNIQUE NOT NULL,
+                    descripcion VARCHAR(255),
+                    activo BOOLEAN NOT NULL DEFAULT TRUE,
+                    fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                );
+                """
+            )
+            cursor.execute(
+                """
+                ALTER TABLE talleres
+                ADD COLUMN IF NOT EXISTS rubro_id INTEGER REFERENCES rubros(id) ON DELETE SET NULL;
+                """
+            )
+            cursor.execute(
+                "CREATE INDEX IF NOT EXISTS idx_talleres_rubro ON talleres(rubro_id);"
+            )
+        else:
+            cursor.execute(
+                """
+                CREATE TABLE IF NOT EXISTS rubros (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    nombre VARCHAR(100) UNIQUE NOT NULL,
+                    descripcion VARCHAR(255),
+                    activo BOOLEAN NOT NULL DEFAULT 1,
+                    fecha_creacion DATETIME DEFAULT CURRENT_TIMESTAMP
+                );
+                """
+            )
+            cursor.execute("PRAGMA table_info(talleres)")
+            cols = {row[1] for row in cursor.fetchall()}
+            if 'rubro_id' not in cols:
+                cursor.execute(
+                    "ALTER TABLE talleres ADD COLUMN rubro_id INTEGER REFERENCES rubros(id) ON DELETE SET NULL"
+                )
+
+    if not Rubro.objects.exists():
+        now = datetime.utcnow()
+        for nombre_r, desc_r in DEFAULT_RUBROS:
+            Rubro.objects.get_or_create(
+                nombre=nombre_r,
+                defaults={'descripcion': desc_r, 'activo': True, 'fecha_creacion': now},
+            )
+
+    default_rubro = Rubro.objects.filter(nombre='Mecánica General').first() or Rubro.objects.order_by('id').first()
+    if default_rubro:
+        Taller.objects.filter(rubro_id__isnull=True).update(rubro=default_rubro)
+
+    _RUBROS_READY_DBS.add(db_key)
 
 
 # ---------------- PRESUPUESTOS ----------------
@@ -322,14 +396,128 @@ def inventario_update(request, item_id):
     return Response(item.to_dict(), status=status.HTTP_200_OK)
 
 
+# ---------------- RUBROS ----------------
+@api_view(['GET', 'POST'])
+def rubros_list_create(request):
+    _ensure_rubros_schema()
+
+    if request.method == 'GET':
+        solo_activos = str(request.query_params.get('solo_activos') or '').lower() in ('1', 'true', 'yes')
+        qs = Rubro.objects.annotate(talleres_count=Count('talleres')).order_by('nombre', 'id')
+        if solo_activos:
+            qs = qs.filter(activo=True)
+        result = []
+        for r in qs:
+            item = r.to_dict()
+            item['talleres_count'] = r.talleres_count
+            result.append(item)
+        return Response(result, status=status.HTTP_200_OK)
+
+    data = request.data or {}
+    admin_user_id = data.get('admin_user_id') or request.query_params.get('admin_user_id')
+    if not _is_super_admin(admin_user_id):
+        return Response(
+            {'error': 'Acceso restringido: solo el Super Admin puede crear o administrar rubros.'},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    nombre = (data.get('nombre') or '').strip()
+    descripcion = (data.get('descripcion') or '').strip()[:255] or None
+    activo = bool(data.get('activo', True))
+
+    if not nombre:
+        return Response({'error': 'El nombre del rubro es obligatorio.'}, status=status.HTTP_400_BAD_REQUEST)
+    if len(nombre) > 100:
+        return Response({'error': 'El nombre del rubro no puede superar los 100 caracteres.'}, status=status.HTTP_400_BAD_REQUEST)
+    if Rubro.objects.filter(nombre__iexact=nombre).exists():
+        return Response({'error': f"Ya existe un rubro llamado '{nombre}'."}, status=status.HTTP_400_BAD_REQUEST)
+
+    rubro = Rubro.objects.create(
+        nombre=nombre,
+        descripcion=descripcion,
+        activo=activo,
+        fecha_creacion=datetime.utcnow(),
+    )
+    rubro_dict = rubro.to_dict()
+    rubro_dict['talleres_count'] = 0
+    return Response(
+        {'success': True, 'message': f"Rubro '{rubro.nombre}' creado exitosamente.", 'rubro': rubro_dict},
+        status=status.HTTP_201_CREATED,
+    )
+
+
+@api_view(['PUT', 'DELETE'])
+def rubro_detail(request, r_id):
+    _ensure_rubros_schema()
+    data = request.data if isinstance(request.data, dict) else {}
+    admin_user_id = data.get('admin_user_id') or request.query_params.get('admin_user_id')
+    if not _is_super_admin(admin_user_id):
+        return Response(
+            {'error': 'Acceso restringido: solo el Super Admin puede modificar o eliminar rubros.'},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    rubro = Rubro.objects.filter(id=r_id).first()
+    if not rubro:
+        return Response({'error': 'Rubro no encontrado.'}, status=status.HTTP_404_NOT_FOUND)
+
+    if request.method == 'DELETE':
+        talleres_asociados = Taller.objects.filter(rubro_id=rubro.id).count()
+        if talleres_asociados > 0:
+            return Response(
+                {
+                    'error': (
+                        f"No se puede eliminar '{rubro.nombre}' porque tiene {talleres_asociados} "
+                        "taller(es) asignado(s). Podés desactivarlo o reasignar esos talleres."
+                    )
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        nombre_eliminado = rubro.nombre
+        rubro.delete()
+        return Response(
+            {'success': True, 'message': f"Rubro '{nombre_eliminado}' eliminado."},
+            status=status.HTTP_200_OK,
+        )
+
+    if 'nombre' in data:
+        nombre = (data.get('nombre') or '').strip()
+        if not nombre:
+            return Response({'error': 'El nombre del rubro es obligatorio.'}, status=status.HTTP_400_BAD_REQUEST)
+        if len(nombre) > 100:
+            return Response({'error': 'El nombre del rubro no puede superar los 100 caracteres.'}, status=status.HTTP_400_BAD_REQUEST)
+        if Rubro.objects.filter(nombre__iexact=nombre).exclude(id=rubro.id).exists():
+            return Response({'error': f"Ya existe otro rubro llamado '{nombre}'."}, status=status.HTTP_400_BAD_REQUEST)
+        rubro.nombre = nombre
+
+    if 'descripcion' in data:
+        rubro.descripcion = (data.get('descripcion') or '').strip()[:255] or None
+
+    if 'activo' in data:
+        rubro.activo = bool(data['activo'])
+
+    rubro.save()
+    rubro_dict = rubro.to_dict()
+    rubro_dict['talleres_count'] = Taller.objects.filter(rubro_id=rubro.id).count()
+    return Response(
+        {'success': True, 'message': f"Rubro '{rubro.nombre}' actualizado.", 'rubro': rubro_dict},
+        status=status.HTTP_200_OK,
+    )
+
+
 # ---------------- TALLERES ----------------
 @api_view(['GET', 'POST'])
 def talleres_list_create(request):
+    _ensure_rubros_schema()
+
     if request.method == 'GET':
         estado = request.query_params.get('estado')
-        qs = Taller.objects.all()
+        rubro_id = request.query_params.get('rubro_id')
+        qs = Taller.objects.select_related('rubro').all()
         if estado:
             qs = qs.filter(estado=estado)
+        if rubro_id:
+            qs = qs.filter(rubro_id=rubro_id)
         return Response([t.to_dict() for t in qs.order_by('id')], status=status.HTTP_200_OK)
 
     data = request.data or {}
@@ -338,13 +526,35 @@ def talleres_list_create(request):
     telefono = (data.get('telefono') or '').strip()
     email = (data.get('email') or '').strip()
     cuit = (data.get('cuit') or '').strip() or None
-    especialidad = (data.get('especialidad') or 'Mecánica Integral').strip()
+    rubro_id_raw = data.get('rubro_id')
+    especialidad = (data.get('especialidad') or '').strip()
     horario = (data.get('horario_atencion') or 'Lun a Vie 08:00 - 18:00').strip()
     estado = data.get('estado') or 'aprobado'
 
     if not all([nombre, direccion, telefono, email]):
         return Response(
             {'error': 'Faltan datos obligatorios del taller (nombre, dirección, teléfono, email).'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if rubro_id_raw in (None, ''):
+        return Response(
+            {'error': 'Debés seleccionar un rubro válido antes de cargar la especialidad.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    try:
+        rubro_obj = Rubro.objects.filter(id=int(rubro_id_raw), activo=True).first()
+    except (TypeError, ValueError):
+        rubro_obj = None
+    if not rubro_obj:
+        return Response(
+            {'error': 'El rubro seleccionado no existe o está inactivo.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
+    if not especialidad:
+        return Response(
+            {'error': 'La especialidad del taller es obligatoria.'},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -409,6 +619,7 @@ def talleres_list_create(request):
                 telefono=telefono,
                 email=email,
                 cuit=cuit,
+                rubro=rubro_obj,
                 especialidad=especialidad,
                 estado=estado,
                 horario_atencion=horario,
@@ -449,7 +660,8 @@ def talleres_list_create(request):
 
 @api_view(['PUT'])
 def taller_update(request, t_id):
-    t = Taller.objects.filter(id=t_id).first()
+    _ensure_rubros_schema()
+    t = Taller.objects.select_related('rubro').filter(id=t_id).first()
     if not t:
         return Response({'error': 'Taller no encontrado'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -478,8 +690,24 @@ def taller_update(request, t_id):
         t.email = email
     if 'cuit' in data:
         t.cuit = (data.get('cuit') or '').strip() or None
+    if 'rubro_id' in data:
+        rubro_id_raw = data.get('rubro_id')
+        if rubro_id_raw in (None, ''):
+            return Response({'error': 'El rubro del taller es obligatorio.'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            rubro_id_int = int(rubro_id_raw)
+        except (TypeError, ValueError):
+            return Response({'error': 'El rubro seleccionado es inválido.'}, status=status.HTTP_400_BAD_REQUEST)
+        if rubro_id_int != t.rubro_id:
+            rubro_obj = Rubro.objects.filter(id=rubro_id_int, activo=True).first()
+            if not rubro_obj:
+                return Response({'error': 'El rubro seleccionado no existe o está inactivo.'}, status=status.HTTP_400_BAD_REQUEST)
+            t.rubro = rubro_obj
     if 'especialidad' in data:
-        t.especialidad = (data.get('especialidad') or 'Mecánica Integral').strip()
+        especialidad = (data.get('especialidad') or '').strip()
+        if not especialidad:
+            return Response({'error': 'La especialidad del taller es obligatoria.'}, status=status.HTTP_400_BAD_REQUEST)
+        t.especialidad = especialidad
     if 'horario_atencion' in data:
         t.horario_atencion = (data.get('horario_atencion') or 'Lun a Vie 08:00 - 18:00').strip()
     if 'latitud' in data and data['latitud'] is not None:

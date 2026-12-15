@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Shield, Building2, Star, Users, Car, CheckCircle, 
-  XCircle, AlertTriangle, Eye, Activity, Sparkles, Filter, Plus, Pencil, Crown, Search, Calendar, Truck
+  XCircle, AlertTriangle, Eye, Activity, Sparkles, Filter, Plus, Pencil, Crown, Search, Calendar, Truck,
+  Tags, Trash2, Power, X
 } from 'lucide-react';
 import { api } from '../api';
 import CrearTallerModal from '../components/CrearTallerModal';
@@ -32,6 +33,7 @@ function currentMonthStr() {
 export default function SuperAdminView({ currentUser }) {
   const [stats, setStats] = useState(null);
   const [talleres, setTalleres] = useState([]);
+  const [rubros, setRubros] = useState([]);
   const [proveedores, setProveedores] = useState([]);
   const [calificaciones, setCalificaciones] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -41,6 +43,14 @@ export default function SuperAdminView({ currentUser }) {
   const [proveedorAEditar, setProveedorAEditar] = useState(null);
   const [mensajeExito, setMensajeExito] = useState('');
   const [mensajeProveedor, setMensajeProveedor] = useState('');
+
+  // Clasificador de Rubros (solo Super Admin)
+  const [rubroNombre, setRubroNombre] = useState('');
+  const [rubroDescripcion, setRubroDescripcion] = useState('');
+  const [rubroEditandoId, setRubroEditandoId] = useState(null);
+  const [guardandoRubro, setGuardandoRubro] = useState(false);
+  const [mensajeRubro, setMensajeRubro] = useState('');
+  const [errorRubro, setErrorRubro] = useState('');
 
   // Suscripciones y consumo mensual
   const [mesFiltro, setMesFiltro] = useState(currentMonthStr);
@@ -66,15 +76,17 @@ export default function SuperAdminView({ currentUser }) {
   const loadData = async () => {
     try {
       setLoading(true);
-      const [sData, tData, pData, cData, planesData] = await Promise.all([
+      const [sData, tData, rData, pData, cData, planesData] = await Promise.all([
         api.getStats(),
         api.getTalleres(),
+        api.getRubros(false).catch(() => []),
         api.getProveedores().catch(() => []),
         api.getCalificaciones(),
         api.getSuscripciones(currentUser?.id).catch(() => []),
       ]);
       setStats(sData);
       setTalleres(tData);
+      setRubros(Array.isArray(rData) ? rData : []);
       setProveedores(Array.isArray(pData) ? pData : []);
       setCalificaciones(cData);
       if (Array.isArray(planesData)) setCatalogoPlanes(planesData);
@@ -82,6 +94,86 @@ export default function SuperAdminView({ currentUser }) {
       console.error(err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleGuardarRubro = async (e) => {
+    e.preventDefault();
+    setErrorRubro('');
+    setMensajeRubro('');
+    const nombreLimpio = rubroNombre.trim();
+    if (!nombreLimpio) {
+      setErrorRubro('Ingresá un nombre para el rubro.');
+      return;
+    }
+    try {
+      setGuardandoRubro(true);
+      const payload = {
+        admin_user_id: currentUser?.id,
+        nombre: nombreLimpio,
+        descripcion: rubroDescripcion.trim(),
+      };
+      const res = rubroEditandoId
+        ? await api.updateRubro(rubroEditandoId, payload)
+        : await api.addRubro({ ...payload, activo: true });
+      if (res?.error) {
+        setErrorRubro(res.error);
+        return;
+      }
+      setMensajeRubro(
+        res?.message || (rubroEditandoId ? 'Rubro actualizado.' : 'Rubro creado correctamente.')
+      );
+      setRubroNombre('');
+      setRubroDescripcion('');
+      setRubroEditandoId(null);
+      await loadData();
+    } catch (err) {
+      console.error(err);
+      setErrorRubro('No se pudo guardar el rubro.');
+    } finally {
+      setGuardandoRubro(false);
+    }
+  };
+
+  const handleToggleRubroActivo = async (r) => {
+    setErrorRubro('');
+    setMensajeRubro('');
+    try {
+      const res = await api.updateRubro(r.id, {
+        admin_user_id: currentUser?.id,
+        activo: !r.activo,
+      });
+      if (res?.error) {
+        setErrorRubro(res.error);
+        return;
+      }
+      setMensajeRubro(`Rubro "${r.nombre}" ${!r.activo ? 'activado' : 'desactivado'}.`);
+      await loadData();
+    } catch (err) {
+      console.error(err);
+      setErrorRubro('No se pudo cambiar el estado del rubro.');
+    }
+  };
+
+  const handleEliminarRubro = async (r) => {
+    setErrorRubro('');
+    setMensajeRubro('');
+    try {
+      const res = await api.deleteRubro(r.id, currentUser?.id);
+      if (res?.error) {
+        setErrorRubro(res.error);
+        return;
+      }
+      setMensajeRubro(res?.message || `Rubro "${r.nombre}" eliminado.`);
+      if (rubroEditandoId === r.id) {
+        setRubroEditandoId(null);
+        setRubroNombre('');
+        setRubroDescripcion('');
+      }
+      await loadData();
+    } catch (err) {
+      console.error(err);
+      setErrorRubro('No se pudo eliminar el rubro.');
     }
   };
 
@@ -236,6 +328,158 @@ export default function SuperAdminView({ currentUser }) {
         </div>
       )}
 
+      {/* Clasificador de Rubros (Exclusivo Super Admin) */}
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+              <Tags className="w-5 h-5 text-indigo-600" />
+              Clasificador de Rubros de Talleres
+            </h2>
+            <p className="text-xs text-slate-500">
+              Catálogo maestro administrado únicamente por Super Admin. Se selecciona antes de cargar la especialidad en el alta de talleres.
+            </p>
+          </div>
+          <span className="text-xs bg-indigo-50 text-indigo-700 border border-indigo-200 px-3 py-1.5 rounded-xl font-semibold tabular-nums self-start sm:self-auto">
+            Activos: {rubros.filter((r) => r.activo).length} / {rubros.length}
+          </span>
+        </div>
+
+        <form onSubmit={handleGuardarRubro} className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+          <div className="md:col-span-4">
+            <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+              {rubroEditandoId ? 'Modificar nombre del rubro *' : 'Nuevo rubro *'}
+            </label>
+            <input
+              type="text"
+              value={rubroNombre}
+              onChange={(e) => setRubroNombre(e.target.value)}
+              placeholder="Ej: Inyección Diesel, Estética y Detailing..."
+              maxLength={100}
+              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+              required
+            />
+          </div>
+          <div className="md:col-span-5">
+            <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+              Descripción breve (opcional)
+            </label>
+            <input
+              type="text"
+              value={rubroDescripcion}
+              onChange={(e) => setRubroDescripcion(e.target.value)}
+              placeholder="Ej: Servicios especializados cubiertos por este rubro"
+              maxLength={255}
+              className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+            />
+          </div>
+          <div className="md:col-span-3 flex items-center gap-2">
+            <button
+              type="submit"
+              disabled={guardandoRubro}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white px-3.5 py-2 rounded-xl text-xs font-semibold shadow-sm transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              {guardandoRubro ? 'Guardando...' : (rubroEditandoId ? 'Guardar rubro' : 'Agregar rubro')}
+            </button>
+            {rubroEditandoId && (
+              <button
+                type="button"
+                onClick={() => { setRubroEditandoId(null); setRubroNombre(''); setRubroDescripcion(''); setErrorRubro(''); }}
+                className="p-2 bg-white hover:bg-slate-100 text-slate-600 border border-slate-300 rounded-xl"
+                title="Cancelar edición"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </form>
+
+        {mensajeRubro && (
+          <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold rounded-xl flex items-center justify-between">
+            <span>✓ {mensajeRubro}</span>
+            <button onClick={() => setMensajeRubro('')} className="text-emerald-600 hover:text-emerald-900 font-black">✕</button>
+          </div>
+        )}
+
+        {errorRubro && (
+          <div className="p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold rounded-xl flex items-center justify-between">
+            <span>⚠ {errorRubro}</span>
+            <button onClick={() => setErrorRubro('')} className="text-rose-600 hover:text-rose-900 font-black">✕</button>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          {rubros.map((r) => (
+            <div
+              key={r.id}
+              className={`border rounded-xl p-3.5 flex flex-col justify-between gap-2.5 transition-colors ${
+                r.activo ? 'bg-white border-slate-200' : 'bg-slate-50 border-slate-200 opacity-75'
+              }`}
+            >
+              <div>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="font-bold text-slate-900 text-xs">{r.nombre}</div>
+                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full uppercase shrink-0 ${
+                    r.activo ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-600'
+                  }`}>
+                    {r.activo ? 'Activo' : 'Inactivo'}
+                  </span>
+                </div>
+                {r.descripcion && (
+                  <p className="text-[11px] text-slate-500 mt-1 leading-snug">{r.descripcion}</p>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between pt-2 border-t border-slate-100 gap-2">
+                <span className="text-[11px] text-slate-500 font-semibold tabular-nums">
+                  {r.talleres_count || 0} taller{(r.talleres_count || 0) === 1 ? '' : 'es'}
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setErrorRubro('');
+                      setMensajeRubro('');
+                      setRubroEditandoId(r.id);
+                      setRubroNombre(r.nombre);
+                      setRubroDescripcion(r.descripcion || '');
+                    }}
+                    className="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1"
+                  >
+                    <Pencil className="w-3 h-3" /> Editar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleRubroActivo(r)}
+                    className={`px-2 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 ${
+                      r.activo
+                        ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200'
+                        : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200'
+                    }`}
+                  >
+                    <Power className="w-3 h-3" /> {r.activo ? 'Desactivar' : 'Activar'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleEliminarRubro(r)}
+                    disabled={(r.talleres_count || 0) > 0}
+                    title={(r.talleres_count || 0) > 0 ? 'Tiene talleres asignados; no se puede eliminar' : 'Eliminar rubro'}
+                    className={`p-1.5 rounded-lg text-[11px] font-semibold ${
+                      (r.talleres_count || 0) > 0
+                        ? 'bg-slate-100 text-slate-300 cursor-not-allowed'
+                        : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200'
+                    }`}
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
       {/* Caso de Uso: GESTIONAR TALLERES */}
       <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
@@ -275,7 +519,7 @@ export default function SuperAdminView({ currentUser }) {
                 <th className="p-3.5">Nombre del Taller</th>
                 <th className="p-3.5">Administrador Asignado</th>
                 <th className="p-3.5">CUIT</th>
-                <th className="p-3.5">Especialidad</th>
+                <th className="p-3.5">Rubro y Especialidad</th>
                 <th className="p-3.5">Dirección / Teléfono</th>
                 <th className="p-3.5 text-center">Calificación</th>
                 <th className="p-3.5 text-center">Estado</th>
@@ -302,7 +546,14 @@ export default function SuperAdminView({ currentUser }) {
                     )}
                   </td>
                   <td className="p-3.5 font-mono text-slate-600">{t.cuit || 'N/A'}</td>
-                  <td className="p-3.5 text-slate-700">{t.especialidad}</td>
+                  <td className="p-3.5 text-slate-700">
+                    {t.rubro_nombre && (
+                      <span className="inline-block mb-1 text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200">
+                        {t.rubro_nombre}
+                      </span>
+                    )}
+                    <div>{t.especialidad}</div>
+                  </td>
                   <td className="p-3.5 text-slate-500">
                     <div>{t.direccion}</div>
                     <div className="text-[10px] text-slate-400">{t.telefono}</div>
@@ -754,18 +1005,20 @@ export default function SuperAdminView({ currentUser }) {
       {(showCrearTallerModal || tallerAEditar) && (
         <CrearTallerModal
           tallerEditar={tallerAEditar}
+          rubrosIniciales={rubros}
           onClose={() => {
             setShowCrearTallerModal(false);
             setTallerAEditar(null);
           }}
-          onSuccess={(tallerGuardado) => {
+          onSuccess={(res) => {
+            const saved = res?.taller || res;
             const fueEdicion = Boolean(tallerAEditar);
             setShowCrearTallerModal(false);
             setTallerAEditar(null);
             setMensajeExito(
               fueEdicion
-                ? `Taller "${tallerGuardado.nombre}" actualizado correctamente.`
-                : `Taller "${tallerGuardado.nombre}" creado con éxito junto a su administrador (${tallerGuardado.admin_usuario?.email || 'asignado'}).`
+                ? `Taller "${saved?.nombre || ''}" actualizado correctamente.`
+                : `Taller "${saved?.nombre || ''}" creado con éxito junto a su administrador (${saved?.admin_usuario?.email || 'asignado'}).`
             );
             loadData();
           }}
