@@ -1,5 +1,5 @@
 from datetime import datetime
-from django.db import transaction
+from django.db import connection, IntegrityError, transaction
 from django.db.models import F
 from rest_framework import status
 from rest_framework.decorators import api_view
@@ -88,6 +88,28 @@ def presupuesto_update(request, p_id):
     return Response(p.to_dict(), status=status.HTTP_200_OK)
 
 
+def _sync_pg_sequence(table_name):
+    """Sincroniza la secuencia SERIAL de PostgreSQL si quedó desfasada tras cargas manuales."""
+    if connection.vendor != 'postgresql':
+        return
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"SELECT setval(pg_get_serial_sequence('{table_name}', 'id'), COALESCE((SELECT MAX(id) FROM {table_name}), 1), true)"
+        )
+
+
+def _parse_int(val, default=0):
+    if val is None or val == '':
+        return default
+    return int(val)
+
+
+def _parse_float(val, default=0.0):
+    if val is None or val == '':
+        return default
+    return float(val)
+
+
 # ---------------- ÓRDENES DE TRABAJO ----------------
 @api_view(['GET', 'POST'])
 def ordenes_list_create(request):
@@ -110,24 +132,42 @@ def ordenes_list_create(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    count = OrdenTrabajo.objects.count() + 1
-    numero_orden = f"OT-{datetime.utcnow().year}-{count:05d}"
+    try:
+        mano_obra = _parse_float(data.get('costo_mano_obra'), 0.0)
+        repuestos = _parse_float(data.get('costo_repuestos'), 0.0)
+        mecanico_id = _parse_int(data.get('mecanico_id'), None)
+    except (TypeError, ValueError):
+        return Response({'error': 'Los costos o el mecánico indicado son inválidos.'}, status=status.HTTP_400_BAD_REQUEST)
 
-    mano_obra = float(data.get('costo_mano_obra') or 0)
-    repuestos = float(data.get('costo_repuestos') or 0)
-    nueva = OrdenTrabajo.objects.create(
-        numero_orden=numero_orden,
-        vehiculo_id=vehiculo_id,
-        taller_id=taller_id,
-        mecanico_id=data.get('mecanico_id'),
-        descripcion_problema=data.get('descripcion_problema') or 'Ingreso a taller',
-        estado=data.get('estado') or 'Ingresado',
-        costo_mano_obra=mano_obra,
-        costo_repuestos=repuestos,
-        costo_total=mano_obra + repuestos,
-        fecha_ingreso=datetime.utcnow(),
-        fecha_estimada=data.get('fecha_estimada') or datetime.utcnow().strftime('%Y-%m-%d'),
-    )
+    year = datetime.utcnow().year
+    seq_num = (OrdenTrabajo.objects.order_by('-id').values_list('id', flat=True).first() or 0) + 1
+    numero_orden = f"OT-{year}-{seq_num:05d}"
+    while OrdenTrabajo.objects.filter(numero_orden=numero_orden).exists():
+        seq_num += 1
+        numero_orden = f"OT-{year}-{seq_num:05d}"
+
+    create_kwargs = {
+        'numero_orden': numero_orden,
+        'vehiculo_id': vehiculo_id,
+        'taller_id': taller_id,
+        'mecanico_id': mecanico_id,
+        'descripcion_problema': (data.get('descripcion_problema') or '').strip() or 'Ingreso a taller',
+        'diagnostico': (data.get('diagnostico') or '').strip() or None,
+        'repuestos_usados': (data.get('repuestos_usados') or '').strip() or None,
+        'estado': data.get('estado') or 'Ingresado',
+        'costo_mano_obra': mano_obra,
+        'costo_repuestos': repuestos,
+        'costo_total': mano_obra + repuestos,
+        'fecha_ingreso': datetime.utcnow(),
+        'fecha_estimada': ((data.get('fecha_estimada') or datetime.utcnow().strftime('%Y-%m-%d')).strip())[:50],
+    }
+
+    try:
+        nueva = OrdenTrabajo.objects.create(**create_kwargs)
+    except IntegrityError:
+        _sync_pg_sequence('ordenes_trabajo')
+        nueva = OrdenTrabajo.objects.create(**create_kwargs)
+
     return Response(nueva.to_dict(), status=status.HTTP_201_CREATED)
 
 
@@ -138,25 +178,53 @@ def orden_update(request, o_id):
         return Response({'error': 'Orden no encontrada'}, status=status.HTTP_404_NOT_FOUND)
 
     data = request.data or {}
-    if 'estado' in data:
+    if 'vehiculo_id' in data and data['vehiculo_id']:
+        v_obj = Vehiculo.objects.filter(id=data['vehiculo_id']).first()
+        if not v_obj:
+            return Response({'error': 'El vehículo seleccionado no existe.'}, status=status.HTTP_404_NOT_FOUND)
+        o.vehiculo_id = v_obj.id
+
+    if 'descripcion_problema' in data:
+        problema = (data.get('descripcion_problema') or '').strip()
+        if not problema:
+            return Response({'error': 'La descripción del problema no puede quedar vacía.'}, status=status.HTTP_400_BAD_REQUEST)
+        o.descripcion_problema = problema
+
+    if 'estado' in data and data['estado']:
         o.estado = data['estado']
         if o.estado in ('Finalizado', 'Entregado'):
-            o.fecha_finalizacion = datetime.utcnow()
-    if 'diagnostico' in data:
-        o.diagnostico = data['diagnostico']
-    if 'mecanico_id' in data:
-        o.mecanico_id = data['mecanico_id']
-    if 'costo_mano_obra' in data:
-        o.costo_mano_obra = float(data['costo_mano_obra'])
-    if 'costo_repuestos' in data:
-        o.costo_repuestos = float(data['costo_repuestos'])
-    if 'repuestos_usados' in data:
-        o.repuestos_usados = data['repuestos_usados']
-    if 'fecha_estimada' in data:
-        o.fecha_estimada = data['fecha_estimada']
+            o.fecha_finalizacion = o.fecha_finalizacion or datetime.utcnow()
+        else:
+            o.fecha_finalizacion = None
 
-    o.costo_total = (o.costo_mano_obra or 0) + (o.costo_repuestos or 0)
+    if 'diagnostico' in data:
+        o.diagnostico = (data.get('diagnostico') or '').strip() or None
+
+    if 'mecanico_id' in data:
+        try:
+            o.mecanico_id = _parse_int(data.get('mecanico_id'), None)
+        except (TypeError, ValueError):
+            return Response({'error': 'El mecánico seleccionado es inválido.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    try:
+        if 'costo_mano_obra' in data:
+            o.costo_mano_obra = _parse_float(data.get('costo_mano_obra'), 0.0)
+        if 'costo_repuestos' in data:
+            o.costo_repuestos = _parse_float(data.get('costo_repuestos'), 0.0)
+    except (TypeError, ValueError):
+        return Response({'error': 'Los costos deben ser numéricos válidos.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    if (o.costo_mano_obra or 0) < 0 or (o.costo_repuestos or 0) < 0:
+        return Response({'error': 'Los costos no pueden ser negativos.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    if 'repuestos_usados' in data:
+        o.repuestos_usados = (data.get('repuestos_usados') or '').strip() or None
+    if 'fecha_estimada' in data:
+        o.fecha_estimada = ((data.get('fecha_estimada') or '').strip())[:50] or None
+
+    o.costo_total = round((o.costo_mano_obra or 0) + (o.costo_repuestos or 0), 2)
     o.save()
+    o.refresh_from_db()
     return Response(o.to_dict(), status=status.HTTP_200_OK)
 
 
@@ -171,16 +239,53 @@ def inventario_list_create(request):
         return Response([i.to_dict() for i in qs.order_by('nombre')], status=status.HTTP_200_OK)
 
     data = request.data or {}
-    item = InventarioRepuesto.objects.create(
-        taller_id=data.get('taller_id') or 1,
-        codigo=data.get('codigo') or f"REP-{InventarioRepuesto.objects.count() + 100}",
-        nombre=data.get('nombre') or 'Repuesto Genérico',
-        categoria=data.get('categoria') or 'Mantenimiento',
-        stock_actual=int(data.get('stock_actual') or 0),
-        stock_minimo=int(data.get('stock_minimo') or 5),
-        precio_unitario=float(data.get('precio_unitario') or 0),
-        ubicacion=data.get('ubicacion') or 'Estante Central',
-    )
+    nombre = (data.get('nombre') or '').strip()
+    if not nombre:
+        return Response({'error': 'El nombre o descripción del repuesto es obligatorio.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    try:
+        taller_id = _parse_int(data.get('taller_id'), 1)
+        stock_actual = _parse_int(data.get('stock_actual'), 0)
+        stock_minimo = _parse_int(data.get('stock_minimo'), 5)
+        precio_unitario = _parse_float(data.get('precio_unitario'), 0.0)
+    except (TypeError, ValueError):
+        return Response({'error': 'Stock, mínimo o precio unitario inválidos.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    if stock_actual < 0 or stock_minimo < 0 or precio_unitario < 0:
+        return Response({'error': 'El stock y el precio no pueden ser negativos.'}, status=status.HTTP_400_BAD_REQUEST)
+
+    codigo = ((data.get('codigo') or f"REP-{InventarioRepuesto.objects.count() + 100}").strip())[:50]
+    categoria = ((data.get('categoria') or 'Mantenimiento').strip())[:80]
+    ubicacion = ((data.get('ubicacion') or 'Estante Central').strip())[:50]
+
+    create_kwargs = {
+        'taller_id': taller_id,
+        'codigo': codigo,
+        'nombre': nombre[:150],
+        'categoria': categoria,
+        'stock_actual': stock_actual,
+        'stock_minimo': stock_minimo,
+        'precio_unitario': round(precio_unitario, 2),
+        'ubicacion': ubicacion,
+    }
+
+    try:
+        item = InventarioRepuesto.objects.create(**create_kwargs)
+    except IntegrityError as exc:
+        _sync_pg_sequence('inventario_repuestos')
+        try:
+            item = InventarioRepuesto.objects.create(**create_kwargs)
+        except Exception as retry_exc:
+            return Response(
+                {'error': f"No se pudo guardar el repuesto: {retry_exc}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+    except Exception as exc:
+        return Response(
+            {'error': f"No se pudo crear el repuesto en inventario: {exc}"},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+
     return Response(item.to_dict(), status=status.HTTP_201_CREATED)
 
 
@@ -191,16 +296,28 @@ def inventario_update(request, item_id):
         return Response({'error': 'Item no encontrado'}, status=status.HTTP_404_NOT_FOUND)
 
     data = request.data or {}
-    if 'stock_actual' in data:
-        item.stock_actual = int(data['stock_actual'])
-    if 'stock_minimo' in data:
-        item.stock_minimo = int(data['stock_minimo'])
-    if 'precio_unitario' in data:
-        item.precio_unitario = float(data['precio_unitario'])
+    try:
+        if 'stock_actual' in data:
+            item.stock_actual = _parse_int(data['stock_actual'], item.stock_actual)
+        if 'stock_minimo' in data:
+            item.stock_minimo = _parse_int(data['stock_minimo'], item.stock_minimo)
+        if 'precio_unitario' in data:
+            item.precio_unitario = _parse_float(data['precio_unitario'], item.precio_unitario)
+    except (TypeError, ValueError):
+        return Response({'error': 'Stock o precio unitario inválidos.'}, status=status.HTTP_400_BAD_REQUEST)
+
     if 'ubicacion' in data:
-        item.ubicacion = data['ubicacion']
+        item.ubicacion = ((data['ubicacion'] or '').strip())[:50]
     if 'nombre' in data:
-        item.nombre = data['nombre']
+        nombre = (data['nombre'] or '').strip()
+        if not nombre:
+            return Response({'error': 'El nombre del repuesto es obligatorio.'}, status=status.HTTP_400_BAD_REQUEST)
+        item.nombre = nombre[:150]
+    if 'categoria' in data:
+        item.categoria = ((data['categoria'] or 'Mantenimiento').strip())[:80]
+    if 'codigo' in data and (data['codigo'] or '').strip():
+        item.codigo = data['codigo'].strip()[:50]
+
     item.save()
     return Response(item.to_dict(), status=status.HTTP_200_OK)
 

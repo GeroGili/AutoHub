@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Building2, Wrench, Package, FileText, CheckCircle2, Clock, 
-  AlertTriangle, Plus, Search, DollarSign, UserCheck, ChevronRight, Eye, EyeOff, ShieldAlert, Users, Mail, Phone, Lock
+  AlertTriangle, Plus, Search, DollarSign, UserCheck, ChevronRight, Eye, EyeOff, ShieldAlert, Users, Mail, Phone, Lock, Pencil
 } from 'lucide-react';
 import { api } from '../api';
 import HistorialModal from '../components/HistorialModal';
@@ -51,6 +51,25 @@ export default function AdminTallerView({ currentUser }) {
   const [repStockMin, setRepStockMin] = useState(4);
   const [repPrecio, setRepPrecio] = useState(25000);
   const [repUbicacion, setRepUbicacion] = useState('Estante B1');
+  const [repError, setRepError] = useState('');
+  const [repLoading, setRepLoading] = useState(false);
+  const [repExito, setRepExito] = useState('');
+
+  // Modal Editar Orden de Trabajo
+  const [editingOrden, setEditingOrden] = useState(null);
+  const [editOrdenForm, setEditOrdenForm] = useState({
+    estado: 'Ingresado',
+    mecanico_id: '',
+    descripcion_problema: '',
+    diagnostico: '',
+    repuestos_usados: '',
+    costo_mano_obra: '0',
+    costo_repuestos: '0',
+    fecha_estimada: '',
+  });
+  const [editOrdenError, setEditOrdenError] = useState('');
+  const [editOrdenLoading, setEditOrdenLoading] = useState(false);
+  const [ordenExito, setOrdenExito] = useState('');
 
   // Quotation editing
   const [quotingPresupuestoId, setQuotingPresupuestoId] = useState(null);
@@ -123,6 +142,53 @@ export default function AdminTallerView({ currentUser }) {
     }
   };
 
+  const openEditOrdenModal = (orden) => {
+    setEditOrdenError('');
+    setOrdenExito('');
+    setEditingOrden(orden);
+    setEditOrdenForm({
+      estado: orden.estado || 'Ingresado',
+      mecanico_id: orden.mecanico_id ? String(orden.mecanico_id) : '',
+      descripcion_problema: orden.descripcion_problema || '',
+      diagnostico: orden.diagnostico || '',
+      repuestos_usados: orden.repuestos_usados || '',
+      costo_mano_obra: String(orden.costo_mano_obra ?? 0),
+      costo_repuestos: String(orden.costo_repuestos ?? 0),
+      fecha_estimada: orden.fecha_estimada || '',
+    });
+  };
+
+  const handleSaveEditOrden = async (e) => {
+    e.preventDefault();
+    if (!editingOrden) return;
+    setEditOrdenError('');
+    try {
+      setEditOrdenLoading(true);
+      const res = await api.updateOrden(editingOrden.id, {
+        estado: editOrdenForm.estado,
+        mecanico_id: editOrdenForm.mecanico_id ? parseInt(editOrdenForm.mecanico_id, 10) : null,
+        descripcion_problema: editOrdenForm.descripcion_problema,
+        diagnostico: editOrdenForm.diagnostico,
+        repuestos_usados: editOrdenForm.repuestos_usados,
+        costo_mano_obra: parseFloat(editOrdenForm.costo_mano_obra || 0),
+        costo_repuestos: parseFloat(editOrdenForm.costo_repuestos || 0),
+        fecha_estimada: editOrdenForm.fecha_estimada,
+      });
+      if (res?.error || !res?.id) {
+        setEditOrdenError(res?.error || 'No se pudo actualizar la orden de trabajo.');
+        return;
+      }
+      setOrdenExito(`Orden ${res.numero_orden} actualizada correctamente.`);
+      setEditingOrden(null);
+      await loadData();
+    } catch (err) {
+      console.error(err);
+      setEditOrdenError('Error de conexión al intentar guardar la orden de trabajo.');
+    } finally {
+      setEditOrdenLoading(false);
+    }
+  };
+
   const handleSaveQuote = async (id) => {
     try {
       await api.updatePresupuesto(id, {
@@ -151,23 +217,49 @@ export default function AdminTallerView({ currentUser }) {
 
   const handleCreateRepuesto = async (e) => {
     e.preventDefault();
+    setRepError('');
+    setRepExito('');
+
+    const stockNum = parseInt(repStock, 10);
+    const stockMinNum = parseInt(repStockMin, 10);
+    const precioNum = parseFloat(repPrecio);
+
+    if (Number.isNaN(stockNum) || Number.isNaN(stockMinNum) || Number.isNaN(precioNum)) {
+      setRepError('Ingresá valores numéricos válidos para stock, mínimo y precio.');
+      return;
+    }
+
     try {
-      await api.addInventario({
-        taller_id: tallerId,
-        codigo: repCodigo,
-        nombre: repNombre,
-        categoria: repCategoria,
-        stock_actual: parseInt(repStock),
-        stock_minimo: parseInt(repStockMin),
-        precio_unitario: parseFloat(repPrecio),
-        ubicacion: repUbicacion
+      setRepLoading(true);
+      const res = await api.addInventario({
+        taller_id: tallerActual?.id || tallerId,
+        codigo: repCodigo.trim(),
+        nombre: repNombre.trim(),
+        categoria: repCategoria || 'Mantenimiento',
+        stock_actual: stockNum,
+        stock_minimo: stockMinNum,
+        precio_unitario: precioNum,
+        ubicacion: repUbicacion.trim() || 'Estante Central',
       });
+      if (res?.error || !res?.id) {
+        setRepError(res?.error || 'No se pudo guardar el repuesto en la base de datos.');
+        return;
+      }
       setShowNewRepuestoModal(false);
       setRepCodigo('');
       setRepNombre('');
-      loadData();
+      setRepCategoria('Mantenimiento');
+      setRepStock(10);
+      setRepStockMin(4);
+      setRepPrecio(25000);
+      setRepUbicacion('Estante B1');
+      setRepExito(`Repuesto "${res.nombre}" (${res.codigo}) agregado al inventario.`);
+      await loadData();
     } catch (err) {
       console.error(err);
+      setRepError('Error de conexión al intentar guardar el repuesto.');
+    } finally {
+      setRepLoading(false);
     }
   };
 
@@ -335,6 +427,13 @@ export default function AdminTallerView({ currentUser }) {
             </button>
           </div>
 
+          {ordenExito && (
+            <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold rounded-xl flex items-center justify-between">
+              <span>✓ {ordenExito}</span>
+              <button type="button" onClick={() => setOrdenExito('')} className="font-black">✕</button>
+            </div>
+          )}
+
           <div className="grid grid-cols-1 gap-4">
             {ordenes.map((o) => (
               <div 
@@ -405,12 +504,21 @@ export default function AdminTallerView({ currentUser }) {
                     </select>
                   </div>
 
-                  <button
-                    onClick={() => setSelectedHistorialId(o.vehiculo_id)}
-                    className="text-xs text-blue-600 hover:text-blue-700 font-bold flex items-center gap-1"
-                  >
-                    <Eye className="w-3.5 h-3.5" /> Ver Historial del Auto
-                  </button>
+                  <div className="flex flex-wrap items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openEditOrdenModal(o)}
+                      className="text-xs bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 font-bold px-2.5 py-1.5 rounded-lg inline-flex items-center gap-1 transition-colors"
+                    >
+                      <Pencil className="w-3.5 h-3.5" /> Modificar OT
+                    </button>
+                    <button
+                      onClick={() => setSelectedHistorialId(o.vehiculo_id)}
+                      className="text-xs text-blue-600 hover:text-blue-700 font-bold flex items-center gap-1"
+                    >
+                      <Eye className="w-3.5 h-3.5" /> Ver Historial del Auto
+                    </button>
+                  </div>
                 </div>
               </div>
             ))}
@@ -526,12 +634,19 @@ export default function AdminTallerView({ currentUser }) {
               <p className="text-xs text-slate-500">Control de stock mínimo, alertas de reposición y precios unitarios</p>
             </div>
             <button
-              onClick={() => setShowNewRepuestoModal(true)}
+              onClick={() => { setRepError(''); setRepExito(''); setShowNewRepuestoModal(true); }}
               className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-md transition-colors"
             >
               <Plus className="w-4 h-4" /> + Nuevo Repuesto
             </button>
           </div>
+
+          {repExito && (
+            <div className="p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold rounded-xl flex items-center justify-between">
+              <span>✓ {repExito}</span>
+              <button type="button" onClick={() => setRepExito('')} className="font-black">✕</button>
+            </div>
+          )}
 
           <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
             <div className="overflow-x-auto">
@@ -815,6 +930,11 @@ export default function AdminTallerView({ currentUser }) {
               <button onClick={() => setShowNewRepuestoModal(false)} className="text-slate-400 hover:text-white">✕</button>
             </div>
             <form onSubmit={handleCreateRepuesto} className="p-6 space-y-4">
+              {repError && (
+                <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs font-bold rounded-xl">
+                  {repError}
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Código</label>
@@ -834,6 +954,7 @@ export default function AdminTallerView({ currentUser }) {
                     onChange={(e) => setRepCategoria(e.target.value)}
                     className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs"
                   >
+                    <option value="Mantenimiento">Mantenimiento</option>
                     <option value="Lubricantes">Lubricantes</option>
                     <option value="Filtros">Filtros</option>
                     <option value="Frenos">Frenos</option>
@@ -910,9 +1031,10 @@ export default function AdminTallerView({ currentUser }) {
                 </button>
                 <button
                   type="submit"
-                  className="w-2/3 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow"
+                  disabled={repLoading}
+                  className="w-2/3 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow disabled:opacity-50"
                 >
-                  Guardar en Inventario
+                  {repLoading ? 'Guardando...' : 'Guardar en Inventario'}
                 </button>
               </div>
             </form>
@@ -1052,6 +1174,161 @@ export default function AdminTallerView({ currentUser }) {
                   className="w-2/3 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow disabled:opacity-50"
                 >
                   {mecLoading ? 'Guardando...' : 'Registrar Mecánico'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Modificar Orden de Trabajo */}
+      {editingOrden && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4 overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-xl w-full overflow-hidden my-6">
+            <div className="bg-slate-900 text-white p-5 flex justify-between items-center">
+              <div>
+                <span className="text-[11px] font-mono text-blue-300 font-bold">
+                  {editingOrden.numero_orden} • {editingOrden.vehiculo_info}
+                </span>
+                <h3 className="font-bold text-lg leading-tight">Modificar Orden de Trabajo</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingOrden(null)}
+                className="text-slate-400 hover:text-white"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEditOrden} className="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+              {editOrdenError && (
+                <div className="p-3 bg-red-50 border border-red-200 text-red-700 text-xs font-bold rounded-xl">
+                  {editOrdenError}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Estado</label>
+                  <select
+                    value={editOrdenForm.estado}
+                    onChange={(e) => setEditOrdenForm((prev) => ({ ...prev, estado: e.target.value }))}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold"
+                  >
+                    {ESTADOS_ORDEN.map((est) => (
+                      <option key={est} value={est}>{est}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Mecánico Asignado</label>
+                  <select
+                    value={editOrdenForm.mecanico_id}
+                    onChange={(e) => setEditOrdenForm((prev) => ({ ...prev, mecanico_id: e.target.value }))}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs"
+                  >
+                    <option value="">Sin asignar</option>
+                    {mecanicos.map((m) => (
+                      <option key={m.id} value={m.id}>{m.nombre_completo}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Problema Reportado *</label>
+                <textarea
+                  rows={2}
+                  value={editOrdenForm.descripcion_problema}
+                  onChange={(e) => setEditOrdenForm((prev) => ({ ...prev, descripcion_problema: e.target.value }))}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs"
+                  required
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Diagnóstico Técnico</label>
+                <textarea
+                  rows={2}
+                  value={editOrdenForm.diagnostico}
+                  onChange={(e) => setEditOrdenForm((prev) => ({ ...prev, diagnostico: e.target.value }))}
+                  placeholder="Detalle técnico del diagnóstico y trabajo realizado..."
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Repuestos Usados</label>
+                <input
+                  type="text"
+                  value={editOrdenForm.repuestos_usados}
+                  onChange={(e) => setEditOrdenForm((prev) => ({ ...prev, repuestos_usados: e.target.value }))}
+                  placeholder="Ej: Pastillas de freno delanteras x1, Líquido DOT4..."
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Mano de Obra ($)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={editOrdenForm.costo_mano_obra}
+                    onChange={(e) => setEditOrdenForm((prev) => ({ ...prev, costo_mano_obra: e.target.value }))}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Repuestos ($)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={editOrdenForm.costo_repuestos}
+                    onChange={(e) => setEditOrdenForm((prev) => ({ ...prev, costo_repuestos: e.target.value }))}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Entrega Estimada</label>
+                  <input
+                    type="text"
+                    value={editOrdenForm.fecha_estimada}
+                    onChange={(e) => setEditOrdenForm((prev) => ({ ...prev, fecha_estimada: e.target.value }))}
+                    placeholder="Ej: Viernes 18:00hs"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs"
+                  />
+                </div>
+              </div>
+
+              <div className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 flex items-center justify-between text-xs">
+                <span className="font-semibold text-slate-600">Total recalculado:</span>
+                <strong className="text-base font-black text-slate-900 tabular-nums">
+                  ${(
+                    (parseFloat(editOrdenForm.costo_mano_obra) || 0) +
+                    (parseFloat(editOrdenForm.costo_repuestos) || 0)
+                  ).toLocaleString('es-AR')}
+                </strong>
+              </div>
+
+              <div className="pt-2 flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setEditingOrden(null)}
+                  className="w-1/3 py-2.5 border border-slate-300 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={editOrdenLoading}
+                  className="w-2/3 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-bold shadow disabled:opacity-50"
+                >
+                  {editOrdenLoading ? 'Guardando...' : 'Guardar Cambios de OT'}
                 </button>
               </div>
             </form>

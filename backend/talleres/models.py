@@ -149,7 +149,7 @@ class OrdenTrabajo(models.Model):
     costo_total = models.FloatField(default=0.0)
     repuestos_usados = models.TextField(null=True, blank=True)
     fecha_ingreso = models.DateTimeField(default=datetime.utcnow)
-    fecha_estimada = models.CharField(max_length=20, null=True, blank=True)
+    fecha_estimada = models.CharField(max_length=50, null=True, blank=True)
     fecha_finalizacion = models.DateTimeField(null=True, blank=True)
 
     class Meta:
