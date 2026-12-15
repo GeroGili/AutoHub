@@ -4,11 +4,12 @@
 -- Compatible con: PostgreSQL (Supabase, Neon, Railway, RDS), MySQL, SQLite
 -- ==============================================================================
 
--- 0. TABLA: Rubros de Talleres (Clasificador administrado por Super Admin)
+-- 0. TABLA: Rubros de Talleres y Prestadores (Clasificador administrado por Super Admin)
 CREATE TABLE IF NOT EXISTS rubros (
     id SERIAL PRIMARY KEY,
     nombre VARCHAR(100) UNIQUE NOT NULL,
     descripcion VARCHAR(255),
+    tipo VARCHAR(30) NOT NULL DEFAULT 'taller', -- 'taller', 'prestador', 'ambos'
     activo BOOLEAN NOT NULL DEFAULT TRUE,
     fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -37,6 +38,7 @@ CREATE TABLE IF NOT EXISTS proveedores_asistencia (
     nombre VARCHAR(150) NOT NULL,
     telefono VARCHAR(50) NOT NULL,
     email VARCHAR(120) NOT NULL,
+    rubro_id INTEGER REFERENCES rubros(id) ON DELETE SET NULL,
     tipos_servicio VARCHAR(255) DEFAULT 'Grúa, Mecánica ligera, Batería, Neumáticos, Combustible',
     cobertura_zona VARCHAR(150) DEFAULT 'AMBA y alrededores',
     estado VARCHAR(50) DEFAULT 'disponible', -- 'disponible', 'ocupado', 'inactivo'
@@ -221,6 +223,7 @@ CREATE INDEX IF NOT EXISTS idx_users_suscripcion ON users(suscripcion_id);
 CREATE INDEX IF NOT EXISTS idx_pagos_suscripcion_usuario ON pagos_suscripcion(usuario_id);
 CREATE INDEX IF NOT EXISTS idx_pagos_suscripcion_estado ON pagos_suscripcion(estado);
 CREATE INDEX IF NOT EXISTS idx_talleres_rubro ON talleres(rubro_id);
+CREATE INDEX IF NOT EXISTS idx_proveedores_rubro ON proveedores_asistencia(rubro_id);
 
 -- Validación de exclusividad del plan Super Admin (PostgreSQL)
 CREATE OR REPLACE FUNCTION validar_suscripcion_super_admin()

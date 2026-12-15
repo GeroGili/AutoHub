@@ -7,6 +7,7 @@ from rest_framework.decorators import api_view
 from rest_framework.response import Response
 from accounts.models import User
 from accounts.subscriptions import get_default_plan_for_rol, get_user_consumo
+from talleres.views import _ensure_rubros_schema, resolve_active_rubro
 from vehiculos.models import Vehiculo
 from .models import ProveedorAsistencia, SolicitudAsistencia
 
@@ -130,11 +131,16 @@ def _require_super_admin(admin_user_id):
 
 @api_view(['GET', 'POST'])
 def proveedores_list(request):
+    _ensure_rubros_schema()
+
     if request.method == 'GET':
         estado = request.query_params.get('estado')
-        qs = ProveedorAsistencia.objects.all()
+        rubro_id = request.query_params.get('rubro_id')
+        qs = ProveedorAsistencia.objects.select_related('rubro').all()
         if estado:
             qs = qs.filter(estado=estado)
+        if rubro_id:
+            qs = qs.filter(rubro_id=rubro_id)
         return Response([p.to_dict() for p in qs.order_by('id')], status=status.HTTP_200_OK)
 
     data = request.data or {}
@@ -148,13 +154,22 @@ def proveedores_list(request):
     nombre = (data.get('nombre') or '').strip()
     telefono = (data.get('telefono') or '').strip()
     email = (data.get('email') or '').strip()
-    tipos_servicio = (data.get('tipos_servicio') or 'Grúa, Mecánica ligera, Batería, Neumáticos, Combustible').strip()
+    rubro_obj, rubro_err = resolve_active_rubro(data.get('rubro_id'), 'prestador')
+    if rubro_err:
+        return Response({'error': rubro_err}, status=status.HTTP_400_BAD_REQUEST)
+
+    tipos_servicio = (data.get('tipos_servicio') or '').strip()
     cobertura_zona = (data.get('cobertura_zona') or 'AMBA y alrededores').strip()
     estado = data.get('estado') or 'disponible'
 
     if not all([nombre, telefono, email]):
         return Response(
             {'error': 'Nombre, teléfono y email del prestador de auxilio son obligatorios.'},
+            status=status.HTTP_400_BAD_REQUEST,
+        )
+    if not tipos_servicio:
+        return Response(
+            {'error': 'Los tipos de servicio del prestador son obligatorios.'},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -212,6 +227,7 @@ def proveedores_list(request):
                 nombre=nombre,
                 telefono=telefono,
                 email=email,
+                rubro=rubro_obj,
                 tipos_servicio=tipos_servicio,
                 cobertura_zona=cobertura_zona,
                 estado=estado,
@@ -251,6 +267,7 @@ def proveedores_list(request):
 
 @api_view(['PUT'])
 def proveedor_update(request, p_id):
+    _ensure_rubros_schema()
     data = request.data or {}
     admin_user_id = data.get('admin_user_id') or request.query_params.get('admin_user_id')
     if not _require_super_admin(admin_user_id):
@@ -259,7 +276,7 @@ def proveedor_update(request, p_id):
             status=status.HTTP_403_FORBIDDEN,
         )
 
-    p = ProveedorAsistencia.objects.filter(id=p_id).first()
+    p = ProveedorAsistencia.objects.select_related('rubro').filter(id=p_id).first()
     if not p:
         return Response({'error': 'Prestador de auxilio no encontrado.'}, status=status.HTTP_404_NOT_FOUND)
 
@@ -280,8 +297,24 @@ def proveedor_update(request, p_id):
         if not email:
             return Response({'error': 'El email del prestador es obligatorio.'}, status=status.HTTP_400_BAD_REQUEST)
         p.email = email
+    if 'rubro_id' in data:
+        rubro_id_raw = data.get('rubro_id')
+        if rubro_id_raw in (None, ''):
+            return Response({'error': 'El rubro del prestador es obligatorio.'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            rubro_id_int = int(rubro_id_raw)
+        except (TypeError, ValueError):
+            return Response({'error': 'El rubro seleccionado es inválido.'}, status=status.HTTP_400_BAD_REQUEST)
+        if rubro_id_int != p.rubro_id:
+            rubro_obj, rubro_err = resolve_active_rubro(rubro_id_int, 'prestador')
+            if rubro_err:
+                return Response({'error': rubro_err}, status=status.HTTP_400_BAD_REQUEST)
+            p.rubro = rubro_obj
     if 'tipos_servicio' in data:
-        p.tipos_servicio = (data.get('tipos_servicio') or '').strip() or p.tipos_servicio
+        tipos_srv = (data.get('tipos_servicio') or '').strip()
+        if not tipos_srv:
+            return Response({'error': 'Los tipos de servicio del prestador son obligatorios.'}, status=status.HTTP_400_BAD_REQUEST)
+        p.tipos_servicio = tipos_srv
     if 'cobertura_zona' in data:
         p.cobertura_zona = (data.get('cobertura_zona') or '').strip() or p.cobertura_zona
     if 'unidades_disponibles' in data and data['unidades_disponibles'] is not None:

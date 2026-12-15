@@ -13,6 +13,7 @@ def _fmt_dt(val, fmt='%Y-%m-%d %H:%M'):
 class Rubro(models.Model):
     nombre = models.CharField(max_length=100, unique=True)
     descripcion = models.CharField(max_length=255, null=True, blank=True)
+    tipo = models.CharField(max_length=30, default='taller')  # taller, prestador, ambos
     activo = models.BooleanField(default=True)
     fecha_creacion = models.DateTimeField(null=True, blank=True)
 
@@ -28,6 +29,7 @@ class Rubro(models.Model):
             'id': self.id,
             'nombre': self.nombre,
             'descripcion': self.descripcion or '',
+            'tipo': self.tipo or 'taller',
             'activo': bool(self.activo),
             'fecha_creacion': _fmt_dt(self.fecha_creacion),
         }

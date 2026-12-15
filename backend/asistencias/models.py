@@ -14,6 +14,14 @@ class ProveedorAsistencia(models.Model):
     nombre = models.CharField(max_length=150)
     telefono = models.CharField(max_length=50)
     email = models.CharField(max_length=120)
+    rubro = models.ForeignKey(
+        'talleres.Rubro',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        db_column='rubro_id',
+        related_name='proveedores',
+    )
     tipos_servicio = models.CharField(max_length=200)
     cobertura_zona = models.CharField(max_length=150)
     estado = models.CharField(max_length=50, default='disponible')  # disponible, ocupado, fuera_servicio
@@ -44,11 +52,20 @@ class ProveedorAsistencia(models.Model):
         except Exception:
             admin_usuario = None
 
+        rubro_nombre = None
+        if self.rubro_id:
+            try:
+                rubro_nombre = self.rubro.nombre if self.rubro else None
+            except Exception:
+                rubro_nombre = None
+
         return {
             'id': self.id,
             'nombre': self.nombre,
             'telefono': self.telefono,
             'email': self.email,
+            'rubro_id': self.rubro_id,
+            'rubro_nombre': rubro_nombre,
             'tipos_servicio': self.tipos_servicio,
             'cobertura_zona': self.cobertura_zona,
             'estado': self.estado,

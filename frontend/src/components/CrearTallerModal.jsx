@@ -59,7 +59,7 @@ export default function CrearTallerModal({ tallerEditar = null, rubrosIniciales 
     let mounted = true;
     const cargarRubros = async () => {
       try {
-        const data = await api.getRubros(false);
+        const data = await api.getRubros(false, 'taller');
         if (mounted && Array.isArray(data)) {
           setRubros(data);
         }
@@ -73,9 +73,11 @@ export default function CrearTallerModal({ tallerEditar = null, rubrosIniciales 
     return () => { mounted = false; };
   }, []);
 
-  const rubrosDisponibles = rubros.filter(
-    (r) => r.activo || (esEdicion && String(r.id) === String(rubroId))
-  );
+  const rubrosDisponibles = rubros.filter((r) => {
+    const t = r.tipo || 'taller';
+    const aplica = t === 'taller' || t === 'ambos';
+    return aplica && (r.activo || (esEdicion && String(r.id) === String(rubroId)));
+  });
   const rubroSeleccionado = rubrosDisponibles.find((r) => String(r.id) === String(rubroId)) || null;
 
   const geocodificarDireccion = async () => {

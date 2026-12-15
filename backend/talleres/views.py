@@ -12,20 +12,28 @@ from asistencias.models import ProveedorAsistencia, SolicitudAsistencia
 from .models import Rubro, Taller, Presupuesto, OrdenTrabajo, InventarioRepuesto, Calificacion
 
 
-DEFAULT_RUBROS = (
-    ('Mecánica General', 'Mantenimiento preventivo, tren delantero, frenos, suspensión y motor'),
-    ('Electricidad y Electrónica', 'Inyección electrónica, diagnóstico computarizado, baterías y alternadores'),
-    ('Chapa y Pintura', 'Carrocería, chapería integral, cabina de pintura y estética vehicular'),
-    ('Gomería y Alineación', 'Neumáticos, balanceo, alineación 3D y reparación de llantas'),
-    ('Aire Acondicionado', 'Climatización automotriz, carga de gas, compresores y radiadores'),
-    ('Lubricentro y Diagnóstico', 'Cambio de aceite y filtros, fluidos de transmisión y chequeo rápido'),
+DEFAULT_RUBROS_TALLERES = (
+    ('Mecánica General', 'Mantenimiento preventivo, tren delantero, frenos, suspensión y motor', 'taller'),
+    ('Electricidad y Electrónica', 'Inyección electrónica, diagnóstico computarizado, baterías y alternadores', 'taller'),
+    ('Chapa y Pintura', 'Carrocería, chapería integral, cabina de pintura y estética vehicular', 'taller'),
+    ('Gomería y Alineación', 'Neumáticos, balanceo, alineación 3D y reparación de llantas', 'taller'),
+    ('Aire Acondicionado', 'Climatización automotriz, carga de gas, compresores y radiadores', 'taller'),
+    ('Lubricentro y Diagnóstico', 'Cambio de aceite y filtros, fluidos de transmisión y chequeo rápido', 'taller'),
 )
+DEFAULT_RUBROS_PRESTADORES = (
+    ('Grúa y Remolque', 'Traslado de vehículos livianos, utilitarios y camilla 24hs', 'prestador'),
+    ('Auxilio Mecánico Ligero', 'Reparaciones rápidas en vía pública para volver a circular', 'prestador'),
+    ('Batería y Arranque', 'Puente de batería, diagnóstico de carga y recambio a domicilio', 'prestador'),
+    ('Asistencia de Neumáticos', 'Auxilio por pinchaduras, cambio de rueda y vulcanizado móvil', 'prestador'),
+    ('Combustible y Cerrajería', 'Suministro de combustible de emergencia y apertura vehicular', 'prestador'),
+)
+VALID_RUBRO_TIPOS = ('taller', 'prestador', 'ambos')
 _RUBROS_READY_DBS = set()
 
 
 def _ensure_rubros_schema():
-    """Garantiza tabla rubros, columna talleres.rubro_id y catálogo inicial."""
-    db_key = str(connection.settings_dict.get('NAME') or 'default')
+    """Garantiza tabla rubros (con tipo), columnas rubro_id en talleres/proveedores y catálogo inicial."""
+    db_key = f"v2:{connection.settings_dict.get('NAME') or 'default'}"
     if db_key in _RUBROS_READY_DBS:
         return
 
@@ -37,20 +45,23 @@ def _ensure_rubros_schema():
                     id SERIAL PRIMARY KEY,
                     nombre VARCHAR(100) UNIQUE NOT NULL,
                     descripcion VARCHAR(255),
+                    tipo VARCHAR(30) NOT NULL DEFAULT 'taller',
                     activo BOOLEAN NOT NULL DEFAULT TRUE,
                     fecha_creacion TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
                 """
             )
             cursor.execute(
-                """
-                ALTER TABLE talleres
-                ADD COLUMN IF NOT EXISTS rubro_id INTEGER REFERENCES rubros(id) ON DELETE SET NULL;
-                """
+                "ALTER TABLE rubros ADD COLUMN IF NOT EXISTS tipo VARCHAR(30) NOT NULL DEFAULT 'taller';"
             )
             cursor.execute(
-                "CREATE INDEX IF NOT EXISTS idx_talleres_rubro ON talleres(rubro_id);"
+                "ALTER TABLE talleres ADD COLUMN IF NOT EXISTS rubro_id INTEGER REFERENCES rubros(id) ON DELETE SET NULL;"
             )
+            cursor.execute(
+                "ALTER TABLE proveedores_asistencia ADD COLUMN IF NOT EXISTS rubro_id INTEGER REFERENCES rubros(id) ON DELETE SET NULL;"
+            )
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_talleres_rubro ON talleres(rubro_id);")
+            cursor.execute("CREATE INDEX IF NOT EXISTS idx_proveedores_rubro ON proveedores_asistencia(rubro_id);")
         else:
             cursor.execute(
                 """
@@ -58,31 +69,81 @@ def _ensure_rubros_schema():
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     nombre VARCHAR(100) UNIQUE NOT NULL,
                     descripcion VARCHAR(255),
+                    tipo VARCHAR(30) NOT NULL DEFAULT 'taller',
                     activo BOOLEAN NOT NULL DEFAULT 1,
                     fecha_creacion DATETIME DEFAULT CURRENT_TIMESTAMP
                 );
                 """
             )
+            cursor.execute("PRAGMA table_info(rubros)")
+            cols_rubros = {row[1] for row in cursor.fetchall()}
+            if 'tipo' not in cols_rubros:
+                cursor.execute(
+                    "ALTER TABLE rubros ADD COLUMN tipo VARCHAR(30) NOT NULL DEFAULT 'taller'"
+                )
             cursor.execute("PRAGMA table_info(talleres)")
-            cols = {row[1] for row in cursor.fetchall()}
-            if 'rubro_id' not in cols:
+            cols_talleres = {row[1] for row in cursor.fetchall()}
+            if 'rubro_id' not in cols_talleres:
                 cursor.execute(
                     "ALTER TABLE talleres ADD COLUMN rubro_id INTEGER REFERENCES rubros(id) ON DELETE SET NULL"
                 )
+            cursor.execute("PRAGMA table_info(proveedores_asistencia)")
+            cols_prov = {row[1] for row in cursor.fetchall()}
+            if 'rubro_id' not in cols_prov:
+                cursor.execute(
+                    "ALTER TABLE proveedores_asistencia ADD COLUMN rubro_id INTEGER REFERENCES rubros(id) ON DELETE SET NULL"
+                )
 
-    if not Rubro.objects.exists():
-        now = datetime.utcnow()
-        for nombre_r, desc_r in DEFAULT_RUBROS:
+    now = datetime.utcnow()
+    if not Rubro.objects.filter(tipo__in=['taller', 'ambos']).exists():
+        for nombre_r, desc_r, tipo_r in DEFAULT_RUBROS_TALLERES:
             Rubro.objects.get_or_create(
                 nombre=nombre_r,
-                defaults={'descripcion': desc_r, 'activo': True, 'fecha_creacion': now},
+                defaults={'descripcion': desc_r, 'tipo': tipo_r, 'activo': True, 'fecha_creacion': now},
             )
 
-    default_rubro = Rubro.objects.filter(nombre='Mecánica General').first() or Rubro.objects.order_by('id').first()
-    if default_rubro:
-        Taller.objects.filter(rubro_id__isnull=True).update(rubro=default_rubro)
+    if not Rubro.objects.filter(tipo__in=['prestador', 'ambos']).exists():
+        for nombre_r, desc_r, tipo_r in DEFAULT_RUBROS_PRESTADORES:
+            Rubro.objects.get_or_create(
+                nombre=nombre_r,
+                defaults={'descripcion': desc_r, 'tipo': tipo_r, 'activo': True, 'fecha_creacion': now},
+            )
+
+    default_taller_rubro = (
+        Rubro.objects.filter(nombre='Mecánica General').first()
+        or Rubro.objects.filter(tipo__in=['taller', 'ambos']).order_by('id').first()
+    )
+    if default_taller_rubro:
+        Taller.objects.filter(rubro_id__isnull=True).update(rubro=default_taller_rubro)
+
+    default_prov_rubro = (
+        Rubro.objects.filter(nombre='Grúa y Remolque').first()
+        or Rubro.objects.filter(tipo__in=['prestador', 'ambos']).order_by('id').first()
+    )
+    if default_prov_rubro:
+        ProveedorAsistencia.objects.filter(rubro_id__isnull=True).update(rubro=default_prov_rubro)
 
     _RUBROS_READY_DBS.add(db_key)
+
+
+def resolve_active_rubro(rubro_id_raw, target_tipo):
+    """Valida que el rubro exista, esté activo y aplique a target_tipo ('taller' o 'prestador')."""
+    if rubro_id_raw in (None, ''):
+        return None, 'Debés seleccionar un rubro válido antes de cargar el detalle.'
+    try:
+        rubro_id_int = int(rubro_id_raw)
+    except (TypeError, ValueError):
+        return None, 'El rubro seleccionado es inválido.'
+
+    rubro_obj = Rubro.objects.filter(
+        id=rubro_id_int,
+        activo=True,
+        tipo__in=[target_tipo, 'ambos'],
+    ).first()
+    if not rubro_obj:
+        etiqueta = 'talleres' if target_tipo == 'taller' else 'prestadores de auxilio'
+        return None, f"El rubro seleccionado no existe, está inactivo o no aplica para {etiqueta}."
+    return rubro_obj, None
 
 
 # ---------------- PRESUPUESTOS ----------------
@@ -397,21 +458,38 @@ def inventario_update(request, item_id):
 
 
 # ---------------- RUBROS ----------------
+def _rubro_to_dict_with_counts(r):
+    talleres_count = getattr(r, 'talleres_count', None)
+    if talleres_count is None:
+        talleres_count = Taller.objects.filter(rubro_id=r.id).count()
+    proveedores_count = getattr(r, 'proveedores_count', None)
+    if proveedores_count is None:
+        proveedores_count = ProveedorAsistencia.objects.filter(rubro_id=r.id).count()
+    item = r.to_dict()
+    item['talleres_count'] = talleres_count
+    item['proveedores_count'] = proveedores_count
+    item['uso_count'] = talleres_count + proveedores_count
+    return item
+
+
 @api_view(['GET', 'POST'])
 def rubros_list_create(request):
     _ensure_rubros_schema()
 
     if request.method == 'GET':
         solo_activos = str(request.query_params.get('solo_activos') or '').lower() in ('1', 'true', 'yes')
-        qs = Rubro.objects.annotate(talleres_count=Count('talleres')).order_by('nombre', 'id')
+        tipo = (request.query_params.get('tipo') or '').strip().lower()
+        qs = Rubro.objects.annotate(
+            talleres_count=Count('talleres', distinct=True),
+            proveedores_count=Count('proveedores', distinct=True),
+        ).order_by('nombre', 'id')
         if solo_activos:
             qs = qs.filter(activo=True)
-        result = []
-        for r in qs:
-            item = r.to_dict()
-            item['talleres_count'] = r.talleres_count
-            result.append(item)
-        return Response(result, status=status.HTTP_200_OK)
+        if tipo in ('taller', 'prestador'):
+            qs = qs.filter(tipo__in=[tipo, 'ambos'])
+        elif tipo == 'ambos':
+            qs = qs.filter(tipo='ambos')
+        return Response([_rubro_to_dict_with_counts(r) for r in qs], status=status.HTTP_200_OK)
 
     data = request.data or {}
     admin_user_id = data.get('admin_user_id') or request.query_params.get('admin_user_id')
@@ -423,25 +501,27 @@ def rubros_list_create(request):
 
     nombre = (data.get('nombre') or '').strip()
     descripcion = (data.get('descripcion') or '').strip()[:255] or None
+    tipo = (data.get('tipo') or 'taller').strip().lower()
     activo = bool(data.get('activo', True))
 
     if not nombre:
         return Response({'error': 'El nombre del rubro es obligatorio.'}, status=status.HTTP_400_BAD_REQUEST)
     if len(nombre) > 100:
         return Response({'error': 'El nombre del rubro no puede superar los 100 caracteres.'}, status=status.HTTP_400_BAD_REQUEST)
+    if tipo not in VALID_RUBRO_TIPOS:
+        return Response({'error': 'Tipo de rubro inválido (use taller, prestador o ambos).'}, status=status.HTTP_400_BAD_REQUEST)
     if Rubro.objects.filter(nombre__iexact=nombre).exists():
         return Response({'error': f"Ya existe un rubro llamado '{nombre}'."}, status=status.HTTP_400_BAD_REQUEST)
 
     rubro = Rubro.objects.create(
         nombre=nombre,
         descripcion=descripcion,
+        tipo=tipo,
         activo=activo,
         fecha_creacion=datetime.utcnow(),
     )
-    rubro_dict = rubro.to_dict()
-    rubro_dict['talleres_count'] = 0
     return Response(
-        {'success': True, 'message': f"Rubro '{rubro.nombre}' creado exitosamente.", 'rubro': rubro_dict},
+        {'success': True, 'message': f"Rubro '{rubro.nombre}' creado exitosamente.", 'rubro': _rubro_to_dict_with_counts(rubro)},
         status=status.HTTP_201_CREATED,
     )
 
@@ -462,13 +542,15 @@ def rubro_detail(request, r_id):
         return Response({'error': 'Rubro no encontrado.'}, status=status.HTTP_404_NOT_FOUND)
 
     if request.method == 'DELETE':
-        talleres_asociados = Taller.objects.filter(rubro_id=rubro.id).count()
-        if talleres_asociados > 0:
+        talleres_asoc = Taller.objects.filter(rubro_id=rubro.id).count()
+        prov_asoc = ProveedorAsistencia.objects.filter(rubro_id=rubro.id).count()
+        if talleres_asoc > 0 or prov_asoc > 0:
             return Response(
                 {
                     'error': (
-                        f"No se puede eliminar '{rubro.nombre}' porque tiene {talleres_asociados} "
-                        "taller(es) asignado(s). Podés desactivarlo o reasignar esos talleres."
+                        f"No se puede eliminar '{rubro.nombre}' porque está asignado a "
+                        f"{talleres_asoc} taller(es) y {prov_asoc} prestador(es). "
+                        "Podés desactivarlo o reasignarlos primero."
                     )
                 },
                 status=status.HTTP_400_BAD_REQUEST,
@@ -493,14 +575,18 @@ def rubro_detail(request, r_id):
     if 'descripcion' in data:
         rubro.descripcion = (data.get('descripcion') or '').strip()[:255] or None
 
+    if 'tipo' in data:
+        tipo = (data.get('tipo') or '').strip().lower()
+        if tipo not in VALID_RUBRO_TIPOS:
+            return Response({'error': 'Tipo de rubro inválido (use taller, prestador o ambos).'}, status=status.HTTP_400_BAD_REQUEST)
+        rubro.tipo = tipo
+
     if 'activo' in data:
         rubro.activo = bool(data['activo'])
 
     rubro.save()
-    rubro_dict = rubro.to_dict()
-    rubro_dict['talleres_count'] = Taller.objects.filter(rubro_id=rubro.id).count()
     return Response(
-        {'success': True, 'message': f"Rubro '{rubro.nombre}' actualizado.", 'rubro': rubro_dict},
+        {'success': True, 'message': f"Rubro '{rubro.nombre}' actualizado.", 'rubro': _rubro_to_dict_with_counts(rubro)},
         status=status.HTTP_200_OK,
     )
 
@@ -537,20 +623,9 @@ def talleres_list_create(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    if rubro_id_raw in (None, ''):
-        return Response(
-            {'error': 'Debés seleccionar un rubro válido antes de cargar la especialidad.'},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-    try:
-        rubro_obj = Rubro.objects.filter(id=int(rubro_id_raw), activo=True).first()
-    except (TypeError, ValueError):
-        rubro_obj = None
-    if not rubro_obj:
-        return Response(
-            {'error': 'El rubro seleccionado no existe o está inactivo.'},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
+    rubro_obj, rubro_err = resolve_active_rubro(rubro_id_raw, 'taller')
+    if rubro_err:
+        return Response({'error': rubro_err}, status=status.HTTP_400_BAD_REQUEST)
 
     if not especialidad:
         return Response(
@@ -699,9 +774,9 @@ def taller_update(request, t_id):
         except (TypeError, ValueError):
             return Response({'error': 'El rubro seleccionado es inválido.'}, status=status.HTTP_400_BAD_REQUEST)
         if rubro_id_int != t.rubro_id:
-            rubro_obj = Rubro.objects.filter(id=rubro_id_int, activo=True).first()
-            if not rubro_obj:
-                return Response({'error': 'El rubro seleccionado no existe o está inactivo.'}, status=status.HTTP_400_BAD_REQUEST)
+            rubro_obj, rubro_err = resolve_active_rubro(rubro_id_int, 'taller')
+            if rubro_err:
+                return Response({'error': rubro_err}, status=status.HTTP_400_BAD_REQUEST)
             t.rubro = rubro_obj
     if 'especialidad' in data:
         especialidad = (data.get('especialidad') or '').strip()

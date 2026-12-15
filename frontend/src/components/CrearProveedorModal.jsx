@@ -1,22 +1,28 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Truck, User, Mail, Phone, MapPin, Wrench, Navigation,
-  Lock, Eye, EyeOff, CheckCircle2, X, Star
+  Lock, Eye, EyeOff, CheckCircle2, X, Star, Tags
 } from 'lucide-react';
 import { api } from '../api';
 import { buscarCoordenadasPorDireccion } from '../config/mapbox';
 
-export default function CrearProveedorModal({ currentUser, proveedorEditar = null, onClose, onSuccess }) {
+export default function CrearProveedorModal({ currentUser, proveedorEditar = null, rubrosIniciales = null, onClose, onSuccess }) {
   const esEdicion = Boolean(proveedorEditar);
   const usuarioPrevio = proveedorEditar?.admin_usuario || null;
+
+  const [rubros, setRubros] = useState(Array.isArray(rubrosIniciales) ? rubrosIniciales : []);
+  const [loadingRubros, setLoadingRubros] = useState(!Array.isArray(rubrosIniciales));
 
   // Campos de proveedores_asistencia
   const [nombre, setNombre] = useState(proveedorEditar?.nombre || '');
   const [coberturaZona, setCoberturaZona] = useState(
     proveedorEditar?.cobertura_zona || 'CABA y Zona Norte AMBA'
   );
+  const [rubroId, setRubroId] = useState(
+    proveedorEditar?.rubro_id != null ? String(proveedorEditar.rubro_id) : ''
+  );
   const [tiposServicio, setTiposServicio] = useState(
-    proveedorEditar?.tipos_servicio || 'Grúa, Mecánica ligera, Batería, Neumáticos, Combustible'
+    proveedorEditar?.tipos_servicio || ''
   );
   const [telefono, setTelefono] = useState(proveedorEditar?.telefono || '');
   const [email, setEmail] = useState(proveedorEditar?.email || '');
@@ -46,6 +52,31 @@ export default function CrearProveedorModal({ currentUser, proveedorEditar = nul
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  useEffect(() => {
+    let mounted = true;
+    const cargarRubros = async () => {
+      try {
+        const data = await api.getRubros(false, 'prestador');
+        if (mounted && Array.isArray(data)) {
+          setRubros(data);
+        }
+      } catch (err) {
+        console.error('Error cargando rubros de prestadores:', err);
+      } finally {
+        if (mounted) setLoadingRubros(false);
+      }
+    };
+    cargarRubros();
+    return () => { mounted = false; };
+  }, []);
+
+  const rubrosDisponibles = rubros.filter((r) => {
+    const t = r.tipo || 'taller';
+    const aplica = t === 'prestador' || t === 'ambos';
+    return aplica && (r.activo || (esEdicion && String(r.id) === String(rubroId)));
+  });
+  const rubroSeleccionado = rubrosDisponibles.find((r) => String(r.id) === String(rubroId)) || null;
+
   const geocodificarZona = async () => {
     if (!coberturaZona.trim()) {
       setError('Escribí primero la zona o dirección base para buscar sus coordenadas.');
@@ -73,6 +104,15 @@ export default function CrearProveedorModal({ currentUser, proveedorEditar = nul
     e.preventDefault();
     setError('');
 
+    if (!rubroId) {
+      setError('Debés seleccionar un rubro antes de cargar los tipos de servicio.');
+      return;
+    }
+    if (!tiposServicio.trim()) {
+      setError('Los tipos de servicio del prestador son obligatorios.');
+      return;
+    }
+
     try {
       setLoading(true);
       const payload = {
@@ -80,7 +120,8 @@ export default function CrearProveedorModal({ currentUser, proveedorEditar = nul
         nombre,
         telefono,
         email,
-        tipos_servicio: tiposServicio,
+        rubro_id: parseInt(rubroId, 10),
+        tipos_servicio: tiposServicio.trim(),
         cobertura_zona: coberturaZona,
         estado,
         unidades_disponibles: parseInt(unidadesDisponibles, 10) || 1,
@@ -240,18 +281,61 @@ export default function CrearProveedorModal({ currentUser, proveedorEditar = nul
               </div>
             </div>
 
-            <div>
-              <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                Tipos de Servicio
-              </label>
-              <div className="relative">
-                <Wrench className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-                <input
-                  type="text"
-                  value={tiposServicio}
-                  onChange={(e) => setTiposServicio(e.target.value)}
-                  className="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm"
-                />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                  Rubro *
+                </label>
+                <div className="relative">
+                  <Tags className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                  <select
+                    value={rubroId}
+                    onChange={(e) => setRubroId(e.target.value)}
+                    disabled={loadingRubros}
+                    className="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:bg-slate-100"
+                    required
+                  >
+                    <option value="">
+                      {loadingRubros ? 'Cargando rubros...' : '-- Seleccioná un rubro primero --'}
+                    </option>
+                    {rubrosDisponibles.map((r) => (
+                      <option key={r.id} value={String(r.id)}>
+                        {r.nombre}{!r.activo ? ' (Inactivo)' : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                  Tipos de Servicio *
+                </label>
+                <div className="relative">
+                  <Wrench className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                  <input
+                    type="text"
+                    value={tiposServicio}
+                    onChange={(e) => setTiposServicio(e.target.value)}
+                    disabled={!rubroId}
+                    placeholder={
+                      rubroSeleccionado
+                        ? `Servicios de ${rubroSeleccionado.nombre}`
+                        : 'Seleccioná primero un rubro para habilitar'
+                    }
+                    className={`w-full pl-8 pr-3 py-2 border rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none ${
+                      rubroId
+                        ? 'bg-slate-50 border-slate-300 text-slate-900'
+                        : 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed'
+                    }`}
+                    required
+                  />
+                </div>
+                {!rubroId && (
+                  <p className="text-[10px] text-amber-700 font-semibold mt-1">
+                    Elegí primero el rubro del prestador para cargar sus tipos de servicio.
+                  </p>
+                )}
               </div>
             </div>
 

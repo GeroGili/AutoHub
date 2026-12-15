@@ -82,7 +82,12 @@ export default function AsistenciaView({ currentUser }) {
               <span className="bg-red-50 text-red-700 text-xs font-medium px-2 py-0.5 rounded-md border border-red-200">
                 Central de despacho 24 hs
               </span>
-              <span className="text-xs text-slate-500">CABA y AMBA</span>
+              {proveedor?.rubro_nombre && (
+                <span className="bg-slate-100 text-slate-700 text-[11px] font-semibold px-2 py-0.5 rounded-md border border-slate-200">
+                  {proveedor.rubro_nombre}
+                </span>
+              )}
+              <span className="text-xs text-slate-500">{proveedor?.cobertura_zona || 'CABA y AMBA'}</span>
             </div>
             <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight mt-1">
               {proveedor?.nombre || 'Grúas & Auxilio Rápido 24hs'}

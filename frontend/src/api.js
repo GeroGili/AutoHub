@@ -275,9 +275,13 @@ export const api = {
     return res.json();
   },
 
-  // Rubros de Talleres
-  async getRubros(soloActivos = false) {
-    const url = soloActivos ? `${BASE_URL}/rubros?solo_activos=true` : `${BASE_URL}/rubros`;
+  // Rubros de Talleres y Prestadores
+  async getRubros(soloActivos = false, tipo = null) {
+    const params = new URLSearchParams();
+    if (soloActivos) params.set('solo_activos', 'true');
+    if (tipo) params.set('tipo', tipo);
+    const qs = params.toString();
+    const url = qs ? `${BASE_URL}/rubros?${qs}` : `${BASE_URL}/rubros`;
     const res = await fetch(url);
     return res.json();
   },
