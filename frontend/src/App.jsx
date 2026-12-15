@@ -27,9 +27,13 @@ export default function App() {
 
   const [currentRole, setCurrentRole] = useState(() => {
     if (!currentUser) return 'login';
-    return (currentUser.rol === 'provedor_asistencia' || currentUser.rol === 'proveedor_asistencia')
-      ? 'asistencia'
-      : (currentUser.rol || 'propietario');
+    if (currentUser.rol === 'provedor_asistencia' || currentUser.rol === 'proveedor_asistencia') {
+      return 'asistencia';
+    }
+    if (currentUser.rol === 'super_admin') {
+      return 'super_admin_estadisticas';
+    }
+    return currentUser.rol || 'propietario';
   });
 
   const [showSosModal, setShowSosModal] = useState(false);
@@ -132,7 +136,7 @@ export default function App() {
     } else if (user.rol === 'provedor_asistencia' || user.rol === 'proveedor_asistencia') {
       setCurrentRole('asistencia');
     } else if (user.rol === 'super_admin') {
-      setCurrentRole('super_admin');
+      setCurrentRole('super_admin_estadisticas');
     } else {
       setCurrentRole('propietario');
     }
@@ -202,8 +206,17 @@ export default function App() {
             {currentRole === 'asistencia' && (
               <AsistenciaView currentUser={currentUser} />
             )}
-            {currentRole === 'super_admin' && (
-              <SuperAdminView currentUser={currentUser} />
+            {(currentRole === 'super_admin' || currentRole.startsWith('super_admin_')) && (
+              <SuperAdminView
+                currentUser={currentUser}
+                activeSection={
+                  currentRole === 'super_admin_talleres'
+                    ? 'talleres'
+                    : currentRole === 'super_admin_prestadores'
+                      ? 'prestadores'
+                      : 'estadisticas'
+                }
+              />
             )}
             {currentRole === 'planes' && (
               <PlanesView

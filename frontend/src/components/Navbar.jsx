@@ -16,6 +16,14 @@ const ROLES = [
   { id: 'comparativa', label: 'Por qué AutoHub', icon: BarChart3 },
 ];
 
+const SUPER_ADMIN_ROLES = [
+  { id: 'propietario', label: 'Mis vehículos', icon: User },
+  { id: 'super_admin_estadisticas', label: 'Estadísticas', icon: BarChart3 },
+  { id: 'super_admin_talleres', label: 'Talleres', icon: Building2 },
+  { id: 'super_admin_prestadores', label: 'Prestadores de auxilio', icon: Truck },
+  { id: 'planes', label: 'Planes', icon: Crown },
+];
+
 const ROLE_SUBTITLE = {
   propietario: 'Propietario',
   admin_taller: 'Admin de taller',
@@ -48,12 +56,12 @@ export default function Navbar({
     mecanico: 'mecanico',
     provedor_asistencia: 'asistencia',
     proveedor_asistencia: 'asistencia',
-    super_admin: 'super_admin',
+    super_admin: 'super_admin_estadisticas',
   };
 
   const visibleRoles = currentUser
     ? (currentUser.rol === 'super_admin'
-        ? ROLES
+        ? SUPER_ADMIN_ROLES
         : ROLES.filter((r) => (
             r.id === userRoleMapping[currentUser.rol]
             || r.id === 'comparativa'

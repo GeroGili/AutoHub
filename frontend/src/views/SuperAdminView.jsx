@@ -30,7 +30,7 @@ function currentMonthStr() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 }
 
-export default function SuperAdminView({ currentUser }) {
+export default function SuperAdminView({ currentUser, activeSection = 'estadisticas' }) {
   const [stats, setStats] = useState(null);
   const [talleres, setTalleres] = useState([]);
   const [rubros, setRubros] = useState([]);
@@ -267,7 +267,11 @@ export default function SuperAdminView({ currentUser }) {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="bg-blue-50 text-blue-700 text-xs font-medium px-2 py-0.5 rounded-md border border-blue-200">
-                Administración general
+                {activeSection === 'talleres'
+                  ? 'Gestión de talleres y rubros'
+                  : activeSection === 'prestadores'
+                    ? 'Prestadores de auxilio SOS'
+                    : 'Estadísticas y supervisión'}
               </span>
               <span className="text-xs text-slate-500">Supervisión de AutoHub</span>
             </div>
@@ -275,14 +279,18 @@ export default function SuperAdminView({ currentUser }) {
               {currentUser?.nombre_completo || 'Lic. Fernando Torres'}
             </h1>
             <p className="text-xs text-slate-500 mt-0.5">
-              Habilitación de talleres, moderación de reseñas y métricas operativas de la red.
+              {activeSection === 'talleres'
+                ? 'Clasificador maestro de rubros y habilitación de talleres mecánicos.'
+                : activeSection === 'prestadores'
+                  ? 'Alta, cobertura y administración exclusiva de centrales de auxilio vial (SOS).'
+                  : 'Métricas operativas de la red, consumo por suscripción y auditoría de reseñas.'}
             </p>
           </div>
         </div>
       </div>
 
       {/* Global KPI Cards */}
-      {stats && (
+      {activeSection === 'estadisticas' && stats && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
           <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
             <div className="flex items-center justify-between text-slate-500 mb-2">
@@ -328,6 +336,9 @@ export default function SuperAdminView({ currentUser }) {
         </div>
       )}
 
+      {/* SECCIÓN TALLERES Y RUBROS */}
+      {activeSection === 'talleres' && (
+      <>
       {/* Clasificador de Rubros (Exclusivo Super Admin) */}
       <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
@@ -628,8 +639,11 @@ export default function SuperAdminView({ currentUser }) {
           </table>
         </div>
       </div>
+      </>
+      )}
 
       {/* Caso de Uso: GESTIONAR PRESTADORES DE AUXILIO VIAL (SOS) */}
+      {activeSection === 'prestadores' && (
       <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
           <div>
@@ -741,7 +755,11 @@ export default function SuperAdminView({ currentUser }) {
           </table>
         </div>
       </div>
+      )}
 
+      {/* SECCIÓN ESTADÍSTICAS: SUSCRIPCIONES Y AUDITORÍA */}
+      {activeSection === 'estadisticas' && (
+      <>
       {/* Caso de Uso: SUSCRIPCIONES Y CONSUMO MENSUAL */}
       <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-slate-100">
@@ -1001,6 +1019,8 @@ export default function SuperAdminView({ currentUser }) {
           ))}
         </div>
       </div>
+      </>
+      )}
 
       {(showCrearTallerModal || tallerAEditar) && (
         <CrearTallerModal
