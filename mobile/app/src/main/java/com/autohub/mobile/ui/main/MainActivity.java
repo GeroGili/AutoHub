@@ -29,6 +29,7 @@ import com.autohub.mobile.ui.common.Refreshable;
 import com.autohub.mobile.ui.propietario.PropietarioGarageFragment;
 import com.autohub.mobile.ui.propietario.PropietarioSosFragment;
 import com.autohub.mobile.ui.superadmin.SuperAdminEstadisticasFragment;
+import com.autohub.mobile.ui.superadmin.SuperAdminProveedoresFragment;
 import com.autohub.mobile.ui.superadmin.SuperAdminTalleresFragment;
 import com.autohub.mobile.ui.taller.OrdenesTrabajoFragment;
 import com.google.android.material.badge.BadgeDrawable;
@@ -230,6 +231,8 @@ public class MainActivity extends AppCompatActivity {
                 int id = item.getItemId();
                 if (id == R.id.nav_sa_talleres) {
                     showFragment(new SuperAdminTalleresFragment());
+                } else if (id == R.id.nav_sa_proveedores) {
+                    showFragment(new SuperAdminProveedoresFragment());
                 } else if (id == R.id.nav_sa_estadisticas) {
                     showFragment(new SuperAdminEstadisticasFragment());
                 }

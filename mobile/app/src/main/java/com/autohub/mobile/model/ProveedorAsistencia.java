@@ -1,5 +1,6 @@
 package com.autohub.mobile.model;
 
+import com.autohub.mobile.data.UiFormatters;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.ArrayList;
@@ -17,20 +18,24 @@ public class ProveedorAsistencia {
     public double longitud;
     public double calificacionPromedio;
     public int unidadesDisponibles;
+    public User adminUsuario;
 
     public static ProveedorAsistencia fromJson(JSONObject o) {
         ProveedorAsistencia p = new ProveedorAsistencia();
         p.id = o.optInt("id", 0);
-        p.nombre = o.optString("nombre", "");
-        p.telefono = o.optString("telefono", "");
-        p.email = o.optString("email", "");
-        p.tiposServicio = o.optString("tipos_servicio", "");
-        p.coberturaZona = o.optString("cobertura_zona", "");
-        p.estado = o.optString("estado", "disponible");
+        p.nombre = UiFormatters.safeStr(o, "nombre", "");
+        p.telefono = UiFormatters.safeStr(o, "telefono", "");
+        p.email = UiFormatters.safeStr(o, "email", "");
+        p.tiposServicio = UiFormatters.safeStr(o, "tipos_servicio", "");
+        p.coberturaZona = UiFormatters.safeStr(o, "cobertura_zona", "");
+        p.estado = UiFormatters.safeStr(o, "estado", "disponible");
         p.latitud = o.optDouble("latitud", -34.6080);
         p.longitud = o.optDouble("longitud", -58.3750);
         p.calificacionPromedio = o.optDouble("calificacion_promedio", 4.9);
         p.unidadesDisponibles = o.optInt("unidades_disponibles", 4);
+        if (!o.isNull("admin_usuario")) {
+            p.adminUsuario = User.fromJson(o.optJSONObject("admin_usuario"));
+        }
         return p;
     }
 

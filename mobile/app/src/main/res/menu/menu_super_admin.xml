@@ -5,6 +5,10 @@
         android:icon="@drawable/ic_building"
         android:title="Talleres" />
     <item
+        android:id="@+id/nav_sa_proveedores"
+        android:icon="@drawable/ic_truck"
+        android:title="Prestadores" />
+    <item
         android:id="@+id/nav_sa_estadisticas"
         android:icon="@drawable/ic_chart"
         android:title="Estadísticas" />

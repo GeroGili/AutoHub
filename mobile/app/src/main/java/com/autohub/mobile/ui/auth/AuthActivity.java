@@ -47,7 +47,7 @@ public class AuthActivity extends AppCompatActivity {
             new QuickPreset("Propietario", "juan.perez@email.com", "Juan Carlos Pérez", "Vehículos, historial, mantenimientos y SOS"),
             new QuickPreset("Admin de taller", "martin@tallersanmartin.com.ar", "Martín Rodríguez", "Crear y editar órdenes de trabajo del taller"),
             new QuickPreset("Mecánico", "lucas.mecanica@tallersanmartin.com.ar", "Lucas Gómez", "Editar estado y diagnóstico de órdenes de trabajo"),
-            new QuickPreset("Super Admin", "admin@autohub.com.ar", "Lic. Fernando Torres", "Alta de talleres, admins y estadísticas de red")
+            new QuickPreset("Super Admin", "admin@autohub.com.ar", "Lic. Fernando Torres", "Alta de talleres, prestadores SOS y estadísticas")
     };
 
     private ApiClient api;

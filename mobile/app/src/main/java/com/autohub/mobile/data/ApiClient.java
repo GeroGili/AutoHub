@@ -259,6 +259,14 @@ public class ApiClient {
         requestArray("GET", "/proveedores", null, cb);
     }
 
+    public void addProveedor(JSONObject body, Callback<JSONObject> cb) {
+        requestObject("POST", "/proveedores", body, cb);
+    }
+
+    public void updateProveedor(int id, JSONObject body, Callback<JSONObject> cb) {
+        requestObject("PUT", "/proveedores/" + id, body, cb);
+    }
+
     // ---------------- TALLERES, CALIFICACIONES & STATS ----------------
     public void getTalleres(String estado, Callback<JSONArray> cb) {
         String path = (estado != null && !estado.isEmpty()) ? "/talleres?estado=" + encode(estado) : "/talleres";

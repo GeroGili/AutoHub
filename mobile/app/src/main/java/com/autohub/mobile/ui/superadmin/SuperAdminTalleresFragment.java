@@ -1,10 +1,6 @@
 package com.autohub.mobile.ui.superadmin;
 
-import android.location.Address;
-import android.location.Geocoder;
 import android.os.Bundle;
-import android.os.Handler;
-import android.os.Looper;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -27,6 +23,7 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 
 import com.autohub.mobile.R;
 import com.autohub.mobile.data.ApiClient;
+import com.autohub.mobile.data.GeoHelper;
 import com.autohub.mobile.data.UiFormatters;
 import com.autohub.mobile.model.Taller;
 import com.autohub.mobile.ui.common.Refreshable;
@@ -37,20 +34,11 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-import java.net.HttpURLConnection;
-import java.net.URL;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.Executors;
 
 public class SuperAdminTalleresFragment extends Fragment implements Refreshable {
-    private static final String MAPBOX_TOKEN =
-            "pk.eyJ1IjoiZ2Vyb2dpbGliZXJ0aSIsImEiOiJjbXgweHJlbDQwMGpwMnpvcXA1YTZpZXp2In0.Zmi6nwaJTPdv5fSceXGPPw";
     private static final String[] ESTADOS = {"aprobado", "pendiente", "suspendido"};
     private static final String[] ESTADOS_LABELS = {"Aprobado (Activo)", "Pendiente", "Suspendido"};
 
@@ -497,7 +485,7 @@ public class SuperAdminTalleresFragment extends Fragment implements Refreshable 
             tvDialogErr.setVisibility(View.GONE);
             btnGeo.setEnabled(false);
             btnGeo.setText("Buscando...");
-            geocodeDireccion(dir, (lat, lng) -> {
+            GeoHelper.geocodeAddress(requireContext(), dir, (lat, lng) -> {
                 if (!isAdded()) return;
                 btnGeo.setEnabled(true);
                 btnGeo.setText("◎ Autocompletar Lat/Lng");
@@ -695,57 +683,6 @@ public class SuperAdminTalleresFragment extends Fragment implements Refreshable 
         });
 
         dialog.show();
-    }
-
-    private interface GeocodeCallback {
-        void onResult(@Nullable Double lat, @Nullable Double lng);
-    }
-
-    private void geocodeDireccion(String query, GeocodeCallback cb) {
-        Executors.newSingleThreadExecutor().execute(() -> {
-            Double lat = null;
-            Double lng = null;
-            try {
-                String encoded = URLEncoder.encode(query, StandardCharsets.UTF_8.name());
-                String urlStr = "https://api.mapbox.com/geocoding/v5/mapbox.places/" + encoded
-                        + ".json?country=ar&limit=1&access_token=" + MAPBOX_TOKEN;
-                HttpURLConnection conn = (HttpURLConnection) new URL(urlStr).openConnection();
-                conn.setConnectTimeout(6000);
-                conn.setReadTimeout(6000);
-                if (conn.getResponseCode() == 200) {
-                    BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream(), StandardCharsets.UTF_8));
-                    StringBuilder sb = new StringBuilder();
-                    String line;
-                    while ((line = br.readLine()) != null) sb.append(line);
-                    br.close();
-                    JSONObject obj = new JSONObject(sb.toString());
-                    JSONArray features = obj.optJSONArray("features");
-                    if (features != null && features.length() > 0) {
-                        JSONArray center = features.getJSONObject(0).optJSONArray("center");
-                        if (center != null && center.length() >= 2) {
-                            lng = center.getDouble(0);
-                            lat = center.getDouble(1);
-                        }
-                    }
-                }
-                conn.disconnect();
-            } catch (Exception ignored) {}
-
-            if ((lat == null || lng == null) && isAdded()) {
-                try {
-                    Geocoder geocoder = new Geocoder(requireContext(), new Locale("es", "AR"));
-                    List<Address> list = geocoder.getFromLocationName(query + ", Argentina", 1);
-                    if (list != null && !list.isEmpty()) {
-                        lat = list.get(0).getLatitude();
-                        lng = list.get(0).getLongitude();
-                    }
-                } catch (Exception ignored) {}
-            }
-
-            Double fLat = lat;
-            Double fLng = lng;
-            new Handler(Looper.getMainLooper()).post(() -> cb.onResult(fLat, fLng));
-        });
     }
 
     private View sectionHeader(String text) {
