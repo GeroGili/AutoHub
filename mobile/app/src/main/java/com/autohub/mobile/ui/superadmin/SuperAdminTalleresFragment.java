@@ -566,7 +566,7 @@ public class SuperAdminTalleresFragment extends Fragment implements Refreshable 
                 .setTitle(esEdicion ? ("Modificar taller: " + existing.nombre) : "Nuevo taller y administrador")
                 .setView(scroll)
                 .setNegativeButton("Cancelar", null)
-                .setPositiveButton(esEdicion ? "Guardar cambios" : "Crear taller y admin", null)
+                .setPositiveButton(esEdicion ? "Guardar" : "Crear", null)
                 .create();
 
         dialog.setOnShowListener(dlg -> {
@@ -587,26 +587,19 @@ public class SuperAdminTalleresFragment extends Fragment implements Refreshable 
                 double calif = UiFormatters.parseDouble(etCalif.getText().toString(), Double.NaN);
                 int totalCalif = UiFormatters.parseInt(etTotalCalif.getText().toString(), -1);
 
+                String validationError = null;
                 if (nombre.isEmpty() || cuit.isEmpty() || esp.isEmpty() || horario.isEmpty()
                         || tel.isEmpty() || email.isEmpty() || dir.isEmpty()) {
-                    tvDialogErr.setText("Completá todos los datos obligatorios del taller (*).");
-                    tvDialogErr.setVisibility(View.VISIBLE);
-                    return;
-                }
-                if (Double.isNaN(lat) || Double.isNaN(lng)) {
-                    tvDialogErr.setText("Ingresá coordenadas de latitud y longitud válidas.");
-                    tvDialogErr.setVisibility(View.VISIBLE);
-                    return;
-                }
-                if (Double.isNaN(calif) || calif < 1.0 || calif > 5.0) {
-                    tvDialogErr.setText("La calificación promedio debe estar entre 1.0 y 5.0.");
-                    tvDialogErr.setVisibility(View.VISIBLE);
-                    return;
-                }
-                if (totalCalif < 0) {
-                    tvDialogErr.setText("El total de reseñas no puede ser negativo.");
-                    tvDialogErr.setVisibility(View.VISIBLE);
-                    return;
+                    validationError = "Completá todos los datos obligatorios del taller (*).";
+                } else if (nombre.length() > 150 || esp.length() > 150 || dir.length() > 200
+                        || cuit.length() > 30 || horario.length() > 100 || tel.length() > 50 || email.length() > 120) {
+                    validationError = "Alguno de los campos del taller supera el largo máximo permitido.";
+                } else if (Double.isNaN(lat) || Double.isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+                    validationError = "Ingresá coordenadas de latitud (-90 a 90) y longitud (-180 a 180) válidas.";
+                } else if (Double.isNaN(calif) || calif < 1.0 || calif > 5.0) {
+                    validationError = "La calificación promedio debe estar entre 1.0 y 5.0.";
+                } else if (totalCalif < 0) {
+                    validationError = "El total de reseñas no puede ser negativo.";
                 }
 
                 String aNombre = etAdminNombre.getText().toString().trim();
@@ -618,23 +611,28 @@ public class SuperAdminTalleresFragment extends Fragment implements Refreshable 
                 boolean anyAdminEntered = !aNombre.isEmpty() || !aUser.isEmpty() || !aEmail.isEmpty() || !aPass.isEmpty();
                 boolean requireAdmin = !esEdicion || hadAdmin || anyAdminEntered;
 
-                if (requireAdmin) {
+                if (validationError == null && requireAdmin) {
                     if (aNombre.isEmpty() || aUser.isEmpty() || aEmail.isEmpty()) {
-                        tvDialogErr.setText("Completá nombre, usuario y email del administrador.");
-                        tvDialogErr.setVisibility(View.VISIBLE);
-                        return;
-                    }
-                    if ((!esEdicion || !hadAdmin) && aPass.isEmpty()) {
-                        tvDialogErr.setText("Ingresá una contraseña inicial para el administrador.");
-                        tvDialogErr.setVisibility(View.VISIBLE);
-                        return;
-                    }
-                    if (!aPass.isEmpty() && aPass.length() < 6) {
-                        tvDialogErr.setText("La contraseña del administrador debe tener al menos 6 caracteres.");
-                        tvDialogErr.setVisibility(View.VISIBLE);
-                        return;
+                        validationError = "Completá nombre, usuario y email del administrador.";
+                    } else if (aUser.length() > 80 || aNombre.length() > 120 || aEmail.length() > 120 || aTel.length() > 50) {
+                        validationError = "Alguno de los campos del administrador supera el largo máximo permitido.";
+                    } else if ((!esEdicion || !hadAdmin) && aPass.isEmpty()) {
+                        validationError = "Ingresá una contraseña inicial para el administrador.";
+                    } else if (!aPass.isEmpty() && aPass.length() < 6) {
+                        validationError = "La contraseña del administrador debe tener al menos 6 caracteres.";
                     }
                 }
+
+                if (validationError != null) {
+                    tvDialogErr.setText(validationError);
+                    tvDialogErr.setVisibility(View.VISIBLE);
+                    scroll.smoothScrollTo(0, 0);
+                    return;
+                }
+
+                double latRounded = Math.round(lat * 1_000_000.0) / 1_000_000.0;
+                double lngRounded = Math.round(lng * 1_000_000.0) / 1_000_000.0;
+                double califRounded = Math.round(calif * 10.0) / 10.0;
 
                 JSONObject payload = new JSONObject();
                 try {
@@ -646,9 +644,9 @@ public class SuperAdminTalleresFragment extends Fragment implements Refreshable 
                     payload.put("email", email);
                     payload.put("estado", estadoVal);
                     payload.put("direccion", dir);
-                    payload.put("latitud", lat);
-                    payload.put("longitud", lng);
-                    payload.put("calificacion_promedio", calif);
+                    payload.put("latitud", latRounded);
+                    payload.put("longitud", lngRounded);
+                    payload.put("calificacion_promedio", califRounded);
                     payload.put("total_calificaciones", totalCalif);
 
                     if (requireAdmin) {
@@ -684,6 +682,7 @@ public class SuperAdminTalleresFragment extends Fragment implements Refreshable 
                         btnSave.setEnabled(true);
                         tvDialogErr.setText(message);
                         tvDialogErr.setVisibility(View.VISIBLE);
+                        scroll.smoothScrollTo(0, 0);
                     }
                 };
 

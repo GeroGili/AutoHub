@@ -92,7 +92,6 @@ public class PerfilBottomSheet extends BottomSheetDialogFragment {
 
         Button btnCambiarPwd = view.findViewById(R.id.btnPerfilCambiarPwd);
         Button btnEditar = view.findViewById(R.id.btnPerfilEditar);
-        Button btnServer = view.findViewById(R.id.btnPerfilServer);
         Button btnLogout = view.findViewById(R.id.btnPerfilLogout);
         Button btnCancelEdit = view.findViewById(R.id.btnPerfilCancelEdit);
         Button btnGuardar = view.findViewById(R.id.btnPerfilGuardar);
@@ -153,7 +152,6 @@ public class PerfilBottomSheet extends BottomSheetDialogFragment {
             tvStatus.setText("Contraseña actualizada con éxito.");
         }));
 
-        btnServer.setOnClickListener(v -> ServerConfigDialog.show(requireContext(), null));
         btnLogout.setOnClickListener(v -> {
             dismiss();
             if (listener != null) listener.onLogoutRequested();
