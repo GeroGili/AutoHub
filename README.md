@@ -1,115 +1,83 @@
 # AutoHub: Plataforma Integral de Mantenimiento y Asistencia Vehicular
 
-> **Proyecto de Tesis - Analista de Sistemas**  
-> Solución integral que centraliza el historial digital vehicular, gestión de talleres mecánicos y auxilio vial de emergencia en un único ecosistema.
+> **Proyecto Final - Análisis de Sistemas**  
+> Plataforma web y móvil que centraliza el historial digital vehicular, la gestión de talleres mecánicos, el auxilio vial SOS con seguimiento en vivo y el modelo de suscripciones por categoría.
 
 ---
 
-## 📂 Estructura del Proyecto (Separación Front / Back)
-
-El proyecto está organizado en **dos carpetas principales e independientes** según lo solicitado:
+## 📂 Estructura del Proyecto
 
 ```text
 c:\AutoHub\
-├── backend/                       # Servidor de API REST y Base de Datos Relacional
-│   ├── app.py                    # Aplicación Flask, endpoints y lógica de negocio
-│   ├── models.py                 # Modelos SQLAlchemy de las entidades del sistema
-│   ├── seed_data.py              # Poblado de datos iniciales realistas (demo funcional)
-│   ├── autohub.db                 # Base de datos SQLite generada
-│   └── requirements.txt          # Dependencias Python
+├── backend/                              # API REST en Django 5 + Django REST Framework
+│   ├── autohub_project/                  # Configuración, URLs (/api/*) y WSGI
+│   ├── accounts/                         # Usuarios, autenticación local/Google OAuth, suscripciones y Mercado Pago
+│   ├── vehiculos/                        # Vehículos, mantenimientos preventivos, historial y alertas
+│   ├── talleres/                         # Rubros, talleres, presupuestos, órdenes de trabajo, inventario y estadísticas
+│   ├── asistencias/                      # Proveedores SOS, despacho, ETA y seguimiento
+│   ├── manage.py                         # CLI administrativo de Django
+│   └── requirements.txt                  # Dependencias Python
 │
-├── frontend/                      # Aplicación Web SPA (React + Tailwind CSS + Lucide Icons)
-│   ├── index.html                # Entrada principal y configuración visual
-│   ├── vite.config.js            # Configuración de Vite con proxy hacia el backend (/api)
-│   ├── package.json              # Dependencias y scripts de Node.js
+├── frontend/                             # SPA en React 19 + Vite + Tailwind CSS + Mapbox GL JS
+│   ├── vite.config.js                    # Proxy local de /api hacia http://127.0.0.1:5000
+│   ├── package.json                      # Dependencias y scripts de Node.js
 │   └── src/
-│       ├── api.js                # Cliente HTTP para comunicar con la API REST
-│       ├── App.jsx               # Enrutamiento de roles y lógica global
-│       ├── components/           # Modales y componentes interactivos
-│       │   ├── Navbar.jsx        # Barra superior con selector de roles y botón SOS
-│       │   ├── HistorialModal.jsx# Trazabilidad y timeline del vehículo
-│       │   ├── MaintenanceModal.jsx # Carga de services con cálculo de alertas de km
-│       │   ├── SosModal.jsx      # Protocolo de auxilio vial y despacho GPS
-│       │   ├── VehiclesModal.jsx # Alta y edición de unidades
-│       │   ├── QuoteModal.jsx    # Solicitud de cotización formal
-│       │   └── RateModal.jsx     # Calificación y auditoría de servicio
-│       └── views/                # Pantallas por cada rol del Diagrama de Casos de Uso
-│           ├── PropietarioView.jsx  # Vista de dueños de vehículos
-│           ├── AdminTallerView.jsx  # Vista de administración de taller mecánico
-│           ├── MecanicoView.jsx     # Puesto técnico de rampa y diagnóstico
-│           ├── AsistenciaView.jsx   # Central de despacho de grúas y auxilio 24hs
-│           ├── SuperAdminView.jsx   # Control global, auditoría y habilitación
-│           └── ComparativaView.jsx  # Matriz diferencial vs Drivvo, ACA y TallerApp
+│       ├── api.js                        # Cliente HTTP hacia la API REST (/api)
+│       ├── App.jsx                       # Enrutamiento por rol, sesión y estado global
+│       ├── config/                       # Configuración de Mapbox GL, Geocoding y Directions
+│       ├── components/                   # Modales y componentes reutilizables (Navbar, Mapas, Tablero, SOS, OT, etc.)
+│       └── views/                        # Vistas principales por rol y sección
+│           ├── AuthLandingView.jsx       # Inicio de sesión (Email / Google OAuth) y registro de Propietarios
+│           ├── PropietarioView.jsx       # Mis vehículos, alertas preventivas, Mis presupuestos y Mapa de servicios
+│           ├── AdminTallerView.jsx       # Presupuestos, órdenes de trabajo, mecánicos, inventario y trazabilidad
+│           ├── MecanicoView.jsx          # Rampa técnica, diagnósticos, imputación de repuestos y estado de OT
+│           ├── AsistenciaView.jsx        # Bandeja de emergencias SOS, despacho y seguimiento en mapa
+│           ├── SuperAdminView.jsx        # Estadísticas, tablero de suscripciones, rubros, talleres y prestadores SOS
+│           └── PlanesView.jsx            # Catálogo de planes, consumo y upgrades vía Mercado Pago (Orders API / QR)
 │
-├── iniciar_todo.bat               # Script lanzador con un solo clic (abre backend, frontend y navegador)
-├── iniciar_backend.bat            # Script para ejecutar solo el backend
-├── iniciar_frontend.bat           # Script para ejecutar solo el frontend
-├── AutoHub - Diagrama casos de uso.png # Diagrama UML original
-├── Plan_de_Negocios_AutoHub.docx   # Documento del plan de negocios y alcance
-└── competidores_AutoHub.docx       # Análisis comparativo de mercado
+├── database/                             # Esquema DDL (schema.sql) y guía de despliegue en la nube (README_CLOUD.md)
+├── mobile/                               # Proyecto Android nativo (Kotlin / Gradle)
+├── vercel.json                           # Configuración de despliegue unificado en Vercel (frontend Vite + backend Django)
+├── PL04_DocumentoAlcance_AutoHub_GilibertiGeronimo.docx
+└── requisitos_web_autohub.docx
 ```
 
 ---
 
-## 🎯 Cobertura de los 3 Documentos de Entrada
+## 🎯 Funcionalidades Principales por Rol
 
-### 1. Diagrama de Casos de Uso (`AutoHub - Diagrama casos de uso.png`)
-Todos los actores y casos de uso representados en el diagrama UML están implementados con pantallas y endpoints funcionales:
-
-| Actor | Caso de Uso en el Diagrama | Implementación en la Web |
-|---|---|---|
-| **Propietario** | *Gestionar vehículos* | Alta, edición de kilometraje, datos de póliza y visualización en tarjetas. |
-| **Propietario / Admin taller** | *Historial vehicular* | Modal de trazabilidad completa con línea de vida (services, reparaciones, gastos y asistencias). |
-| **Propietario / Mecánico / Admin taller** | *Registrar mantenimiento* | Carga de services preventivos con cálculo automático de alerta de próximo kilometraje. |
-| **Propietario / Admin taller** | *Solicitar presupuesto* | El propietario solicita cotización; el taller elabora presupuesto con desglose y monto. |
-| **Mecánico / Admin taller** | *Gestionar órdenes de trabajo* | Flujo completo de estados: `Ingresado` → `En Diagnostico` → `En Reparacion` → `Esperando Repuestos` → `Finalizado` → `Entregado`. |
-| **Mecánico** | *Gestionar inventario* | Control de stock de repuestos, alertas de reposición por stock mínimo y consumo directo en órdenes. |
-| **Propietario / Proveedor asistencia** | *Solicitar asistencia* | Botón de pánico SOS con selector de fallas (grúa, batería, neumáticos, combustible, cerrajería) y despacho en vivo. |
-| **Propietario / Super admin** | *Calificar servicio* | Sistema de puntuación (1 a 5 estrellas) con comentarios y panel de moderación para el Super Admin. |
-| **Super admin** | *Gestionar Talleres* | Panel para autorizar nuevos talleres (`aprobado`, `pendiente`, `suspendido`) y verificar documentación. |
+| Rol | Funcionalidades Implementadas |
+|---|---|
+| **Propietario** | Registro con Email (o acceso con Google OAuth), ABM de vehículos con cupo por plan, actualización de odómetro, historial digital unificado, carga de mantenimientos y alertas preventivas por km, **Mis presupuestos**, **Mapa de servicios** (Mapbox), solicitud de auxilio SOS desde cada vehículo con seguimiento en vivo, y upgrade de planes vía Mercado Pago. |
+| **Admin de Taller** | Respuesta de presupuestos recibidos, alta y modificación de órdenes de trabajo (`OT-AAAA-NNNNN`), asignación de mecánicos, alta de mecánicos del taller, ABM de inventario con alertas de stock mínimo y consulta de trazabilidad vehicular. |
+| **Mecánico** | Visualización de órdenes asignadas en taller, actualización de diagnóstico y estado (`Ingresado` → `En Diagnostico` → `En Reparacion` → `Esperando Repuestos` → `Finalizado` → `Entregado`), e imputación de repuestos con descuento automático de stock. |
+| **Prestador de Auxilio SOS** | Recepción periódica de alertas SOS, aceptación y despacho de móvil, actualización de estado (`solicitada` → `asignada` → `en_camino` → `en_lugar` → `finalizada`), ajuste de ETA y ruta en vivo con Mapbox Directions. |
+| **Super Admin** | Tablero ejecutivo y métricas globales, administración de **Rubros** (talleres y prestadores), alta/aprobación/suspensión de talleres y prestadores SOS, gestión de planes/precios y asignación de suscripciones. |
 
 ---
 
-### 2. Plan de Negocios (`Plan_de_Negocios_AutoHub.docx`)
-- **Regla de Alerta de Service Preventivo**: El sistema calcula cuándo restan menos de 1.500 km para el service (ejemplo activo en el Ford Fiesta: 69.200 km con próximo service a los 70.000 km, disparando alerta visual automática).
-- **Modelo de Negocio**: Distinción entre plan freemium para conductores particulares y servicios profesionales para talleres mecánicos.
-- **Datos Iniciales Precargados**: Incluye vehículos reales, órdenes en curso, repuestos en stock y proveedores de grúa para demostración inmediata en la defensa de tesis.
+## 🛠️ Tecnologías Utilizadas
+
+- **Backend:** Python 3, Django 5, Django REST Framework, `django-cors-headers`, `dj-database-url`, `psycopg2-binary`, Werkzeug.
+- **Frontend:** React 19, Vite, Tailwind CSS, Lucide Icons, Mapbox GL JS (mapas, geocodificación y ruteo).
+- **Base de Datos:** PostgreSQL en **Supabase** vía `DATABASE_URL` (producción) y SQLite local (`backend/autohub.db`) cuando no se define `DATABASE_URL`.
+- **Integraciones y Despliegue:** Google Identity Services (OAuth 2.0), Mercado Pago Orders API (`/v1/orders` + Webhook), **Vercel** (`vercel.json`).
 
 ---
 
-### 3. Competidores y Oportunidad de Mercado (`competidores_AutoHub.docx`)
-En la pestaña **"Competidores"** de la barra de navegación se expone la matriz comparativa interactiva:
-- **Drivvo**: Se limita al registro de gastos sin vinculación con talleres ni auxilio de emergencia.
-- **ACA Móvil**: Resuelve la emergencia puntual pero carece de historial digital y conexión con la gestión del taller.
-- **TallerApp**: Enfocado exclusivamente en el taller sin empoderar al conductor ni conectar auxilios viales.
-- **Métodos Tradicionales (Papel/WhatsApp)**: Información dispersa, comprobantes extraviados y falta de alertas preventivas.
-- **AutoHub**: Centraliza el ecosistema completo en una sola plataforma.
+## 🚀 Cómo Iniciar en Entorno Local
 
----
-
-## 🚀 Cómo Iniciar la Aplicación
-
-### Opción 1: Un solo clic (Recomendado)
-Ejecutá el archivo:
-```bat
-iniciar_todo.bat
-```
-Este archivo abrirá dos terminales en paralelo (backend y frontend) y lanzará automáticamente tu navegador en `http://localhost:5173`.
-
----
-
-### Opción 2: Ejecución manual por terminales separadas
-
-#### 1. Iniciar el Backend (Terminal 1):
+### 1. Iniciar el Backend Django (Terminal 1)
 ```powershell
 cd c:\AutoHub\backend
-python app.py
+python manage.py check
+python manage.py runserver 5000
 ```
-*El backend quedará escuchando en `http://127.0.0.1:5000/api`.*
+*El servidor escuchará en `http://127.0.0.1:5000/api` (coincidiendo con el proxy configurado en `frontend/vite.config.js`). Si configurás `$env:DATABASE_URL`, se conectará a Supabase/PostgreSQL.*
 
-#### 2. Iniciar el Frontend (Terminal 2):
+### 2. Iniciar el Frontend React + Vite (Terminal 2)
 ```powershell
 cd c:\AutoHub\frontend
 npm.cmd run dev
 ```
-*El frontend iniciará en `http://localhost:5173` con proxy automático al backend.*
+*El frontend abrirá en `http://localhost:5173`.*
