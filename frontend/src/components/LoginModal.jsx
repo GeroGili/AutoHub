@@ -77,7 +77,6 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
   const [regUsername, setRegUsername] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
-  const [regRol, setRegRol] = useState('propietario');
   const [regTelefono, setRegTelefono] = useState('');
 
   if (!isOpen) return null;
@@ -148,7 +147,7 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
         username: regUsername,
         email: regEmail,
         password: regPassword,
-        rol: regRol,
+        rol: 'propietario',
         telefono: regTelefono
       });
       if (res.error) {
@@ -359,28 +358,16 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Nombre de Usuario</label>
-                  <input
-                    type="text"
-                    placeholder="Ej: mbianchi"
-                    value={regUsername}
-                    onChange={(e) => setRegUsername(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Rol</label>
-                  <select
-                    value={regRol}
-                    onChange={(e) => setRegRol(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-semibold"
-                  >
-                    <option value="propietario">Propietario de Vehículo</option>
-                  </select>
-                </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Nombre de Usuario</label>
+                <input
+                  type="text"
+                  placeholder="Ej: mbianchi"
+                  value={regUsername}
+                  onChange={(e) => setRegUsername(e.target.value)}
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium"
+                  required
+                />
               </div>
 
               <div className="grid grid-cols-2 gap-3">

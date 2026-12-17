@@ -72,7 +72,6 @@ export default function AuthLandingView({ onLoginSuccess }) {
   const [regUsername, setRegUsername] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
-  const [regRol, setRegRol] = useState('propietario');
   const [regTelefono, setRegTelefono] = useState('');
 
   const handleManualLogin = async (e) => {
@@ -138,7 +137,7 @@ export default function AuthLandingView({ onLoginSuccess }) {
         username: regUsername,
         email: regEmail,
         password: regPassword,
-        rol: regRol,
+        rol: 'propietario',
         telefono: regTelefono
       });
       if (res.error) {
@@ -362,31 +361,19 @@ export default function AuthLandingView({ onLoginSuccess }) {
                       required
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">Usuario</label>
-                      <input
-                        type="text"
-                        placeholder="mbianchi"
-                        value={regUsername}
-                        onChange={(e) => setRegUsername(e.target.value)}
-                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
-                        required
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1">Perfil</label>
-                      <select
-                        value={regRol}
-                        onChange={(e) => setRegRol(e.target.value)}
-                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-sm font-medium focus:border-blue-500 focus:outline-none"
-                      >
-                        <option value="propietario">Propietario</option>
-                      </select>
-                    </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Usuario</label>
+                    <input
+                      type="text"
+                      placeholder="mbianchi"
+                      value={regUsername}
+                      onChange={(e) => setRegUsername(e.target.value)}
+                      className="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
+                      required
+                    />
                   </div>
                   <p className="text-[11px] text-slate-500">
-                    Talleres, mecánicos y prestadores de auxilio vial son dados de alta por la administración.
+                    Registro de propietarios de vehículos. Talleres, mecánicos y prestadores de auxilio vial son dados de alta por la administración.
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
