@@ -62,13 +62,6 @@ function crearPopupTaller(t, onPedirPresupuesto) {
     wrap.appendChild(hor);
   }
 
-  if (t.calificacion_promedio != null) {
-    const cal = document.createElement('p');
-    cal.style.margin = '4px 0';
-    cal.textContent = `★ ${Number(t.calificacion_promedio).toFixed(1)} (${t.total_calificaciones || 0})`;
-    wrap.appendChild(cal);
-  }
-
   if (t.telefono) {
     const telP = document.createElement('p');
     telP.style.margin = '4px 0';

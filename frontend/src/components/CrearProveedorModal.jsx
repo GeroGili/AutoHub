@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   Truck, User, Mail, Phone, MapPin, Wrench, Navigation,
-  Lock, Eye, EyeOff, CheckCircle2, X, Star, Tags
+  Lock, Eye, EyeOff, CheckCircle2, X, Tags
 } from 'lucide-react';
 import { api } from '../api';
 import { buscarCoordenadasPorDireccion } from '../config/mapbox';
@@ -29,9 +29,6 @@ export default function CrearProveedorModal({ currentUser, proveedorEditar = nul
   const [estado, setEstado] = useState(proveedorEditar?.estado || 'disponible');
   const [unidadesDisponibles, setUnidadesDisponibles] = useState(
     proveedorEditar?.unidades_disponibles != null ? String(proveedorEditar.unidades_disponibles) : '4'
-  );
-  const [calificacionPromedio, setCalificacionPromedio] = useState(
-    proveedorEditar?.calificacion_promedio != null ? String(proveedorEditar.calificacion_promedio) : '4.9'
   );
   const [latitud, setLatitud] = useState(
     proveedorEditar?.latitud != null ? String(proveedorEditar.latitud) : '-34.608000'
@@ -125,7 +122,6 @@ export default function CrearProveedorModal({ currentUser, proveedorEditar = nul
         cobertura_zona: coberturaZona,
         estado,
         unidades_disponibles: parseInt(unidadesDisponibles, 10) || 1,
-        calificacion_promedio: parseFloat(calificacionPromedio) || 4.9,
         latitud: parseFloat(latitud),
         longitud: parseFloat(longitud),
         admin_usuario: {
@@ -339,7 +335,7 @@ export default function CrearProveedorModal({ currentUser, proveedorEditar = nul
               </div>
             </div>
 
-            <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Estado</label>
                 <select
@@ -361,23 +357,6 @@ export default function CrearProveedorModal({ currentUser, proveedorEditar = nul
                   onChange={(e) => setUnidadesDisponibles(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold tabular-nums"
                 />
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                  Calificación
-                </label>
-                <div className="relative">
-                  <Star className="w-3.5 h-3.5 text-amber-500 absolute left-2.5 top-2.5" />
-                  <input
-                    type="number"
-                    min="1"
-                    max="5"
-                    step="0.1"
-                    value={calificacionPromedio}
-                    onChange={(e) => setCalificacionPromedio(e.target.value)}
-                    className="w-full pl-7 pr-2 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-semibold tabular-nums"
-                  />
-                </div>
               </div>
               <div>
                 <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">Latitud</label>

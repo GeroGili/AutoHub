@@ -110,7 +110,7 @@ export default function QuoteModal({ vehiculos, talleres, currentUser, consumo =
             >
               {talleres.map(t => (
                 <option key={t.id} value={t.id}>
-                  {t.nombre} - {t.especialidad} (⭐ {t.calificacion_promedio})
+                  {t.nombre}{t.rubro_nombre ? ` [${t.rubro_nombre}]` : ''} - {t.especialidad}
                 </option>
               ))}
             </select>

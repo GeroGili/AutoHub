@@ -59,15 +59,6 @@ const COMPARATIVA_DATA = [
     autohub: true,
     detalle: 'Calcula automáticamente cuándo corresponde el próximo service según kilometraje cargado.'
   },
-  {
-    criterio: 'Calificación de Talleres y Auxilios',
-    drivvo: false,
-    aca: false,
-    tallerApp: false,
-    papel: false,
-    autohub: true,
-    detalle: 'Red de confianza auditada por Super Admin para asegurar excelencia en el servicio.'
-  },
 ];
 
 export default function ComparativaView() {

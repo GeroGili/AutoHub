@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Building2, User, Mail, Phone, MapPin, FileText, Clock, Star,
+  Building2, User, Mail, Phone, MapPin, FileText, Clock,
   Lock, Eye, EyeOff, Navigation, CheckCircle2, X, Wrench, Tags
 } from 'lucide-react';
 import { api } from '../api';
@@ -30,12 +30,6 @@ export default function CrearTallerModal({ tallerEditar = null, rubrosIniciales 
     tallerEditar?.horario_atencion || 'Lun a Vie 08:00 - 18:30 / Sáb 08:30 - 13:00'
   );
   const [estado, setEstado] = useState(tallerEditar?.estado || 'aprobado');
-  const [calificacionPromedio, setCalificacionPromedio] = useState(
-    tallerEditar?.calificacion_promedio != null ? String(tallerEditar.calificacion_promedio) : '4.9'
-  );
-  const [totalCalificaciones, setTotalCalificaciones] = useState(
-    tallerEditar?.total_calificaciones != null ? String(tallerEditar.total_calificaciones) : '0'
-  );
   const [latitud, setLatitud] = useState(
     tallerEditar?.latitud != null ? String(tallerEditar.latitud) : '-34.594200'
   );
@@ -127,8 +121,6 @@ export default function CrearTallerModal({ tallerEditar = null, rubrosIniciales 
         rubro_id: parseInt(rubroId, 10),
         especialidad: especialidad.trim(),
         estado,
-        calificacion_promedio: parseFloat(calificacionPromedio),
-        total_calificaciones: parseInt(totalCalificaciones, 10) || 0,
         horario_atencion: horarioAtencion,
         latitud: parseFloat(latitud),
         longitud: parseFloat(longitud),
@@ -356,7 +348,7 @@ export default function CrearTallerModal({ tallerEditar = null, rubrosIniciales 
               </div>
             </div>
 
-            {/* Dirección + Coordenadas y Calificación */}
+            {/* Dirección + Coordenadas */}
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
               <div className="sm:col-span-6">
                 <div className="flex items-center justify-between mb-1">
@@ -410,43 +402,6 @@ export default function CrearTallerModal({ tallerEditar = null, rubrosIniciales 
                   value={longitud}
                   onChange={(e) => setLongitud(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                  required
-                />
-              </div>
-            </div>
-
-            {/* Calificación promedio y total calificaciones (editables) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                  Calificación Promedio (1.0 a 5.0)
-                </label>
-                <div className="relative">
-                  <Star className="w-3.5 h-3.5 text-amber-500 absolute left-3 top-2.5" />
-                  <input
-                    type="number"
-                    step="0.1"
-                    min="1"
-                    max="5"
-                    value={calificacionPromedio}
-                    onChange={(e) => setCalificacionPromedio(e.target.value)}
-                    className="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                  Total de Calificaciones Iniciales
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={totalCalificaciones}
-                  onChange={(e) => setTotalCalificaciones(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold focus:ring-2 focus:ring-indigo-500 focus:outline-none"
                   required
                 />
               </div>

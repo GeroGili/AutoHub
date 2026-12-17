@@ -52,7 +52,7 @@ const QUICK_USERS = [
     username: 'super_admin',
     email: 'admin@autohub.com.ar',
     name: 'Lic. Fernando Torres',
-    desc: 'Habilitación de talleres y reseñas',
+    desc: 'Habilitación de talleres y prestadores',
     icon: Shield,
   }
 ];

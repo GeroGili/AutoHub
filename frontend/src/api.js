@@ -332,32 +332,6 @@ export const api = {
     return res.json();
   },
 
-  // Calificaciones
-  async getCalificaciones(tallerId = null, tipo = null) {
-    let params = [];
-    if (tallerId) params.push(`taller_id=${tallerId}`);
-    if (tipo) params.push(`tipo=${tipo}`);
-    const url = `${BASE_URL}/calificaciones${params.length ? '?' + params.join('&') : ''}`;
-    const res = await fetch(url);
-    return res.json();
-  },
-  async addCalificacion(data) {
-    const res = await fetch(`${BASE_URL}/calificaciones`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    return res.json();
-  },
-  async moderarCalificacion(id, data) {
-    const res = await fetch(`${BASE_URL}/calificaciones/${id}/moderar`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(data)
-    });
-    return res.json();
-  },
-
   // Suscripciones y Consumo Mensual
   async getSuscripciones(userId = null, publico = null) {
     const params = [];

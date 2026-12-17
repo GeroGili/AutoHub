@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  Shield, Building2, Star, Users, Car, CheckCircle, 
+  Shield, Building2, Users, Car, CheckCircle, 
   XCircle, AlertTriangle, Eye, Activity, Sparkles, Filter, Plus, Pencil, Crown, Search, Calendar, Truck
 } from 'lucide-react';
 import { api } from '../api';
@@ -35,7 +35,6 @@ export default function SuperAdminView({ currentUser, activeSection = 'estadisti
   const [talleres, setTalleres] = useState([]);
   const [rubros, setRubros] = useState([]);
   const [proveedores, setProveedores] = useState([]);
-  const [calificaciones, setCalificaciones] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showCrearTallerModal, setShowCrearTallerModal] = useState(false);
   const [tallerAEditar, setTallerAEditar] = useState(null);
@@ -68,19 +67,17 @@ export default function SuperAdminView({ currentUser, activeSection = 'estadisti
   const loadData = async () => {
     try {
       setLoading(true);
-      const [sData, tData, rData, pData, cData, planesData] = await Promise.all([
+      const [sData, tData, rData, pData, planesData] = await Promise.all([
         api.getStats(),
         api.getTalleres(),
         api.getRubros(false).catch(() => []),
         api.getProveedores().catch(() => []),
-        api.getCalificaciones(),
         api.getSuscripciones(currentUser?.id).catch(() => []),
       ]);
       setStats(sData);
       setTalleres(tData);
       setRubros(Array.isArray(rData) ? rData : []);
       setProveedores(Array.isArray(pData) ? pData : []);
-      setCalificaciones(cData);
       if (Array.isArray(planesData)) setCatalogoPlanes(planesData);
     } catch (err) {
       console.error(err);
@@ -158,15 +155,6 @@ export default function SuperAdminView({ currentUser, activeSection = 'estadisti
     }
   };
 
-  const handleToggleModeracion = async (id, moderadoActual) => {
-    try {
-      await api.moderarCalificacion(id, { moderado: !moderadoActual });
-      loadData();
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
   return (
     <div className="space-y-8 pb-12">
       
@@ -195,7 +183,7 @@ export default function SuperAdminView({ currentUser, activeSection = 'estadisti
                 ? 'Clasificador maestro de rubros y habilitación de talleres mecánicos.'
                 : activeSection === 'prestadores'
                   ? 'Alta, cobertura y administración exclusiva de centrales de auxilio vial (SOS).'
-                  : 'Métricas operativas de la red, consumo por suscripción y auditoría de reseñas.'}
+                  : 'Métricas operativas de la red y consumo por suscripción.'}
             </p>
           </div>
         </div>
@@ -299,7 +287,6 @@ export default function SuperAdminView({ currentUser, activeSection = 'estadisti
                 <th className="p-3.5">CUIT</th>
                 <th className="p-3.5">Rubro y Especialidad</th>
                 <th className="p-3.5">Dirección / Teléfono</th>
-                <th className="p-3.5 text-center">Calificación</th>
                 <th className="p-3.5 text-center">Estado</th>
                 <th className="p-3.5 text-center">Acciones Super Admin</th>
               </tr>
@@ -335,10 +322,6 @@ export default function SuperAdminView({ currentUser, activeSection = 'estadisti
                   <td className="p-3.5 text-slate-500">
                     <div>{t.direccion}</div>
                     <div className="text-[10px] text-slate-400">{t.telefono}</div>
-                  </td>
-                  <td className="p-3.5 text-center">
-                    <span className="font-extrabold text-amber-500">⭐ {t.calificacion_promedio}</span>
-                    <span className="text-[10px] text-slate-400 block">({t.total_calificaciones} op.)</span>
                   </td>
                   <td className="p-3.5 text-center">
                     <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase ${
@@ -748,56 +731,6 @@ export default function SuperAdminView({ currentUser, activeSection = 'estadisti
               )}
             </tbody>
           </table>
-        </div>
-      </div>
-
-      {/* Caso de Uso: CALIFICAR SERVICIO / MODERACIÓN */}
-      <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm space-y-4">
-        <div className="pb-2 border-b border-slate-100">
-          <h2 className="text-lg font-bold text-slate-900">
-            Auditoría de Calificaciones y Reseñas
-          </h2>
-          <p className="text-xs text-slate-500">
-            Supervisión de comentarios de clientes sobre talleres mecánicos y auxilio vial
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {calificaciones.map((c) => (
-            <div 
-              key={c.id}
-              className="border border-slate-200 rounded-2xl p-4 bg-slate-50/50 flex flex-col justify-between space-y-3"
-            >
-              <div>
-                <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-xs font-bold text-slate-900">{c.usuario_nombre}</span>
-                  <div className="flex items-center text-amber-400">
-                    {[...Array(c.puntuacion)].map((_, i) => (
-                      <Star key={i} className="w-3.5 h-3.5 fill-amber-400" />
-                    ))}
-                  </div>
-                </div>
-                <div className="text-[11px] font-semibold text-blue-600 mb-2">
-                  Destino: {c.destino_nombre} ({c.tipo_entidad})
-                </div>
-                <p className="text-xs text-slate-700 italic">"{c.comentario}"</p>
-              </div>
-
-              <div className="pt-2 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
-                <span>{c.fecha}</span>
-                <button
-                  onClick={() => handleToggleModeracion(c.id, c.moderado)}
-                  className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                    c.moderado 
-                      ? 'bg-emerald-100 text-emerald-800' 
-                      : 'bg-amber-100 text-amber-800'
-                  }`}
-                >
-                  {c.moderado ? '✓ Aprobado' : '⏳ Pendiente'}
-                </button>
-              </div>
-            </div>
-          ))}
         </div>
       </div>
       </>

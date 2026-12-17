@@ -1,14 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Car, Wrench, AlertTriangle, Shield, Plus, Clock, FileText, 
-  MapPin, CheckCircle, XCircle, Star, Phone, Gauge, Sparkles, AlertCircle, ArrowRight, User, Navigation, Pencil, Crown
+  MapPin, CheckCircle, XCircle, Phone, Gauge, Sparkles, AlertCircle, ArrowRight, User, Navigation, Pencil, Crown
 } from 'lucide-react';
 import { api } from '../api';
 import HistorialModal from '../components/HistorialModal';
 import MaintenanceModal from '../components/MaintenanceModal';
 import QuoteModal from '../components/QuoteModal';
 import VehiclesModal from '../components/VehiclesModal';
-import RateModal from '../components/RateModal';
 import SosTrackingModal from '../components/SosTrackingModal';
 import MapaEstablecimientos from '../components/MapaEstablecimientos';
 
@@ -29,7 +28,6 @@ export default function PropietarioView({ currentUser, sosRefreshKey = 0, onOpen
   const [selectedMaintVehiculo, setSelectedMaintVehiculo] = useState(null);
   const [showAddVehicle, setShowAddVehicle] = useState(false);
   const [showQuoteModal, setShowQuoteModal] = useState(false);
-  const [rateTarget, setRateTarget] = useState(null);
   const [trackingSos, setTrackingSos] = useState(null);
 
   // Quick edit KM
@@ -554,30 +552,6 @@ export default function PropietarioView({ currentUser, sosRefreshKey = 0, onOpen
       {/* Mapa de establecimientos aprobados */}
       <MapaEstablecimientos talleres={talleres} onPedirPresupuesto={() => setShowQuoteModal(true)} />
 
-      {/* Sección 3: Calificar Talleres y Asistencias */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center flex-shrink-0">
-            <Star className="w-5 h-5 text-amber-500 fill-amber-400" />
-          </div>
-          <div>
-            <h3 className="font-bold text-base text-slate-900">
-              ¿Usaste recientemente un taller o servicio de auxilio?
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Dejá tu calificación para ayudar a otros conductores a elegir el mejor servicio.
-            </p>
-          </div>
-        </div>
-        <button
-          type="button"
-          onClick={() => setRateTarget({ tipo: 'taller', id: talleres[0]?.id || 1, nombre: talleres[0]?.nombre || 'Taller Mecánico San Martín' })}
-          className="bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs px-4 py-2.5 rounded-xl transition-colors whitespace-nowrap self-start sm:self-center"
-        >
-          Dejar calificación
-        </button>
-      </div>
-
       {/* Modals */}
       {selectedHistorialId && (
         <HistorialModal
@@ -628,17 +602,6 @@ export default function PropietarioView({ currentUser, sosRefreshKey = 0, onOpen
           onSuccess={() => {
             loadData();
             setShowQuoteModal(false);
-          }}
-        />
-      )}
-
-      {rateTarget && (
-        <RateModal
-          target={rateTarget}
-          onClose={() => setRateTarget(null)}
-          onSuccess={() => {
-            setRateTarget(null);
-            alert('¡Gracias por tu calificación!');
           }}
         />
       )}
