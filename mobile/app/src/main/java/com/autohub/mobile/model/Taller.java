@@ -13,6 +13,8 @@ public class Taller {
     public String telefono;
     public String email;
     public String cuit;
+    public Integer rubroId;
+    public String rubroNombre;
     public String especialidad;
     public String estado;
     public double calificacionPromedio;
@@ -30,6 +32,8 @@ public class Taller {
         t.telefono = UiFormatters.safeStr(o, "telefono", "");
         t.email = UiFormatters.safeStr(o, "email", "");
         t.cuit = UiFormatters.safeStr(o, "cuit", "");
+        t.rubroId = o.isNull("rubro_id") ? null : o.optInt("rubro_id");
+        t.rubroNombre = UiFormatters.safeStr(o, "rubro_nombre", "");
         t.especialidad = UiFormatters.safeStr(o, "especialidad", "Mecánica Integral");
         t.estado = UiFormatters.safeStr(o, "estado", "aprobado");
         t.calificacionPromedio = o.optDouble("calificacion_promedio", 4.8);

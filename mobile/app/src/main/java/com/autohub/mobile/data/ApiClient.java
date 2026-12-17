@@ -281,6 +281,32 @@ public class ApiClient {
         requestObject("PUT", "/talleres/" + id, body, cb);
     }
 
+    // ---------------- RUBROS ----------------
+    public void getRubros(boolean soloActivos, String tipo, Callback<JSONArray> cb) {
+        StringBuilder path = new StringBuilder("/rubros");
+        String sep = "?";
+        if (soloActivos) {
+            path.append(sep).append("solo_activos=true");
+            sep = "&";
+        }
+        if (tipo != null && !tipo.trim().isEmpty()) {
+            path.append(sep).append("tipo=").append(encode(tipo.trim()));
+        }
+        requestArray("GET", path.toString(), null, cb);
+    }
+
+    public void addRubro(JSONObject body, Callback<JSONObject> cb) {
+        requestObject("POST", "/rubros", body, cb);
+    }
+
+    public void updateRubro(int id, JSONObject body, Callback<JSONObject> cb) {
+        requestObject("PUT", "/rubros/" + id, body, cb);
+    }
+
+    public void deleteRubro(int id, int adminUserId, Callback<JSONObject> cb) {
+        requestObject("DELETE", "/rubros/" + id + "?admin_user_id=" + adminUserId, null, cb);
+    }
+
     public void getCalificaciones(Integer tallerId, Callback<JSONArray> cb) {
         String path = tallerId != null ? "/calificaciones?taller_id=" + tallerId : "/calificaciones";
         requestArray("GET", path, null, cb);

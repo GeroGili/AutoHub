@@ -11,6 +11,8 @@ public class ProveedorAsistencia {
     public String nombre;
     public String telefono;
     public String email;
+    public Integer rubroId;
+    public String rubroNombre;
     public String tiposServicio;
     public String coberturaZona;
     public String estado;
@@ -26,6 +28,8 @@ public class ProveedorAsistencia {
         p.nombre = UiFormatters.safeStr(o, "nombre", "");
         p.telefono = UiFormatters.safeStr(o, "telefono", "");
         p.email = UiFormatters.safeStr(o, "email", "");
+        p.rubroId = o.isNull("rubro_id") ? null : o.optInt("rubro_id");
+        p.rubroNombre = UiFormatters.safeStr(o, "rubro_nombre", "");
         p.tiposServicio = UiFormatters.safeStr(o, "tipos_servicio", "");
         p.coberturaZona = UiFormatters.safeStr(o, "cobertura_zona", "");
         p.estado = UiFormatters.safeStr(o, "estado", "disponible");

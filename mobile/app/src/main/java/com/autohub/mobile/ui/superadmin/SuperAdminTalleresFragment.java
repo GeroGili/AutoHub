@@ -6,6 +6,7 @@ import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -25,7 +26,9 @@ import com.autohub.mobile.R;
 import com.autohub.mobile.data.ApiClient;
 import com.autohub.mobile.data.GeoHelper;
 import com.autohub.mobile.data.UiFormatters;
+import com.autohub.mobile.model.Rubro;
 import com.autohub.mobile.model.Taller;
+import com.autohub.mobile.model.User;
 import com.autohub.mobile.ui.common.Refreshable;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
@@ -43,13 +46,13 @@ public class SuperAdminTalleresFragment extends Fragment implements Refreshable 
     private static final String[] ESTADOS_LABELS = {"Aprobado (Activo)", "Pendiente", "Suspendido"};
 
     private ApiClient api;
+    private User currentUser;
     private SwipeRefreshLayout swipe;
-    private TextView tvTitle;
-    private TextView tvSubtitle;
     private TextView tvError;
     private LinearLayout container;
 
     private List<Taller> allTalleres = new ArrayList<>();
+    private List<Rubro> allRubros = new ArrayList<>();
     private String activeFilter = "todos";
 
     @Nullable
@@ -62,18 +65,21 @@ public class SuperAdminTalleresFragment extends Fragment implements Refreshable 
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
         api = new ApiClient(requireContext());
+        currentUser = api.getSession().getUser();
 
         swipe = view.findViewById(R.id.swipeListRoot);
-        tvTitle = view.findViewById(R.id.tvListHeaderTitle);
-        tvSubtitle = view.findViewById(R.id.tvListHeaderSubtitle);
+        TextView tvTitle = view.findViewById(R.id.tvListHeaderTitle);
+        TextView tvSubtitle = view.findViewById(R.id.tvListHeaderSubtitle);
         tvError = view.findViewById(R.id.tvListError);
         container = view.findViewById(R.id.containerListCards);
         LinearLayout actions = view.findViewById(R.id.layoutHeaderActions);
 
-        tvTitle.setText("Talleres y Administradores");
-        tvSubtitle.setText("Alta de talleres con usuario admin, verificación de CUIT y habilitación.");
+        tvTitle.setText("Talleres y Rubros");
+        tvSubtitle.setText("Clasificador de rubros, alta de talleres con administrador y habilitación.");
 
         actions.setVisibility(View.VISIBLE);
+        actions.setOrientation(LinearLayout.VERTICAL);
+
         MaterialButton btnNew = new MaterialButton(requireContext());
         btnNew.setText("+ Nuevo taller y admin");
         btnNew.setAllCaps(false);
@@ -84,19 +90,46 @@ public class SuperAdminTalleresFragment extends Fragment implements Refreshable 
         actions.addView(btnNew, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        swipe.setOnRefreshListener(this::loadTalleres);
-        loadTalleres();
+        MaterialButton btnRubros = new MaterialButton(requireContext(), null,
+                com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        btnRubros.setText("Clasificador de Rubros");
+        btnRubros.setAllCaps(false);
+        btnRubros.setCornerRadius(dp(12));
+        btnRubros.setTextColor(ContextCompat.getColor(requireContext(), R.color.indigo_600));
+        LinearLayout.LayoutParams brLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        brLp.topMargin = dp(6);
+        btnRubros.setLayoutParams(brLp);
+        btnRubros.setOnClickListener(v -> {
+            int adminId = currentUser != null ? currentUser.id : 0;
+            RubrosManagerDialog.show(requireContext(), api, adminId, "taller", this::loadAll);
+        });
+        actions.addView(btnRubros);
+
+        swipe.setOnRefreshListener(this::loadAll);
+        loadAll();
     }
 
     @Override
     public void refreshData() {
-        loadTalleres();
+        loadAll();
     }
 
-    private void loadTalleres() {
+    private void loadAll() {
         if (!isAdded()) return;
         swipe.setRefreshing(true);
         tvError.setVisibility(View.GONE);
+        api.getRubros(false, "taller", new ApiClient.Callback<JSONArray>() {
+            @Override
+            public void onSuccess(JSONArray data) {
+                if (!isAdded()) return;
+                allRubros = Rubro.listFromJson(data);
+            }
+
+            @Override
+            public void onError(String message) {}
+        });
+
         api.getTalleres(null, new ApiClient.Callback<JSONArray>() {
             @Override
             public void onSuccess(JSONArray data) {
@@ -242,14 +275,28 @@ public class SuperAdminTalleresFragment extends Fragment implements Refreshable 
         topRow.addView(tvEstado);
         body.addView(topRow);
 
-        // Metadata line: CUIT + Rating
+        // Rubro badge + CUIT line
+        if (t.rubroNombre != null && !t.rubroNombre.isEmpty()) {
+            TextView tvRubro = new TextView(requireContext());
+            tvRubro.setText(t.rubroNombre);
+            tvRubro.setTextSize(11f);
+            tvRubro.setTypeface(null, android.graphics.Typeface.BOLD);
+            tvRubro.setTextColor(ContextCompat.getColor(requireContext(), R.color.indigo_600));
+            tvRubro.setBackgroundResource(R.drawable.bg_pill_blue);
+            tvRubro.setPadding(dp(8), dp(3), dp(8), dp(3));
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            rlp.topMargin = dp(5);
+            tvRubro.setLayoutParams(rlp);
+            body.addView(tvRubro);
+        }
+
         TextView tvMeta = new TextView(requireContext());
         String cuitTxt = (t.cuit != null && !t.cuit.isEmpty()) ? ("CUIT " + t.cuit) : "Sin CUIT";
-        tvMeta.setText(String.format(Locale.US, "%s  •  ★ %.1f (%d op.)",
-                cuitTxt, t.calificacionPromedio, t.totalCalificaciones));
+        tvMeta.setText(cuitTxt);
         tvMeta.setTextSize(12f);
         tvMeta.setTypeface(null, android.graphics.Typeface.BOLD);
-        tvMeta.setTextColor(ContextCompat.getColor(requireContext(), R.color.warning_amber_dark));
+        tvMeta.setTextColor(ContextCompat.getColor(requireContext(), R.color.ink_secondary));
         tvMeta.setPadding(0, dp(4), 0, 0);
         body.addView(tvMeta);
 
@@ -290,8 +337,7 @@ public class SuperAdminTalleresFragment extends Fragment implements Refreshable 
         if (t.adminUsuario != null) {
             String telExtra = (t.adminUsuario.telefono != null && !t.adminUsuario.telefono.isEmpty())
                     ? " • " + t.adminUsuario.telefono : "";
-            tvAdminVal.setText(t.adminUsuario.nombreCompleto + "\n@" + t.adminUsuario.username
-                    + " • " + t.adminUsuario.email + telExtra);
+            tvAdminVal.setText(t.adminUsuario.nombreCompleto + "\n" + t.adminUsuario.email + telExtra);
             tvAdminVal.setTextColor(ContextCompat.getColor(requireContext(), R.color.ink_primary));
         } else {
             tvAdminVal.setText("Sin administrador asignado (tocá Modificar para vincular uno)");
@@ -360,7 +406,7 @@ public class SuperAdminTalleresFragment extends Fragment implements Refreshable 
             public void onSuccess(JSONObject data) {
                 if (!isAdded()) return;
                 Toast.makeText(requireContext(), "Estado actualizado a " + nuevoEstado, Toast.LENGTH_SHORT).show();
-                loadTalleres();
+                loadAll();
             }
 
             @Override
@@ -374,6 +420,7 @@ public class SuperAdminTalleresFragment extends Fragment implements Refreshable 
     private void showTallerAdminDialog(@Nullable Taller existing) {
         boolean esEdicion = existing != null;
         boolean hadAdmin = esEdicion && existing.adminUsuario != null;
+        Integer currentRubroId = esEdicion ? existing.rubroId : null;
 
         ScrollView scroll = new ScrollView(requireContext());
         LinearLayout form = new LinearLayout(requireContext());
@@ -394,9 +441,79 @@ public class SuperAdminTalleresFragment extends Fragment implements Refreshable 
                 esEdicion ? existing.nombre : "", "Ej: Taller Mecánico San Martín", InputType.TYPE_CLASS_TEXT);
         EditText etCuit = addInput(form, "CUIT *",
                 esEdicion ? existing.cuit : "", "Ej: 30-71458921-8", InputType.TYPE_CLASS_TEXT);
+
+        // Rubro selector BEFORE Especialidad
+        form.addView(fieldLabel("Rubro *"));
+        Spinner spRubro = new Spinner(requireContext());
+        form.addView(spRubro);
+
+        TextView tvRubroHint = new TextView(requireContext());
+        tvRubroHint.setTextSize(11f);
+        tvRubroHint.setTextColor(ContextCompat.getColor(requireContext(), R.color.ink_muted));
+        tvRubroHint.setPadding(0, dp(2), 0, dp(2));
+        form.addView(tvRubroHint);
+
+        List<Rubro> selectableRubros = new ArrayList<>();
+        Runnable populateRubrosSpinner = () -> {
+            selectableRubros.clear();
+            List<String> labels = new ArrayList<>();
+            labels.add("— Seleccioná un rubro —");
+            int selectedPos = 0;
+            for (Rubro r : allRubros) {
+                boolean applies = "taller".equalsIgnoreCase(r.tipo) || "ambos".equalsIgnoreCase(r.tipo);
+                boolean isCurrent = currentRubroId != null && currentRubroId == r.id;
+                if (applies && (r.activo || isCurrent)) {
+                    selectableRubros.add(r);
+                    labels.add(r.activo ? r.nombre : (r.nombre + " (Inactivo)"));
+                    if (isCurrent) {
+                        selectedPos = selectableRubros.size();
+                    }
+                }
+            }
+            ArrayAdapter<String> rubAdapter = new ArrayAdapter<>(requireContext(),
+                    android.R.layout.simple_spinner_item, labels);
+            rubAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+            spRubro.setAdapter(rubAdapter);
+            spRubro.setSelection(selectedPos);
+            if (selectableRubros.isEmpty()) {
+                tvRubroHint.setText("No hay rubros activos. Creá uno desde el Clasificador de Rubros.");
+            }
+        };
+        populateRubrosSpinner.run();
+
+        spRubro.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (position > 0 && position <= selectableRubros.size()) {
+                    String desc = selectableRubros.get(position - 1).descripcion;
+                    tvRubroHint.setText(desc != null && !desc.isEmpty() ? desc : "");
+                } else {
+                    tvRubroHint.setText(selectableRubros.isEmpty()
+                            ? "No hay rubros activos. Creá uno desde el Clasificador de Rubros."
+                            : "Elegí primero el rubro del taller antes de cargar la especialidad.");
+                }
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {}
+        });
+
+        // Refresh rubros from backend when opening dialog
+        api.getRubros(false, "taller", new ApiClient.Callback<JSONArray>() {
+            @Override
+            public void onSuccess(JSONArray data) {
+                if (!isAdded()) return;
+                allRubros = Rubro.listFromJson(data);
+                populateRubrosSpinner.run();
+            }
+
+            @Override
+            public void onError(String message) {}
+        });
+
         EditText etEspecialidad = addInput(form, "Especialidad *",
-                esEdicion ? existing.especialidad : "Inyección Electrónica, Frenos y Distribución",
-                "Inyección, Frenos, Mecánica Integral", InputType.TYPE_CLASS_TEXT);
+                esEdicion ? existing.especialidad : "",
+                "Ej: Inyección Electrónica, Frenos y Distribución", InputType.TYPE_CLASS_TEXT);
         EditText etHorario = addInput(form, "Horario de Atención *",
                 esEdicion && !existing.horarioAtencion.isEmpty()
                         ? existing.horarioAtencion
@@ -480,6 +597,7 @@ public class SuperAdminTalleresFragment extends Fragment implements Refreshable 
             if (dir.isEmpty()) {
                 tvDialogErr.setText("Escribí primero la dirección del taller para buscar sus coordenadas.");
                 tvDialogErr.setVisibility(View.VISIBLE);
+                scroll.smoothScrollTo(0, 0);
                 return;
             }
             tvDialogErr.setVisibility(View.GONE);
@@ -496,33 +614,12 @@ public class SuperAdminTalleresFragment extends Fragment implements Refreshable 
                 } else {
                     tvDialogErr.setText("No se encontraron coordenadas exactas para esa dirección. Podés cargarlas manualmente.");
                     tvDialogErr.setVisibility(View.VISIBLE);
+                    scroll.smoothScrollTo(0, 0);
                 }
             });
         });
 
-        LinearLayout ratingRow = new LinearLayout(requireContext());
-        ratingRow.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout colCalif = new LinearLayout(requireContext());
-        colCalif.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams c1 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        c1.rightMargin = dp(8);
-        colCalif.setLayoutParams(c1);
-        EditText etCalif = addInput(colCalif, "Calificación (1.0 - 5.0)",
-                esEdicion ? String.format(Locale.US, "%.1f", existing.calificacionPromedio) : "4.9",
-                "4.9", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-
-        LinearLayout colTot = new LinearLayout(requireContext());
-        colTot.setOrientation(LinearLayout.VERTICAL);
-        colTot.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        EditText etTotalCalif = addInput(colTot, "Reseñas iniciales",
-                esEdicion ? String.valueOf(existing.totalCalificaciones) : "0",
-                "0", InputType.TYPE_CLASS_NUMBER);
-
-        ratingRow.addView(colCalif);
-        ratingRow.addView(colTot);
-        form.addView(ratingRow);
-
-        // Section 2: Admin Usuario
+        // Section 2: Admin Usuario (no username per backend schema)
         String adminHeader = (esEdicion && !hadAdmin)
                 ? "2. Asignar Usuario Administrador (Opcional)"
                 : "2. Usuario Administrador del Taller (admin_taller)";
@@ -532,9 +629,6 @@ public class SuperAdminTalleresFragment extends Fragment implements Refreshable 
         EditText etAdminNombre = addInput(form, "Nombre y Apellido del Responsable" + reqStar,
                 hadAdmin ? existing.adminUsuario.nombreCompleto : "",
                 "Ej: Martín Rodríguez", InputType.TYPE_CLASS_TEXT);
-        EditText etAdminUser = addInput(form, "Nombre de Usuario (Username)" + reqStar,
-                hadAdmin ? existing.adminUsuario.username : "",
-                "Ej: admin_sanmartin", InputType.TYPE_CLASS_TEXT);
         EditText etAdminEmail = addInput(form, "Email de Inicio de Sesión" + reqStar,
                 hadAdmin ? existing.adminUsuario.email : "",
                 "martin@tallersanmartin.com.ar",
@@ -564,6 +658,9 @@ public class SuperAdminTalleresFragment extends Fragment implements Refreshable 
 
                 String nombre = etNombre.getText().toString().trim();
                 String cuit = etCuit.getText().toString().trim();
+                int rubroPos = spRubro.getSelectedItemPosition();
+                Rubro selectedRubro = (rubroPos > 0 && rubroPos <= selectableRubros.size())
+                        ? selectableRubros.get(rubroPos - 1) : null;
                 String esp = etEspecialidad.getText().toString().trim();
                 String horario = etHorario.getText().toString().trim();
                 String tel = etTelefono.getText().toString().trim();
@@ -572,37 +669,34 @@ public class SuperAdminTalleresFragment extends Fragment implements Refreshable 
                 String estadoVal = ESTADOS[Math.max(0, spEstado.getSelectedItemPosition())];
                 double lat = UiFormatters.parseDouble(etLat.getText().toString(), Double.NaN);
                 double lng = UiFormatters.parseDouble(etLng.getText().toString(), Double.NaN);
-                double calif = UiFormatters.parseDouble(etCalif.getText().toString(), Double.NaN);
-                int totalCalif = UiFormatters.parseInt(etTotalCalif.getText().toString(), -1);
 
                 String validationError = null;
-                if (nombre.isEmpty() || cuit.isEmpty() || esp.isEmpty() || horario.isEmpty()
+                if (nombre.isEmpty() || cuit.isEmpty() || horario.isEmpty()
                         || tel.isEmpty() || email.isEmpty() || dir.isEmpty()) {
                     validationError = "Completá todos los datos obligatorios del taller (*).";
+                } else if (selectedRubro == null) {
+                    validationError = "Debés seleccionar un rubro antes de cargar la especialidad.";
+                } else if (esp.isEmpty()) {
+                    validationError = "La especialidad del taller es obligatoria.";
                 } else if (nombre.length() > 150 || esp.length() > 150 || dir.length() > 200
                         || cuit.length() > 30 || horario.length() > 100 || tel.length() > 50 || email.length() > 120) {
                     validationError = "Alguno de los campos del taller supera el largo máximo permitido.";
                 } else if (Double.isNaN(lat) || Double.isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
                     validationError = "Ingresá coordenadas de latitud (-90 a 90) y longitud (-180 a 180) válidas.";
-                } else if (Double.isNaN(calif) || calif < 1.0 || calif > 5.0) {
-                    validationError = "La calificación promedio debe estar entre 1.0 y 5.0.";
-                } else if (totalCalif < 0) {
-                    validationError = "El total de reseñas no puede ser negativo.";
                 }
 
                 String aNombre = etAdminNombre.getText().toString().trim();
-                String aUser = etAdminUser.getText().toString().trim();
                 String aEmail = etAdminEmail.getText().toString().trim();
                 String aTel = etAdminTel.getText().toString().trim();
                 String aPass = etAdminPass.getText().toString();
 
-                boolean anyAdminEntered = !aNombre.isEmpty() || !aUser.isEmpty() || !aEmail.isEmpty() || !aPass.isEmpty();
+                boolean anyAdminEntered = !aNombre.isEmpty() || !aEmail.isEmpty() || !aPass.isEmpty();
                 boolean requireAdmin = !esEdicion || hadAdmin || anyAdminEntered;
 
                 if (validationError == null && requireAdmin) {
-                    if (aNombre.isEmpty() || aUser.isEmpty() || aEmail.isEmpty()) {
-                        validationError = "Completá nombre, usuario y email del administrador.";
-                    } else if (aUser.length() > 80 || aNombre.length() > 120 || aEmail.length() > 120 || aTel.length() > 50) {
+                    if (aNombre.isEmpty() || aEmail.isEmpty()) {
+                        validationError = "Completá nombre y email del administrador.";
+                    } else if (aNombre.length() > 120 || aEmail.length() > 120 || aTel.length() > 50) {
                         validationError = "Alguno de los campos del administrador supera el largo máximo permitido.";
                     } else if ((!esEdicion || !hadAdmin) && aPass.isEmpty()) {
                         validationError = "Ingresá una contraseña inicial para el administrador.";
@@ -620,12 +714,12 @@ public class SuperAdminTalleresFragment extends Fragment implements Refreshable 
 
                 double latRounded = Math.round(lat * 1_000_000.0) / 1_000_000.0;
                 double lngRounded = Math.round(lng * 1_000_000.0) / 1_000_000.0;
-                double califRounded = Math.round(calif * 10.0) / 10.0;
 
                 JSONObject payload = new JSONObject();
                 try {
                     payload.put("nombre", nombre);
                     payload.put("cuit", cuit);
+                    payload.put("rubro_id", selectedRubro.id);
                     payload.put("especialidad", esp);
                     payload.put("horario_atencion", horario);
                     payload.put("telefono", tel);
@@ -634,13 +728,10 @@ public class SuperAdminTalleresFragment extends Fragment implements Refreshable 
                     payload.put("direccion", dir);
                     payload.put("latitud", latRounded);
                     payload.put("longitud", lngRounded);
-                    payload.put("calificacion_promedio", califRounded);
-                    payload.put("total_calificaciones", totalCalif);
 
                     if (requireAdmin) {
                         JSONObject adminObj = new JSONObject();
                         adminObj.put("nombre_completo", aNombre);
-                        adminObj.put("username", aUser);
                         adminObj.put("email", aEmail);
                         adminObj.put("telefono", aTel.isEmpty() ? tel : aTel);
                         if (!aPass.isEmpty()) {
@@ -659,9 +750,9 @@ public class SuperAdminTalleresFragment extends Fragment implements Refreshable 
                         dialog.dismiss();
                         String msg = esEdicion
                                 ? "Taller \"" + nombre + "\" actualizado."
-                                : "Taller \"" + nombre + "\" y admin \"" + aUser + "\" creados.";
+                                : "Taller \"" + nombre + "\" y admin \"" + aEmail + "\" creados.";
                         Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show();
-                        loadTalleres();
+                        loadAll();
                     }
 
                     @Override

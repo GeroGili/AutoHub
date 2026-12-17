@@ -6,6 +6,7 @@ import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -26,6 +27,7 @@ import com.autohub.mobile.data.ApiClient;
 import com.autohub.mobile.data.GeoHelper;
 import com.autohub.mobile.data.UiFormatters;
 import com.autohub.mobile.model.ProveedorAsistencia;
+import com.autohub.mobile.model.Rubro;
 import com.autohub.mobile.model.User;
 import com.autohub.mobile.ui.common.Refreshable;
 import com.google.android.material.button.MaterialButton;
@@ -40,7 +42,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Super Admin screen for creating, editing, and toggling roadside assistance (SOS) providers.
+ * Super Admin screen for creating, editing, and toggling roadside assistance (SOS) providers and their Rubros.
  */
 public class SuperAdminProveedoresFragment extends Fragment implements Refreshable {
     private static final String[] ESTADOS = {"disponible", "ocupado", "inactivo"};
@@ -53,6 +55,7 @@ public class SuperAdminProveedoresFragment extends Fragment implements Refreshab
     private LinearLayout container;
 
     private List<ProveedorAsistencia> allProveedores = new ArrayList<>();
+    private List<Rubro> allRubros = new ArrayList<>();
     private String activeFilter = "todos";
 
     @Nullable
@@ -74,10 +77,12 @@ public class SuperAdminProveedoresFragment extends Fragment implements Refreshab
         container = view.findViewById(R.id.containerListCards);
         LinearLayout actions = view.findViewById(R.id.layoutHeaderActions);
 
-        tvTitle.setText("Prestadores de Auxilio (SOS)");
-        tvSubtitle.setText("Alta de centrales de grúas/auxilio, cobertura operativa y usuario de acceso.");
+        tvTitle.setText("Prestadores SOS y Rubros");
+        tvSubtitle.setText("Clasificador de rubros SOS, alta de centrales de auxilio y usuario de acceso.");
 
         actions.setVisibility(View.VISIBLE);
+        actions.setOrientation(LinearLayout.VERTICAL);
+
         MaterialButton btnNew = new MaterialButton(requireContext());
         btnNew.setText("+ Nuevo prestador SOS");
         btnNew.setAllCaps(false);
@@ -88,19 +93,46 @@ public class SuperAdminProveedoresFragment extends Fragment implements Refreshab
         actions.addView(btnNew, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        swipe.setOnRefreshListener(this::loadProveedores);
-        loadProveedores();
+        MaterialButton btnRubros = new MaterialButton(requireContext(), null,
+                com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        btnRubros.setText("Clasificador de Rubros SOS");
+        btnRubros.setAllCaps(false);
+        btnRubros.setCornerRadius(dp(12));
+        btnRubros.setTextColor(ContextCompat.getColor(requireContext(), R.color.sos_red_dark));
+        LinearLayout.LayoutParams brLp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        brLp.topMargin = dp(6);
+        btnRubros.setLayoutParams(brLp);
+        btnRubros.setOnClickListener(v -> {
+            int adminId = currentUser != null ? currentUser.id : 0;
+            RubrosManagerDialog.show(requireContext(), api, adminId, "prestador", this::loadAll);
+        });
+        actions.addView(btnRubros);
+
+        swipe.setOnRefreshListener(this::loadAll);
+        loadAll();
     }
 
     @Override
     public void refreshData() {
-        loadProveedores();
+        loadAll();
     }
 
-    private void loadProveedores() {
+    private void loadAll() {
         if (!isAdded()) return;
         swipe.setRefreshing(true);
         tvError.setVisibility(View.GONE);
+        api.getRubros(false, "prestador", new ApiClient.Callback<JSONArray>() {
+            @Override
+            public void onSuccess(JSONArray data) {
+                if (!isAdded()) return;
+                allRubros = Rubro.listFromJson(data);
+            }
+
+            @Override
+            public void onError(String message) {}
+        });
+
         api.getProveedores(new ApiClient.Callback<JSONArray>() {
             @Override
             public void onSuccess(JSONArray data) {
@@ -246,13 +278,28 @@ public class SuperAdminProveedoresFragment extends Fragment implements Refreshab
         topRow.addView(tvEstado);
         body.addView(topRow);
 
-        // Metrics: Moviles + Rating
+        // Rubro badge
+        if (p.rubroNombre != null && !p.rubroNombre.isEmpty()) {
+            TextView tvRubro = new TextView(requireContext());
+            tvRubro.setText(p.rubroNombre);
+            tvRubro.setTextSize(11f);
+            tvRubro.setTypeface(null, android.graphics.Typeface.BOLD);
+            tvRubro.setTextColor(ContextCompat.getColor(requireContext(), R.color.sos_red_dark));
+            tvRubro.setBackgroundResource(R.drawable.bg_pill_red);
+            tvRubro.setPadding(dp(8), dp(3), dp(8), dp(3));
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            rlp.topMargin = dp(5);
+            tvRubro.setLayoutParams(rlp);
+            body.addView(tvRubro);
+        }
+
+        // Metrics: Moviles disponibles
         TextView tvMeta = new TextView(requireContext());
-        tvMeta.setText(String.format(Locale.US, "%d móviles disponibles  •  ★ %.1f",
-                p.unidadesDisponibles, p.calificacionPromedio));
+        tvMeta.setText(p.unidadesDisponibles + " móviles disponibles");
         tvMeta.setTextSize(12f);
         tvMeta.setTypeface(null, android.graphics.Typeface.BOLD);
-        tvMeta.setTextColor(ContextCompat.getColor(requireContext(), R.color.warning_amber_dark));
+        tvMeta.setTextColor(ContextCompat.getColor(requireContext(), R.color.ink_secondary));
         tvMeta.setPadding(0, dp(4), 0, 0);
         body.addView(tvMeta);
 
@@ -295,8 +342,7 @@ public class SuperAdminProveedoresFragment extends Fragment implements Refreshab
         if (p.adminUsuario != null) {
             String telExtra = (p.adminUsuario.telefono != null && !p.adminUsuario.telefono.isEmpty())
                     ? " • " + p.adminUsuario.telefono : "";
-            tvUsrVal.setText(p.adminUsuario.nombreCompleto + "\n@" + p.adminUsuario.username
-                    + " • " + p.adminUsuario.email + telExtra);
+            tvUsrVal.setText(p.adminUsuario.nombreCompleto + "\n" + p.adminUsuario.email + telExtra);
             tvUsrVal.setTextColor(ContextCompat.getColor(requireContext(), R.color.ink_primary));
         } else {
             tvUsrVal.setText("Sin usuario asignado (tocá Modificar para vincular uno)");
@@ -358,7 +404,7 @@ public class SuperAdminProveedoresFragment extends Fragment implements Refreshab
             public void onSuccess(JSONObject data) {
                 if (!isAdded()) return;
                 Toast.makeText(requireContext(), "Estado actualizado a " + nuevoEstado, Toast.LENGTH_SHORT).show();
-                loadProveedores();
+                loadAll();
             }
 
             @Override
@@ -372,6 +418,7 @@ public class SuperAdminProveedoresFragment extends Fragment implements Refreshab
     private void showProveedorDialog(@Nullable ProveedorAsistencia existing) {
         boolean esEdicion = existing != null;
         boolean hadUser = esEdicion && existing.adminUsuario != null;
+        Integer currentRubroId = esEdicion ? existing.rubroId : null;
 
         ScrollView scroll = new ScrollView(requireContext());
         LinearLayout form = new LinearLayout(requireContext());
@@ -398,11 +445,78 @@ public class SuperAdminProveedoresFragment extends Fragment implements Refreshab
         EditText etEmail = addInput(form, "Email Comercial *",
                 esEdicion ? existing.email : "", "operaciones@gruasexpress.com",
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
-        EditText etServicios = addInput(form, "Tipos de Servicio",
-                esEdicion && !existing.tiposServicio.isEmpty()
-                        ? existing.tiposServicio
-                        : "Grúa, Mecánica ligera, Batería, Neumáticos, Combustible",
-                "Grúa, Batería, Neumáticos...", InputType.TYPE_CLASS_TEXT);
+
+        // Rubro selector BEFORE Tipos de Servicio
+        form.addView(fieldLabel("Rubro *"));
+        Spinner spRubro = new Spinner(requireContext());
+        form.addView(spRubro);
+
+        TextView tvRubroHint = new TextView(requireContext());
+        tvRubroHint.setTextSize(11f);
+        tvRubroHint.setTextColor(ContextCompat.getColor(requireContext(), R.color.ink_muted));
+        tvRubroHint.setPadding(0, dp(2), 0, dp(2));
+        form.addView(tvRubroHint);
+
+        List<Rubro> selectableRubros = new ArrayList<>();
+        Runnable populateRubrosSpinner = () -> {
+            selectableRubros.clear();
+            List<String> labels = new ArrayList<>();
+            labels.add("— Seleccioná un rubro —");
+            int selectedPos = 0;
+            for (Rubro r : allRubros) {
+                boolean applies = "prestador".equalsIgnoreCase(r.tipo) || "ambos".equalsIgnoreCase(r.tipo);
+                boolean isCurrent = currentRubroId != null && currentRubroId == r.id;
+                if (applies && (r.activo || isCurrent)) {
+                    selectableRubros.add(r);
+                    labels.add(r.activo ? r.nombre : (r.nombre + " (Inactivo)"));
+                    if (isCurrent) {
+                        selectedPos = selectableRubros.size();
+                    }
+                }
+            }
+            ArrayAdapter<String> rubAdapter = new ArrayAdapter<>(requireContext(),
+                    android.R.layout.simple_spinner_item, labels);
+            rubAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+            spRubro.setAdapter(rubAdapter);
+            spRubro.setSelection(selectedPos);
+            if (selectableRubros.isEmpty()) {
+                tvRubroHint.setText("No hay rubros activos. Creá uno desde el Clasificador de Rubros SOS.");
+            }
+        };
+        populateRubrosSpinner.run();
+
+        spRubro.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                if (position > 0 && position <= selectableRubros.size()) {
+                    String desc = selectableRubros.get(position - 1).descripcion;
+                    tvRubroHint.setText(desc != null && !desc.isEmpty() ? desc : "");
+                } else {
+                    tvRubroHint.setText(selectableRubros.isEmpty()
+                            ? "No hay rubros activos. Creá uno desde el Clasificador de Rubros SOS."
+                            : "Elegí primero el rubro antes de cargar los tipos de servicio.");
+                }
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {}
+        });
+
+        api.getRubros(false, "prestador", new ApiClient.Callback<JSONArray>() {
+            @Override
+            public void onSuccess(JSONArray data) {
+                if (!isAdded()) return;
+                allRubros = Rubro.listFromJson(data);
+                populateRubrosSpinner.run();
+            }
+
+            @Override
+            public void onError(String message) {}
+        });
+
+        EditText etServicios = addInput(form, "Tipos de Servicio *",
+                esEdicion ? existing.tiposServicio : "",
+                "Ej: Grúa de plataforma, Auxilio batería, Neumáticos...", InputType.TYPE_CLASS_TEXT);
 
         form.addView(fieldLabel("Estado"));
         Spinner spEstado = new Spinner(requireContext());
@@ -422,26 +536,9 @@ public class SuperAdminProveedoresFragment extends Fragment implements Refreshab
         spEstado.setSelection(estIdx);
         form.addView(spEstado);
 
-        LinearLayout numRow = new LinearLayout(requireContext());
-        numRow.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout colMov = new LinearLayout(requireContext());
-        colMov.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams c1 = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        c1.rightMargin = dp(8);
-        colMov.setLayoutParams(c1);
-        EditText etUnidades = addInput(colMov, "Móviles disponibles",
+        EditText etUnidades = addInput(form, "Móviles disponibles",
                 esEdicion ? String.valueOf(existing.unidadesDisponibles) : "4",
                 "4", InputType.TYPE_CLASS_NUMBER);
-
-        LinearLayout colCalif = new LinearLayout(requireContext());
-        colCalif.setOrientation(LinearLayout.VERTICAL);
-        colCalif.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        EditText etCalif = addInput(colCalif, "Calificación (1.0 - 5.0)",
-                esEdicion ? String.format(Locale.US, "%.1f", existing.calificacionPromedio) : "4.9",
-                "4.9", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
-        numRow.addView(colMov);
-        numRow.addView(colCalif);
-        form.addView(numRow);
 
         // Coordenadas + botón ubicar
         LinearLayout coordHeader = new LinearLayout(requireContext());
@@ -516,7 +613,7 @@ public class SuperAdminProveedoresFragment extends Fragment implements Refreshab
             });
         });
 
-        // Section 2: User account (provedor_asistencia)
+        // Section 2: User account (provedor_asistencia, no username per backend schema)
         String userHeader = (esEdicion && !hadUser)
                 ? "2. Vincular Usuario de Acceso (Opcional)"
                 : "2. Usuario de Acceso SOS (provedor_asistencia)";
@@ -526,9 +623,6 @@ public class SuperAdminProveedoresFragment extends Fragment implements Refreshab
         EditText etUsrNombre = addInput(form, "Nombre y Apellido del Responsable" + reqStar,
                 hadUser ? existing.adminUsuario.nombreCompleto : "",
                 "Ej: Roberto Díaz", InputType.TYPE_CLASS_TEXT);
-        EditText etUsrUsername = addInput(form, "Usuario de Login" + reqStar,
-                hadUser ? existing.adminUsuario.username : "",
-                "Ej: auxilio_express", InputType.TYPE_CLASS_TEXT);
         EditText etUsrEmail = addInput(form, "Email de Acceso" + reqStar,
                 hadUser ? existing.adminUsuario.email : "",
                 "roberto@gruasexpress.com",
@@ -560,40 +654,43 @@ public class SuperAdminProveedoresFragment extends Fragment implements Refreshab
                 String zona = etZona.getText().toString().trim();
                 String tel = etTelefono.getText().toString().trim();
                 String email = etEmail.getText().toString().trim();
+                int rubroPos = spRubro.getSelectedItemPosition();
+                Rubro selectedRubro = (rubroPos > 0 && rubroPos <= selectableRubros.size())
+                        ? selectableRubros.get(rubroPos - 1) : null;
                 String servicios = etServicios.getText().toString().trim();
                 String estadoVal = ESTADOS[Math.max(0, spEstado.getSelectedItemPosition())];
                 int unidades = UiFormatters.parseInt(etUnidades.getText().toString(), -1);
-                double calif = UiFormatters.parseDouble(etCalif.getText().toString(), Double.NaN);
                 double lat = UiFormatters.parseDouble(etLat.getText().toString(), Double.NaN);
                 double lng = UiFormatters.parseDouble(etLng.getText().toString(), Double.NaN);
 
                 String validationError = null;
                 if (nombre.isEmpty() || zona.isEmpty() || tel.isEmpty() || email.isEmpty()) {
                     validationError = "Completá nombre, zona de cobertura, teléfono y email del prestador (*).";
+                } else if (selectedRubro == null) {
+                    validationError = "Debés seleccionar un rubro antes de cargar los tipos de servicio.";
+                } else if (servicios.isEmpty()) {
+                    validationError = "Los tipos de servicio del prestador son obligatorios.";
                 } else if (nombre.length() > 150 || zona.length() > 150 || tel.length() > 50
                         || email.length() > 120 || servicios.length() > 255) {
                     validationError = "Alguno de los campos del prestador supera el largo máximo permitido.";
                 } else if (unidades < 0) {
                     validationError = "La cantidad de móviles disponibles no puede ser negativa.";
-                } else if (Double.isNaN(calif) || calif < 1.0 || calif > 5.0) {
-                    validationError = "La calificación promedio debe estar entre 1.0 y 5.0.";
                 } else if (Double.isNaN(lat) || Double.isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
                     validationError = "Ingresá coordenadas de latitud (-90 a 90) y longitud (-180 a 180) válidas.";
                 }
 
                 String uNombre = etUsrNombre.getText().toString().trim();
-                String uUser = etUsrUsername.getText().toString().trim();
                 String uEmail = etUsrEmail.getText().toString().trim();
                 String uTel = etUsrTel.getText().toString().trim();
                 String uPass = etUsrPass.getText().toString();
 
-                boolean anyUsrEntered = !uNombre.isEmpty() || !uUser.isEmpty() || !uEmail.isEmpty() || !uPass.isEmpty();
+                boolean anyUsrEntered = !uNombre.isEmpty() || !uEmail.isEmpty() || !uPass.isEmpty();
                 boolean requireUser = !esEdicion || hadUser || anyUsrEntered;
 
                 if (validationError == null && requireUser) {
-                    if (uNombre.isEmpty() || uUser.isEmpty() || uEmail.isEmpty()) {
-                        validationError = "Completá nombre, usuario y email de acceso del prestador.";
-                    } else if (uUser.length() > 80 || uNombre.length() > 120 || uEmail.length() > 120 || uTel.length() > 50) {
+                    if (uNombre.isEmpty() || uEmail.isEmpty()) {
+                        validationError = "Completá nombre y email de acceso del prestador.";
+                    } else if (uNombre.length() > 120 || uEmail.length() > 120 || uTel.length() > 50) {
                         validationError = "Alguno de los campos del usuario supera el largo máximo permitido.";
                     } else if ((!esEdicion || !hadUser) && uPass.isEmpty()) {
                         validationError = "Ingresá una contraseña inicial para el usuario de acceso.";
@@ -611,7 +708,6 @@ public class SuperAdminProveedoresFragment extends Fragment implements Refreshab
 
                 double latRounded = Math.round(lat * 1_000_000.0) / 1_000_000.0;
                 double lngRounded = Math.round(lng * 1_000_000.0) / 1_000_000.0;
-                double califRounded = Math.round(calif * 10.0) / 10.0;
 
                 JSONObject payload = new JSONObject();
                 try {
@@ -620,18 +716,16 @@ public class SuperAdminProveedoresFragment extends Fragment implements Refreshab
                     payload.put("cobertura_zona", zona);
                     payload.put("telefono", tel);
                     payload.put("email", email);
-                    payload.put("tipos_servicio", servicios.isEmpty()
-                            ? "Grúa, Mecánica ligera, Batería, Neumáticos, Combustible" : servicios);
+                    payload.put("rubro_id", selectedRubro.id);
+                    payload.put("tipos_servicio", servicios);
                     payload.put("estado", estadoVal);
                     payload.put("unidades_disponibles", unidades);
-                    payload.put("calificacion_promedio", califRounded);
                     payload.put("latitud", latRounded);
                     payload.put("longitud", lngRounded);
 
                     if (requireUser) {
                         JSONObject usrObj = new JSONObject();
                         usrObj.put("nombre_completo", uNombre);
-                        usrObj.put("username", uUser);
                         usrObj.put("email", uEmail);
                         usrObj.put("telefono", uTel.isEmpty() ? tel : uTel);
                         if (!uPass.isEmpty()) {
@@ -650,9 +744,9 @@ public class SuperAdminProveedoresFragment extends Fragment implements Refreshab
                         dialog.dismiss();
                         String msg = esEdicion
                                 ? "Prestador \"" + nombre + "\" actualizado."
-                                : "Prestador \"" + nombre + "\" y usuario \"" + uUser + "\" creados.";
+                                : "Prestador \"" + nombre + "\" y usuario \"" + uEmail + "\" creados.";
                         Toast.makeText(requireContext(), msg, Toast.LENGTH_LONG).show();
-                        loadProveedores();
+                        loadAll();
                     }
 
                     @Override
