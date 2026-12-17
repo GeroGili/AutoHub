@@ -13,7 +13,17 @@ const TIPOS_AUXILIO = [
 ];
 
 export default function SosModal({ vehiculos, activeVehiculoId, currentUser, onClose, onSuccess }) {
-  const [selectedVehiculoId, setSelectedVehiculoId] = useState(activeVehiculoId || (vehiculos[0]?.id || ''));
+  const [selectedVehiculoId, setSelectedVehiculoId] = useState(
+    activeVehiculoId ? String(activeVehiculoId) : (vehiculos[0]?.id ? String(vehiculos[0].id) : '')
+  );
+
+  useEffect(() => {
+    if (activeVehiculoId) {
+      setSelectedVehiculoId(String(activeVehiculoId));
+    } else if (!selectedVehiculoId && vehiculos[0]?.id) {
+      setSelectedVehiculoId(String(vehiculos[0].id));
+    }
+  }, [activeVehiculoId, vehiculos]);
   const [tipo, setTipo] = useState('Grúa');
   const [direccion, setDireccion] = useState('');
   const [latitud, setLatitud] = useState(null);

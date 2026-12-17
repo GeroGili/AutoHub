@@ -470,7 +470,7 @@ export default function PropietarioView({
                   </button>
                   <button
                     onClick={() => {
-                      onOpenSos();
+                      onOpenSos(v);
                     }}
                     className="py-1.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1 transition-colors"
                   >

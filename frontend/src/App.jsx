@@ -36,6 +36,7 @@ export default function App() {
   });
 
   const [showSosModal, setShowSosModal] = useState(false);
+  const [sosVehiculoId, setSosVehiculoId] = useState(null);
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [vehiculos, setVehiculos] = useState([]);
@@ -120,6 +121,20 @@ export default function App() {
     }
   };
 
+  const openSosModal = (vehiculoOrId = null) => {
+    let targetId = null;
+    if (vehiculoOrId && typeof vehiculoOrId === 'object' && 'id' in vehiculoOrId) {
+      targetId = vehiculoOrId.id;
+      setVehiculos((prev) =>
+        prev.some((x) => x.id === targetId) ? prev : [...prev, vehiculoOrId]
+      );
+    } else if (typeof vehiculoOrId === 'number' || typeof vehiculoOrId === 'string') {
+      targetId = vehiculoOrId;
+    }
+    setSosVehiculoId(targetId);
+    setShowSosModal(true);
+  };
+
   const handleLoginSuccess = (user) => {
     setCurrentUser(user);
     try {
@@ -167,7 +182,7 @@ export default function App() {
       <Navbar
         currentRole={currentRole}
         onSelectRole={setCurrentRole}
-        onOpenSos={() => setShowSosModal(true)}
+        onOpenSos={() => openSosModal(null)}
         activeSosCount={activeSosCount}
         currentUser={currentUser}
         onOpenLogin={() => setShowLoginModal(true)}
@@ -191,7 +206,7 @@ export default function App() {
                       : 'vehiculos'
                 }
                 sosRefreshKey={sosRefreshKey}
-                onOpenSos={() => setShowSosModal(true)}
+                onOpenSos={openSosModal}
                 onOpenProfile={() => setShowProfileModal(true)}
                 onOpenPlanes={() => setCurrentRole('planes')}
               />
@@ -232,8 +247,12 @@ export default function App() {
       {showSosModal && (
         <SosModal
           vehiculos={vehiculos}
+          activeVehiculoId={sosVehiculoId}
           currentUser={currentUser}
-          onClose={() => setShowSosModal(false)}
+          onClose={() => {
+            setShowSosModal(false);
+            setSosVehiculoId(null);
+          }}
           onSuccess={() => {
             refreshVehiclesAndSos();
             setSosRefreshKey((prev) => prev + 1);
