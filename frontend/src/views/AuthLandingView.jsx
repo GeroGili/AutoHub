@@ -372,9 +372,6 @@ export default function AuthLandingView({ onLoginSuccess }) {
                       required
                     />
                   </div>
-                  <p className="text-[11px] text-slate-500">
-                    Registro de propietarios de vehículos. Talleres, mecánicos y prestadores de auxilio vial son dados de alta por la administración.
-                  </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 mb-1">Email</label>

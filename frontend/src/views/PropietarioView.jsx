@@ -160,7 +160,7 @@ export default function PropietarioView({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
-                Hola, {currentUser?.nombre_completo || 'Juan Carlos Pérez'}
+                Hola, {currentUser?.nombre_completo}
               </h1>
               <span className="text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
                 Cuenta activa
