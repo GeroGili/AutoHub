@@ -8,11 +8,21 @@ import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.credentials.Credential;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.CustomCredential;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.GetCredentialCancellationException;
+import androidx.credentials.exceptions.GetCredentialException;
+import androidx.credentials.exceptions.NoCredentialException;
 
 import com.autohub.mobile.R;
 import com.autohub.mobile.data.ApiClient;
@@ -20,6 +30,8 @@ import com.autohub.mobile.data.SessionManager;
 import com.autohub.mobile.model.User;
 import com.autohub.mobile.ui.common.CambioPasswordDialog;
 import com.autohub.mobile.ui.main.MainActivity;
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.textfield.TextInputEditText;
@@ -99,6 +111,7 @@ public class AuthActivity extends AppCompatActivity {
         TextInputEditText etRegTel = findViewById(R.id.etRegTelefono);
         TextInputEditText etRegPass = findViewById(R.id.etRegPassword);
         Button btnRegister = findViewById(R.id.btnRegisterSubmit);
+        Button btnGoogle = findViewById(R.id.btnGoogleAuth);
 
         api.checkHealthAndDiscover(new ApiClient.Callback<ApiClient.HealthInfo>() {
             @Override public void onSuccess(ApiClient.HealthInfo info) {}
@@ -166,7 +179,95 @@ public class AuthActivity extends AppCompatActivity {
             submitRegister(btnRegister, nombre, baseUser, email, tel, pass, "propietario", false);
         });
 
+        btnGoogle.setOnClickListener(v -> startGoogleSignIn(btnGoogle));
+
         buildQuickUsers();
+    }
+
+    private void startGoogleSignIn(Button btnGoogle) {
+        hideError();
+        String webClientId = getString(R.string.google_web_client_id).trim();
+        if (webClientId.isEmpty()) {
+            showError("Falta configurar el Client ID de Google en la aplicación móvil.");
+            return;
+        }
+
+        btnGoogle.setEnabled(false);
+        btnGoogle.setText("Conectando con Google...");
+
+        CredentialManager credentialManager = CredentialManager.create(this);
+        GetSignInWithGoogleOption googleOption = new GetSignInWithGoogleOption.Builder(webClientId)
+                .build();
+        GetCredentialRequest request = new GetCredentialRequest.Builder()
+                .addCredentialOption(googleOption)
+                .build();
+
+        credentialManager.getCredentialAsync(
+                this,
+                request,
+                null,
+                ContextCompat.getMainExecutor(this),
+                new CredentialManagerCallback<>() {
+                    @Override
+                    public void onResult(@NonNull GetCredentialResponse result) {
+                        Credential credential = result.getCredential();
+                        if (credential instanceof CustomCredential
+                                && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(credential.getType())) {
+                            try {
+                                GoogleIdTokenCredential googleCred =
+                                        GoogleIdTokenCredential.createFrom(credential.getData());
+                                String idToken = googleCred.getIdToken();
+                                if (idToken == null || idToken.trim().isEmpty()) {
+                                    resetGoogleButton(btnGoogle);
+                                    showError("Google no devolvió un token válido.");
+                                    return;
+                                }
+                                api.loginWithGoogle(idToken, new ApiClient.Callback<JSONObject>() {
+                                    @Override
+                                    public void onSuccess(JSONObject data) {
+                                        resetGoogleButton(btnGoogle);
+                                        handleAuthSuccess(data);
+                                    }
+
+                                    @Override
+                                    public void onError(String message) {
+                                        resetGoogleButton(btnGoogle);
+                                        showError(message);
+                                    }
+                                });
+                            } catch (Exception e) {
+                                resetGoogleButton(btnGoogle);
+                                showError("No se pudo leer la credencial de Google.");
+                            }
+                        } else {
+                            resetGoogleButton(btnGoogle);
+                            showError("Tipo de credencial de Google no compatible.");
+                        }
+                    }
+
+                    @Override
+                    public void onError(@NonNull GetCredentialException e) {
+                        resetGoogleButton(btnGoogle);
+                        if (e instanceof GetCredentialCancellationException) {
+                            return;
+                        }
+                        String msg = e.getMessage() != null ? e.getMessage() : "";
+                        if (msg.contains("28444") || msg.toLowerCase().contains("developer console")
+                                || msg.contains("Caller not allowed") || msg.contains("10:")) {
+                            showError("Falta habilitar el cliente OAuth Android (com.autohub.mobile + SHA-1) en Google Cloud Console.");
+                        } else if (e instanceof NoCredentialException) {
+                            showError("No hay cuentas de Google disponibles en este dispositivo o falta Play Services actualizado.");
+                        } else {
+                            showError("No se pudo iniciar sesión con Google" + (msg.isEmpty() ? "." : ": " + msg));
+                        }
+                    }
+                }
+        );
+    }
+
+    private void resetGoogleButton(Button btnGoogle) {
+        btnGoogle.setEnabled(true);
+        btnGoogle.setText("Continuar con Google");
     }
 
     private void submitRegister(Button btnRegister, String nombre, String username, String email, String tel, String pass, String rol, boolean retried) {

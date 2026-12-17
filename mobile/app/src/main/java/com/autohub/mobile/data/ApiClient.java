@@ -87,10 +87,10 @@ public class ApiClient {
         requestObject("POST", "/auth/register", body, cb);
     }
 
-    public void loginWithGoogle(Callback<JSONObject> cb) {
+    public void loginWithGoogle(String credential, Callback<JSONObject> cb) {
         JSONObject body = new JSONObject();
         try {
-            body.put("credential", JSONObject.NULL);
+            body.put("credential", credential != null ? credential : JSONObject.NULL);
         } catch (Exception ignored) {}
         requestObject("POST", "/auth/google", body, cb);
     }
