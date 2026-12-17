@@ -11,7 +11,14 @@ import VehiclesModal from '../components/VehiclesModal';
 import SosTrackingModal from '../components/SosTrackingModal';
 import MapaEstablecimientos from '../components/MapaEstablecimientos';
 
-export default function PropietarioView({ currentUser, sosRefreshKey = 0, onOpenSos, onOpenProfile, onOpenPlanes }) {
+export default function PropietarioView({
+  currentUser,
+  activeSection = 'vehiculos',
+  sosRefreshKey = 0,
+  onOpenSos,
+  onOpenProfile,
+  onOpenPlanes,
+}) {
   const [vehiculos, setVehiculos] = useState([]);
   const [presupuestos, setPresupuestos] = useState([]);
   const [asistencias, setAsistencias] = useState([]);
@@ -144,6 +151,7 @@ export default function PropietarioView({ currentUser, sosRefreshKey = 0, onOpen
     <div className="space-y-8 pb-12">
       
       {/* Cabecera Propietario */}
+      {activeSection === 'vehiculos' && (
       <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-5">
         <div className="flex items-center gap-4">
           <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-xl bg-slate-900 text-white font-bold text-lg flex items-center justify-center flex-shrink-0">
@@ -228,6 +236,7 @@ export default function PropietarioView({ currentUser, sosRefreshKey = 0, onOpen
           </button>
         </div>
       </div>
+      )}
 
       {/* Alerta de Asistencia Activa (Si hay un SOS en curso) */}
       {activeSos && (
@@ -301,6 +310,8 @@ export default function PropietarioView({ currentUser, sosRefreshKey = 0, onOpen
         </div>
       )}
 
+      {activeSection === 'vehiculos' && (
+      <>
       {/* Notificaciones dinámicas de mantenimiento */}
       {errorNotificaciones && (
         <div role="alert" className="bg-red-50 border border-red-200 rounded-xl p-3 text-sm text-red-700">
@@ -471,8 +482,11 @@ export default function PropietarioView({ currentUser, sosRefreshKey = 0, onOpen
           ))}
         </div>
       </div>
+      </>
+      )}
 
       {/* Sección 2: Presupuestos Solicitados */}
+      {activeSection === 'presupuestos' && (
       <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
         <div className="flex items-center justify-between mb-4">
           <div>
@@ -548,9 +562,12 @@ export default function PropietarioView({ currentUser, sosRefreshKey = 0, onOpen
           </div>
         )}
       </div>
+      )}
 
       {/* Mapa de establecimientos aprobados */}
-      <MapaEstablecimientos talleres={talleres} onPedirPresupuesto={() => setShowQuoteModal(true)} />
+      {activeSection === 'mapa' && (
+        <MapaEstablecimientos talleres={talleres} onPedirPresupuesto={() => setShowQuoteModal(true)} />
+      )}
 
       {/* Modals */}
       {selectedHistorialId && (

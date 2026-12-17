@@ -6,7 +6,6 @@ import AdminTallerView from './views/AdminTallerView';
 import MecanicoView from './views/MecanicoView';
 import AsistenciaView from './views/AsistenciaView';
 import SuperAdminView from './views/SuperAdminView';
-import ComparativaView from './views/ComparativaView';
 import PlanesView from './views/PlanesView';
 import SosModal from './components/SosModal';
 import LoginModal from './components/LoginModal';
@@ -178,19 +177,19 @@ export default function App() {
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-6">
         {!currentUser ? (
-          currentRole === 'comparativa' ? (
-            <ComparativaView />
-          ) : (
-            <AuthLandingView
-              onLoginSuccess={handleLoginSuccess}
-              onExploreCompetitors={() => setCurrentRole('comparativa')}
-            />
-          )
+          <AuthLandingView onLoginSuccess={handleLoginSuccess} />
         ) : (
           <>
-            {currentRole === 'propietario' && (
+            {(currentRole === 'propietario' || currentRole.startsWith('propietario_')) && (
               <PropietarioView
                 currentUser={currentUser}
+                activeSection={
+                  currentRole === 'propietario_presupuestos'
+                    ? 'presupuestos'
+                    : currentRole === 'propietario_mapa'
+                      ? 'mapa'
+                      : 'vehiculos'
+                }
                 sosRefreshKey={sosRefreshKey}
                 onOpenSos={() => setShowSosModal(true)}
                 onOpenProfile={() => setShowProfileModal(true)}
@@ -225,9 +224,6 @@ export default function App() {
                 mpReturnNotice={mpReturnNotice}
                 onClearMpNotice={() => setMpReturnNotice(null)}
               />
-            )}
-            {currentRole === 'comparativa' && (
-              <ComparativaView />
             )}
           </>
         )}

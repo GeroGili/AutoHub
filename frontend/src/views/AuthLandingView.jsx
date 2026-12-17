@@ -57,7 +57,7 @@ const QUICK_USERS = [
   }
 ];
 
-export default function AuthLandingView({ onLoginSuccess, onExploreCompetitors }) {
+export default function AuthLandingView({ onLoginSuccess }) {
   const [tab, setTab] = useState('login'); // 'login' | 'register'
   const [email, setEmail] = useState('juan.perez@email.com');
   const [password, setPassword] = useState('autohub123');
@@ -200,17 +200,6 @@ export default function AuthLandingView({ onLoginSuccess, onExploreCompetitors }
                 <strong className="font-semibold text-slate-900">Para empresas de auxilio:</strong> recepción de emergencias geolocalizadas y despacho en tiempo real.
               </span>
             </div>
-          </div>
-
-          <div className="pt-1">
-            <button
-              type="button"
-              onClick={onExploreCompetitors}
-              className="text-xs sm:text-sm font-semibold text-blue-600 hover:text-blue-700 hover:underline inline-flex items-center gap-1.5"
-            >
-              <span>Ver qué diferencia a AutoHub de otras aplicaciones</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
           </div>
         </div>
 
