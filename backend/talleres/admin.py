@@ -1,10 +1,16 @@
 from django.contrib import admin
-from .models import Taller, Presupuesto, OrdenTrabajo, InventarioRepuesto, Calificacion
+from .models import Rubro, Taller, Presupuesto, OrdenTrabajo, InventarioRepuesto
+
+
+@admin.register(Rubro)
+class RubroAdmin(admin.ModelAdmin):
+    list_display = ('id', 'nombre', 'tipo', 'activo')
+    list_filter = ('tipo', 'activo')
 
 
 @admin.register(Taller)
 class TallerAdmin(admin.ModelAdmin):
-    list_display = ('id', 'nombre', 'estado', 'especialidad', 'calificacion_promedio')
+    list_display = ('id', 'nombre', 'estado', 'especialidad')
     list_filter = ('estado',)
     search_fields = ('nombre', 'email', 'direccion')
 
@@ -25,9 +31,3 @@ class OrdenTrabajoAdmin(admin.ModelAdmin):
 @admin.register(InventarioRepuesto)
 class InventarioRepuestoAdmin(admin.ModelAdmin):
     list_display = ('id', 'codigo', 'nombre', 'taller_id', 'stock_actual', 'stock_minimo')
-
-
-@admin.register(Calificacion)
-class CalificacionAdmin(admin.ModelAdmin):
-    list_display = ('id', 'usuario_id', 'tipo_entidad', 'puntuacion', 'moderado', 'reportado')
-    list_filter = ('tipo_entidad', 'moderado', 'reportado')

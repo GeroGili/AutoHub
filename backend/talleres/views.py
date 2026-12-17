@@ -9,7 +9,7 @@ from accounts.views import _is_super_admin
 from accounts.subscriptions import get_default_plan_for_rol, get_user_consumo
 from vehiculos.models import Vehiculo
 from asistencias.models import ProveedorAsistencia, SolicitudAsistencia
-from .models import Rubro, Taller, Presupuesto, OrdenTrabajo, InventarioRepuesto, Calificacion
+from .models import Rubro, Taller, Presupuesto, OrdenTrabajo, InventarioRepuesto
 
 
 DEFAULT_RUBROS_TALLERES = (
@@ -635,12 +635,11 @@ def talleres_list_create(request):
 
     admin_data = data.get('admin_usuario') or {}
     admin_nombre = (admin_data.get('nombre_completo') or '').strip()
-    admin_username = (admin_data.get('username') or '').strip()
     admin_email = (admin_data.get('email') or '').strip()
     admin_password = admin_data.get('password') or ''
     admin_telefono = (admin_data.get('telefono') or telefono).strip()
 
-    if not all([admin_nombre, admin_username, admin_email, admin_password]):
+    if not all([admin_nombre, admin_email, admin_password]):
         return Response(
             {'error': 'Faltan datos obligatorios del usuario administrador del taller.'},
             status=status.HTTP_400_BAD_REQUEST,
@@ -652,12 +651,6 @@ def talleres_list_create(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    if User.objects.filter(username__iexact=admin_username).exists():
-        return Response(
-            {'error': f"El nombre de usuario '{admin_username}' ya está en uso."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
     if User.objects.filter(email__iexact=admin_email).exists():
         return Response(
             {'error': f"Ya existe una cuenta registrada con el email '{admin_email}'."},
@@ -665,24 +658,11 @@ def talleres_list_create(request):
         )
 
     try:
-        calif = float(data.get('calificacion_promedio') if data.get('calificacion_promedio') is not None else 4.8)
-        total_calif = int(data.get('total_calificaciones') if data.get('total_calificaciones') is not None else 0)
         lat = float(data.get('latitud') if data.get('latitud') is not None else -34.6037)
         lng = float(data.get('longitud') if data.get('longitud') is not None else -58.3816)
     except (TypeError, ValueError):
         return Response(
-            {'error': 'Coordenadas o calificación inválidas.'},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    if not (1.0 <= calif <= 5.0):
-        return Response(
-            {'error': 'La calificación promedio debe estar entre 1.0 y 5.0.'},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-    if total_calif < 0:
-        return Response(
-            {'error': 'El total de reseñas no puede ser negativo.'},
+            {'error': 'Coordenadas inválidas.'},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -698,14 +678,11 @@ def talleres_list_create(request):
                 especialidad=especialidad,
                 estado=estado,
                 horario_atencion=horario,
-                calificacion_promedio=round(calif, 1),
-                total_calificaciones=total_calif,
                 latitud=lat,
                 longitud=lng,
             )
 
             nuevo_admin = User(
-                username=admin_username,
                 nombre_completo=admin_nombre,
                 email=admin_email,
                 telefono=admin_telefono,
@@ -721,7 +698,7 @@ def talleres_list_create(request):
         return Response(
             {
                 'success': True,
-                'message': f"Taller '{nuevo_taller.nombre}' y administrador '{nuevo_admin.username}' creados exitosamente.",
+                'message': f"Taller '{nuevo_taller.nombre}' y administrador '{nuevo_admin.email}' creados exitosamente.",
                 'taller': nuevo_taller.to_dict(),
             },
             status=status.HTTP_201_CREATED,
@@ -795,47 +772,19 @@ def taller_update(request, t_id):
             t.longitud = float(data['longitud'])
         except (TypeError, ValueError):
             return Response({'error': 'Longitud inválida.'}, status=status.HTTP_400_BAD_REQUEST)
-    if 'calificacion_promedio' in data and data['calificacion_promedio'] is not None:
-        try:
-            calif = float(data['calificacion_promedio'])
-        except (TypeError, ValueError):
-            return Response({'error': 'Calificación inválida.'}, status=status.HTTP_400_BAD_REQUEST)
-        if not (1.0 <= calif <= 5.0):
-            return Response(
-                {'error': 'La calificación promedio debe estar entre 1.0 y 5.0.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        t.calificacion_promedio = round(calif, 1)
-    if 'total_calificaciones' in data and data['total_calificaciones'] is not None:
-        try:
-            total_c = int(data['total_calificaciones'])
-        except (TypeError, ValueError):
-            return Response({'error': 'Total de reseñas inválido.'}, status=status.HTTP_400_BAD_REQUEST)
-        if total_c < 0:
-            return Response(
-                {'error': 'El total de reseñas no puede ser negativo.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
-        t.total_calificaciones = total_c
 
     admin_data = data.get('admin_usuario')
     if isinstance(admin_data, dict):
         admin_actual = User.objects.filter(taller_id=t.id, rol='admin_taller').first()
         admin_nombre = (admin_data.get('nombre_completo') or '').strip()
-        admin_username = (admin_data.get('username') or '').strip()
         admin_email = (admin_data.get('email') or '').strip()
         admin_password = admin_data.get('password') or ''
         admin_telefono = (admin_data.get('telefono') or t.telefono).strip()
 
         if admin_actual:
-            if not all([admin_nombre, admin_username, admin_email]):
+            if not all([admin_nombre, admin_email]):
                 return Response(
-                    {'error': 'Nombre, usuario y email del administrador son obligatorios.'},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            if User.objects.filter(username__iexact=admin_username).exclude(id=admin_actual.id).exists():
-                return Response(
-                    {'error': f"El nombre de usuario '{admin_username}' ya está en uso."},
+                    {'error': 'Nombre y email del administrador son obligatorios.'},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             if User.objects.filter(email__iexact=admin_email).exclude(id=admin_actual.id).exists():
@@ -850,14 +799,13 @@ def taller_update(request, t_id):
                 )
 
             admin_actual.nombre_completo = admin_nombre
-            admin_actual.username = admin_username
             admin_actual.email = admin_email
             admin_actual.telefono = admin_telefono
             if admin_password:
                 admin_actual.set_password(admin_password)
             admin_actual.save()
-        elif any([admin_nombre, admin_username, admin_email, admin_password]):
-            if not all([admin_nombre, admin_username, admin_email, admin_password]):
+        elif any([admin_nombre, admin_email, admin_password]):
+            if not all([admin_nombre, admin_email, admin_password]):
                 return Response(
                     {'error': 'Completá todos los datos del administrador para vincularlo.'},
                     status=status.HTTP_400_BAD_REQUEST,
@@ -867,18 +815,12 @@ def taller_update(request, t_id):
                     {'error': 'La contraseña del administrador debe tener al menos 6 caracteres.'},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-            if User.objects.filter(username__iexact=admin_username).exists():
-                return Response(
-                    {'error': f"El nombre de usuario '{admin_username}' ya está en uso."},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
             if User.objects.filter(email__iexact=admin_email).exists():
                 return Response(
                     {'error': f"Ya existe una cuenta registrada con el email '{admin_email}'."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             nuevo_admin = User(
-                username=admin_username,
                 nombre_completo=admin_nombre,
                 email=admin_email,
                 telefono=admin_telefono,
@@ -900,49 +842,6 @@ def taller_update(request, t_id):
         },
         status=status.HTTP_200_OK,
     )
-
-
-# ---------------- CALIFICACIONES ----------------
-@api_view(['GET', 'POST'])
-def calificaciones_list_create(request):
-    if request.method == 'GET':
-        taller_id = request.query_params.get('taller_id')
-        tipo = request.query_params.get('tipo')
-        qs = Calificacion.objects.select_related('usuario', 'taller', 'proveedor').all()
-        if taller_id:
-            qs = qs.filter(taller_id=taller_id)
-        if tipo:
-            qs = qs.filter(tipo_entidad=tipo)
-        return Response([c.to_dict() for c in qs.order_by('-id')], status=status.HTTP_200_OK)
-
-    data = request.data or {}
-    c = Calificacion.objects.create(
-        usuario_id=data.get('usuario_id') or 1,
-        taller_id=data.get('taller_id'),
-        proveedor_id=data.get('proveedor_id'),
-        tipo_entidad=data.get('tipo_entidad') or 'taller',
-        puntuacion=int(data.get('puntuacion') or 5),
-        comentario=data.get('comentario') or '',
-        fecha=datetime.utcnow(),
-        moderado=True,
-        reportado=False,
-    )
-    return Response(c.to_dict(), status=status.HTTP_201_CREATED)
-
-
-@api_view(['PUT'])
-def calificacion_moderar(request, c_id):
-    c = Calificacion.objects.select_related('usuario', 'taller', 'proveedor').filter(id=c_id).first()
-    if not c:
-        return Response({'error': 'Calificación no encontrada'}, status=status.HTTP_404_NOT_FOUND)
-
-    data = request.data or {}
-    if 'moderado' in data:
-        c.moderado = bool(data['moderado'])
-    if 'reportado' in data:
-        c.reportado = bool(data['reportado'])
-    c.save()
-    return Response(c.to_dict(), status=status.HTTP_200_OK)
 
 
 # ---------------- DASHBOARD STATS ----------------

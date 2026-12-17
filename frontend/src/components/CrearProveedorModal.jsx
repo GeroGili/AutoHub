@@ -40,7 +40,6 @@ export default function CrearProveedorModal({ currentUser, proveedorEditar = nul
 
   // Campos del usuario proveedor (public.users con rol provedor_asistencia)
   const [usrNombre, setUsrNombre] = useState(usuarioPrevio?.nombre_completo || '');
-  const [usrUsername, setUsrUsername] = useState(usuarioPrevio?.username || '');
   const [usrEmail, setUsrEmail] = useState(usuarioPrevio?.email || '');
   const [usrTelefono, setUsrTelefono] = useState(usuarioPrevio?.telefono || '');
   const [usrPassword, setUsrPassword] = useState(esEdicion ? '' : 'autohub123');
@@ -126,7 +125,6 @@ export default function CrearProveedorModal({ currentUser, proveedorEditar = nul
         longitud: parseFloat(longitud),
         admin_usuario: {
           nombre_completo: usrNombre,
-          username: usrUsername,
           email: usrEmail,
           telefono: usrTelefono || telefono,
           ...(usrPassword ? { password: usrPassword } : {}),
@@ -388,33 +386,18 @@ export default function CrearProveedorModal({ currentUser, proveedorEditar = nul
               </h3>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                  Nombre y Apellido del Responsable *
-                </label>
-                <input
-                  type="text"
-                  placeholder="Ej: Roberto Díaz"
-                  value={usrNombre}
-                  onChange={(e) => setUsrNombre(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm"
-                  required
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                  Usuario de Login *
-                </label>
-                <input
-                  type="text"
-                  placeholder="Ej: auxilio_express"
-                  value={usrUsername}
-                  onChange={(e) => setUsrUsername(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm font-mono"
-                  required
-                />
-              </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                Nombre y Apellido del Responsable *
+              </label>
+              <input
+                type="text"
+                placeholder="Ej: Roberto Díaz"
+                value={usrNombre}
+                onChange={(e) => setUsrNombre(e.target.value)}
+                className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-sm"
+                required
+              />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">

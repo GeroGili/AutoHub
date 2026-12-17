@@ -13,7 +13,6 @@ const QUICK_USERS = [
   {
     roleId: 'propietario',
     label: 'Propietario',
-    username: 'juan_perez',
     email: 'juan.perez@email.com',
     name: 'Juan Carlos Pérez',
     desc: 'Vehículos, historial y solicitud SOS',
@@ -22,7 +21,6 @@ const QUICK_USERS = [
   {
     roleId: 'admin_taller',
     label: 'Admin de taller',
-    username: 'admin_martin',
     email: 'martin@tallersanmartin.com.ar',
     name: 'Martín Rodríguez',
     desc: 'Órdenes, presupuestos e inventario',
@@ -31,7 +29,6 @@ const QUICK_USERS = [
   {
     roleId: 'mecanico',
     label: 'Mecánico',
-    username: 'mecanico_lucas',
     email: 'lucas.mecanica@tallersanmartin.com.ar',
     name: 'Lucas Gómez',
     desc: 'Diagnósticos en rampa y repuestos',
@@ -40,7 +37,6 @@ const QUICK_USERS = [
   {
     roleId: 'asistencia',
     label: 'Auxilio vial',
-    username: 'auxilio_remolque',
     email: 'operaciones@gruasrapidas24.com',
     name: 'Carlos Méndez',
     desc: 'Despacho de grúas y asistencia 24 hs',
@@ -49,7 +45,6 @@ const QUICK_USERS = [
   {
     roleId: 'super_admin',
     label: 'Administración',
-    username: 'super_admin',
     email: 'admin@autohub.com.ar',
     name: 'Lic. Fernando Torres',
     desc: 'Habilitación de talleres y prestadores',
@@ -69,7 +64,6 @@ export default function AuthLandingView({ onLoginSuccess }) {
 
   // Register fields
   const [regNombre, setRegNombre] = useState('');
-  const [regUsername, setRegUsername] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regTelefono, setRegTelefono] = useState('');
@@ -134,7 +128,6 @@ export default function AuthLandingView({ onLoginSuccess }) {
       setLoading(true);
       const res = await api.register({
         nombre_completo: regNombre,
-        username: regUsername,
         email: regEmail,
         password: regPassword,
         rol: 'propietario',
@@ -361,17 +354,6 @@ export default function AuthLandingView({ onLoginSuccess }) {
                       required
                     />
                   </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">Usuario</label>
-                    <input
-                      type="text"
-                      placeholder="mbianchi"
-                      value={regUsername}
-                      onChange={(e) => setRegUsername(e.target.value)}
-                      className="w-full px-3.5 py-2 bg-white border border-slate-300 rounded-xl text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 focus:outline-none"
-                      required
-                    />
-                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 mb-1">Email</label>
@@ -483,8 +465,8 @@ export default function AuthLandingView({ onLoginSuccess }) {
                     {preset.desc}
                   </p>
                 </div>
-                <div className="mt-2.5 pt-2 border-t border-slate-200/70 text-[11px] text-slate-500">
-                  @{preset.username}
+                <div className="mt-2.5 pt-2 border-t border-slate-200/70 text-[11px] text-slate-500 truncate" title={preset.email}>
+                  {preset.email}
                 </div>
               </button>
             );

@@ -13,7 +13,6 @@ const QUICK_USERS = [
   {
     roleId: 'propietario',
     label: 'Propietario',
-    username: 'juan_perez',
     email: 'juan.perez@email.com',
     name: 'Juan Carlos Pérez',
     desc: '3 autos registrados, alertas de service',
@@ -23,7 +22,6 @@ const QUICK_USERS = [
   {
     roleId: 'admin_taller',
     label: 'Admin Taller',
-    username: 'admin_martin',
     email: 'martin@tallersanmartin.com.ar',
     name: 'Martín Rodríguez',
     desc: 'Taller San Martín, gestión de OTs',
@@ -33,7 +31,6 @@ const QUICK_USERS = [
   {
     roleId: 'mecanico',
     label: 'Mecánico',
-    username: 'mecanico_lucas',
     email: 'lucas.mecanica@tallersanmartin.com.ar',
     name: 'Lucas Gómez',
     desc: 'Diagnóstico en rampa y stock',
@@ -43,7 +40,6 @@ const QUICK_USERS = [
   {
     roleId: 'asistencia',
     label: 'Proveedor Asistencia',
-    username: 'auxilio_remolque',
     email: 'operaciones@gruasrapidas24.com',
     name: 'Carlos Méndez',
     desc: 'Grúas 24hs, despacho SOS',
@@ -53,7 +49,6 @@ const QUICK_USERS = [
   {
     roleId: 'super_admin',
     label: 'Super Admin',
-    username: 'super_admin',
     email: 'admin@autohub.com.ar',
     name: 'Lic. Fernando Torres',
     desc: 'Habilitación de talleres y métricas',
@@ -74,7 +69,6 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
 
   // Register fields
   const [regNombre, setRegNombre] = useState('');
-  const [regUsername, setRegUsername] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regTelefono, setRegTelefono] = useState('');
@@ -144,7 +138,6 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
       setLoading(true);
       const res = await api.register({
         nombre_completo: regNombre,
-        username: regUsername,
         email: regEmail,
         password: regPassword,
         rol: 'propietario',
@@ -353,18 +346,6 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
                   placeholder="Ej: Marcos Bianchi"
                   value={regNombre}
                   onChange={(e) => setRegNombre(e.target.value)}
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium"
-                  required
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">Nombre de Usuario</label>
-                <input
-                  type="text"
-                  placeholder="Ej: mbianchi"
-                  value={regUsername}
-                  onChange={(e) => setRegUsername(e.target.value)}
                   className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium"
                   required
                 />

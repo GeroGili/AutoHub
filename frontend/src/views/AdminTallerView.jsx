@@ -27,7 +27,6 @@ export default function AdminTallerView({ currentUser }) {
 
   // Form New Mecanico
   const [mecNombre, setMecNombre] = useState('');
-  const [mecUsername, setMecUsername] = useState('');
   const [mecEmail, setMecEmail] = useState('');
   const [mecTelefono, setMecTelefono] = useState('');
   const [mecPassword, setMecPassword] = useState('autohub123');
@@ -271,7 +270,6 @@ export default function AdminTallerView({ currentUser }) {
       const res = await api.addMecanico({
         admin_user_id: currentUser?.id || 2,
         nombre_completo: mecNombre,
-        username: mecUsername,
         email: mecEmail,
         telefono: mecTelefono,
         password: mecPassword
@@ -282,11 +280,10 @@ export default function AdminTallerView({ currentUser }) {
       }
       setShowNewMecanicoModal(false);
       setMecNombre('');
-      setMecUsername('');
       setMecEmail('');
       setMecTelefono('');
       setMecPassword('autohub123');
-      setMecExito(`Mecánico "${res.nombre_completo}" (@${res.username}) dado de alta y vinculado a ${nombreTaller} (ID #${tallerId}).`);
+      setMecExito(`Mecánico "${res.nombre_completo}" (${res.email}) dado de alta y vinculado a ${nombreTaller} (ID #${tallerId}).`);
       loadData();
     } catch (err) {
       console.error(err);
@@ -794,7 +791,6 @@ export default function AdminTallerView({ currentUser }) {
                   <tr>
                     <th className="p-3.5">ID</th>
                     <th className="p-3.5">Nombre Completo</th>
-                    <th className="p-3.5">Usuario</th>
                     <th className="p-3.5">Email de Acceso</th>
                     <th className="p-3.5">Teléfono</th>
                     <th className="p-3.5">Taller Asignado</th>
@@ -806,7 +802,6 @@ export default function AdminTallerView({ currentUser }) {
                     <tr key={m.id} className="hover:bg-slate-50/70">
                       <td className="p-3.5 font-mono font-bold text-slate-500">#{m.id}</td>
                       <td className="p-3.5 font-bold text-slate-900">{m.nombre_completo}</td>
-                      <td className="p-3.5 font-mono text-blue-700 font-semibold">@{m.username}</td>
                       <td className="p-3.5 text-slate-600">{m.email}</td>
                       <td className="p-3.5 text-slate-600">{m.telefono || 'Sin informar'}</td>
                       <td className="p-3.5">
@@ -1087,35 +1082,20 @@ export default function AdminTallerView({ currentUser }) {
                 />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Usuario (Username) *
-                  </label>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  Teléfono *
+                </label>
+                <div className="relative">
+                  <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
                   <input
                     type="text"
-                    placeholder="Ej: mecanico_lucas"
-                    value={mecUsername}
-                    onChange={(e) => setMecUsername(e.target.value)}
-                    className="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-mono font-semibold focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                    placeholder="+54 11 6789-0123"
+                    value={mecTelefono}
+                    onChange={(e) => setMecTelefono(e.target.value)}
+                    className="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
                     required
                   />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
-                    Teléfono *
-                  </label>
-                  <div className="relative">
-                    <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
-                    <input
-                      type="text"
-                      placeholder="+54 11 6789-0123"
-                      value={mecTelefono}
-                      onChange={(e) => setMecTelefono(e.target.value)}
-                      className="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                      required
-                    />
-                  </div>
                 </div>
               </div>
 

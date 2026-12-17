@@ -27,7 +27,6 @@ class ProveedorAsistencia(models.Model):
     estado = models.CharField(max_length=50, default='disponible')  # disponible, ocupado, fuera_servicio
     latitud = models.FloatField(default=-34.6080)
     longitud = models.FloatField(default=-58.3750)
-    calificacion_promedio = models.FloatField(default=4.9)
     unidades_disponibles = models.IntegerField(default=4)
 
     class Meta:
@@ -44,7 +43,6 @@ class ProveedorAsistencia(models.Model):
             if admin:
                 admin_usuario = {
                     'id': admin.id,
-                    'username': admin.username,
                     'nombre_completo': admin.nombre_completo,
                     'email': admin.email,
                     'telefono': admin.telefono,
@@ -71,7 +69,6 @@ class ProveedorAsistencia(models.Model):
             'estado': self.estado,
             'latitud': self.latitud,
             'longitud': self.longitud,
-            'calificacion_promedio': round(self.calificacion_promedio, 1) if self.calificacion_promedio is not None else 4.9,
             'unidades_disponibles': self.unidades_disponibles,
             'admin_usuario': admin_usuario,
         }

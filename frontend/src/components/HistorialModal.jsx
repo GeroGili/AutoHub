@@ -277,11 +277,6 @@ export default function HistorialModal({ vehiculoId, onClose }) {
                   <div className="text-base font-black text-slate-900">
                     {detalleSeleccionado.detalles.mecanico_nombre}
                   </div>
-                  {detalleSeleccionado.detalles.mecanico_username && (
-                    <div className="text-xs font-mono text-indigo-700 font-semibold">
-                      Usuario: @{detalleSeleccionado.detalles.mecanico_username}
-                    </div>
-                  )}
                   {detalleSeleccionado.detalles.mecanico_email && (
                     <div className="text-xs text-slate-600 flex items-center gap-1.5">
                       <Mail className="w-3.5 h-3.5 text-slate-400" />

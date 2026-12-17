@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, User, Mail, Phone, AtSign, Pencil, CheckCircle2, KeyRound, Calendar, ShieldCheck, Crown } from 'lucide-react';
+import { X, User, Mail, Phone, Pencil, CheckCircle2, KeyRound, Calendar, ShieldCheck, Crown } from 'lucide-react';
 import { api } from '../api';
 import CambioPasswordModal from './CambioPasswordModal';
 
@@ -23,7 +23,6 @@ export default function PerfilModal({ currentUser, onClose, onProfileUpdated }) 
   const [perfil, setPerfil] = useState(currentUser);
   const [editMode, setEditMode] = useState(false);
   const [nombreCompleto, setNombreCompleto] = useState(currentUser?.nombre_completo || '');
-  const [username, setUsername] = useState(currentUser?.username || '');
   const [email, setEmail] = useState(currentUser?.email || '');
   const [telefono, setTelefono] = useState(currentUser?.telefono || '');
   const [loading, setLoading] = useState(false);
@@ -44,7 +43,6 @@ export default function PerfilModal({ currentUser, onClose, onProfileUpdated }) 
         if (active && fresh && !fresh.error && fresh.id) {
           setPerfil(fresh);
           setNombreCompleto(fresh.nombre_completo || '');
-          setUsername(fresh.username || '');
           setEmail(fresh.email || '');
           setTelefono(fresh.telefono || '');
         }
@@ -61,7 +59,6 @@ export default function PerfilModal({ currentUser, onClose, onProfileUpdated }) 
 
   const handleStartEdit = () => {
     setNombreCompleto(perfil?.nombre_completo || '');
-    setUsername(perfil?.username || '');
     setEmail(perfil?.email || '');
     setTelefono(perfil?.telefono || '');
     setError('');
@@ -84,7 +81,6 @@ export default function PerfilModal({ currentUser, onClose, onProfileUpdated }) 
       setLoading(true);
       const res = await api.updateUser(perfil.id, {
         nombre_completo: nombreCompleto,
-        username,
         email,
         telefono,
       });
@@ -95,7 +91,6 @@ export default function PerfilModal({ currentUser, onClose, onProfileUpdated }) 
       const updated = res.user || {
         ...perfil,
         nombre_completo: nombreCompleto,
-        username,
         email,
         telefono: telefono.trim() || null,
       };
@@ -188,15 +183,6 @@ export default function PerfilModal({ currentUser, onClose, onProfileUpdated }) 
                     </span>
                     <span className="text-sm font-semibold text-slate-900 text-right">
                       {perfil.nombre_completo}
-                    </span>
-                  </div>
-                  <div className="px-4 py-3 flex items-center justify-between gap-4">
-                    <span className="text-xs font-medium text-slate-500 flex items-center gap-2">
-                      <AtSign className="w-4 h-4 text-slate-400" />
-                      Usuario
-                    </span>
-                    <span className="text-sm font-medium text-slate-800 text-right">
-                      @{perfil.username}
                     </span>
                   </div>
                   <div className="px-4 py-3 flex items-center justify-between gap-4">
@@ -320,31 +306,17 @@ export default function PerfilModal({ currentUser, onClose, onProfileUpdated }) 
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Usuario
-                    </label>
-                    <input
-                      type="text"
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1">
-                      Teléfono
-                    </label>
-                    <input
-                      type="text"
-                      value={telefono}
-                      onChange={(e) => setTelefono(e.target.value)}
-                      placeholder="Ej: +54 11 5555-1234"
-                      className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 tabular-nums focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
-                    />
-                  </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Teléfono
+                  </label>
+                  <input
+                    type="text"
+                    value={telefono}
+                    onChange={(e) => setTelefono(e.target.value)}
+                    placeholder="Ej: +54 11 5555-1234"
+                    className="w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-sm text-slate-900 tabular-nums focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
+                  />
                 </div>
 
                 <div>

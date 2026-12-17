@@ -51,8 +51,6 @@ class Taller(models.Model):
     )
     especialidad = models.CharField(max_length=150, default='Mecánica Integral')
     estado = models.CharField(max_length=50, default='aprobado')  # pendiente, aprobado, suspendido
-    calificacion_promedio = models.FloatField(default=4.8)
-    total_calificaciones = models.IntegerField(default=0)
     horario_atencion = models.CharField(max_length=100, default='Lun a Vie 08:00 - 18:00')
     latitud = models.FloatField(default=-34.6037)
     longitud = models.FloatField(default=-58.3816)
@@ -71,7 +69,6 @@ class Taller(models.Model):
             if admin:
                 admin_usuario = {
                     'id': admin.id,
-                    'username': admin.username,
                     'nombre_completo': admin.nombre_completo,
                     'email': admin.email,
                     'telefono': admin.telefono,
@@ -97,8 +94,6 @@ class Taller(models.Model):
             'rubro_nombre': rubro_nombre,
             'especialidad': self.especialidad,
             'estado': self.estado,
-            'calificacion_promedio': round(self.calificacion_promedio, 1) if self.calificacion_promedio is not None else 4.8,
-            'total_calificaciones': self.total_calificaciones if self.total_calificaciones is not None else 0,
             'horario_atencion': self.horario_atencion,
             'latitud': self.latitud,
             'longitud': self.longitud,
@@ -260,61 +255,4 @@ class InventarioRepuesto(models.Model):
             'precio_unitario': self.precio_unitario,
             'ubicacion': self.ubicacion,
             'alerta_reposicion': stock_act <= stock_min,
-        }
-
-
-class Calificacion(models.Model):
-    usuario = models.ForeignKey(
-        'accounts.User',
-        db_column='usuario_id',
-        on_delete=models.CASCADE,
-        related_name='calificaciones_dadas',
-    )
-    taller = models.ForeignKey(
-        Taller,
-        db_column='taller_id',
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name='calificaciones',
-    )
-    proveedor = models.ForeignKey(
-        'asistencias.ProveedorAsistencia',
-        db_column='proveedor_id',
-        null=True,
-        blank=True,
-        on_delete=models.SET_NULL,
-        related_name='calificaciones',
-    )
-    tipo_entidad = models.CharField(max_length=50)  # taller o proveedor_asistencia
-    puntuacion = models.IntegerField()
-    comentario = models.TextField(null=True, blank=True)
-    fecha = models.DateTimeField(default=datetime.utcnow)
-    moderado = models.BooleanField(default=False)
-    reportado = models.BooleanField(default=False)
-
-    class Meta:
-        db_table = 'calificaciones'
-        managed = False
-
-    def to_dict(self):
-        destino_nombre = 'General'
-        if self.taller_id and self.taller:
-            destino_nombre = self.taller.nombre
-        elif self.proveedor_id and self.proveedor:
-            destino_nombre = self.proveedor.nombre
-
-        return {
-            'id': self.id,
-            'usuario_id': self.usuario_id,
-            'usuario_nombre': self.usuario.nombre_completo if self.usuario_id else 'Anónimo',
-            'taller_id': self.taller_id,
-            'proveedor_id': self.proveedor_id,
-            'destino_nombre': destino_nombre,
-            'tipo_entidad': self.tipo_entidad,
-            'puntuacion': self.puntuacion,
-            'comentario': self.comentario,
-            'fecha': _fmt_dt(self.fecha),
-            'moderado': self.moderado,
-            'reportado': self.reportado,
         }

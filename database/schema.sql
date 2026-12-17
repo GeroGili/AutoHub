@@ -25,8 +25,6 @@ CREATE TABLE IF NOT EXISTS talleres (
     rubro_id INTEGER REFERENCES rubros(id) ON DELETE SET NULL,
     especialidad VARCHAR(150) DEFAULT 'Mecánica Integral',
     estado VARCHAR(50) DEFAULT 'aprobado', -- 'aprobado', 'pendiente', 'suspendido'
-    calificacion_promedio NUMERIC(3, 1) DEFAULT 4.8,
-    total_calificaciones INTEGER DEFAULT 0,
     horario_atencion VARCHAR(100) DEFAULT 'Lun a Vie 08:00 - 18:00',
     latitud NUMERIC(10, 6) DEFAULT -34.6037,
     longitud NUMERIC(10, 6) DEFAULT -58.3816
@@ -44,7 +42,6 @@ CREATE TABLE IF NOT EXISTS proveedores_asistencia (
     estado VARCHAR(50) DEFAULT 'disponible', -- 'disponible', 'ocupado', 'inactivo'
     latitud NUMERIC(10, 6) DEFAULT -34.6080,
     longitud NUMERIC(10, 6) DEFAULT -58.3750,
-    calificacion_promedio NUMERIC(3, 1) DEFAULT 4.9,
     unidades_disponibles INTEGER DEFAULT 4
 );
 
@@ -70,7 +67,6 @@ CREATE TABLE IF NOT EXISTS suscripciones (
 -- 3. TABLA: Usuarios y Roles del Sistema
 CREATE TABLE IF NOT EXISTS users (
     id SERIAL PRIMARY KEY,
-    username VARCHAR(80) UNIQUE NOT NULL,
     password_hash VARCHAR(255) NOT NULL,
     nombre_completo VARCHAR(120) NOT NULL,
     email VARCHAR(120) UNIQUE NOT NULL,
@@ -181,21 +177,7 @@ CREATE TABLE IF NOT EXISTS solicitudes_asistencia (
     fecha_en_camino TIMESTAMP -- Momento en que el móvil salió hacia el incidente
 );
 
--- 10. TABLA: Calificaciones y Reseñas
-CREATE TABLE IF NOT EXISTS calificaciones (
-    id SERIAL PRIMARY KEY,
-    usuario_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    taller_id INTEGER REFERENCES talleres(id) ON DELETE SET NULL,
-    proveedor_id INTEGER REFERENCES proveedores_asistencia(id) ON DELETE SET NULL,
-    tipo_entidad VARCHAR(50) NOT NULL, -- 'taller', 'asistencia'
-    puntuacion INTEGER NOT NULL CHECK (puntuacion >= 1 AND puntuacion <= 5),
-    comentario TEXT,
-    fecha TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    moderado BOOLEAN DEFAULT TRUE,
-    reportado BOOLEAN DEFAULT FALSE
-);
-
--- 12. TABLA: Pagos y Auditoría de Suscripciones (Mercado Pago Orders API)
+-- 11. TABLA: Pagos y Auditoría de Suscripciones (Mercado Pago Orders API)
 CREATE TABLE IF NOT EXISTS pagos_suscripcion (
     id SERIAL PRIMARY KEY,
     usuario_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

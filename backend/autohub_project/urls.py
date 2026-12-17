@@ -84,7 +84,7 @@ urlpatterns = [
     re_path(r'^api/notificaciones-mantenimiento/?$', vehiculos_views.notificaciones_mantenimiento),
     re_path(r'^api/notificaciones-mantenimiento/realizado/?$', vehiculos_views.notificaciones_mantenimiento_realizado),
 
-    # Talleres, Presupuestos, Órdenes, Inventario, Calificaciones & Dashboard (talleres)
+    # Talleres, Presupuestos, Órdenes, Inventario & Dashboard (talleres)
     re_path(r'^api/presupuestos/?$', talleres_views.presupuestos_list_create),
     re_path(r'^api/presupuestos/(?P<p_id>\d+)/?$', talleres_views.presupuesto_update),
     re_path(r'^api/ordenes/?$', talleres_views.ordenes_list_create),
@@ -95,8 +95,6 @@ urlpatterns = [
     re_path(r'^api/talleres/(?P<t_id>\d+)/?$', talleres_views.taller_update),
     re_path(r'^api/rubros/?$', talleres_views.rubros_list_create),
     re_path(r'^api/rubros/(?P<r_id>\d+)/?$', talleres_views.rubro_detail),
-    re_path(r'^api/calificaciones/?$', talleres_views.calificaciones_list_create),
-    re_path(r'^api/calificaciones/(?P<c_id>\d+)/moderar/?$', talleres_views.calificacion_moderar),
     re_path(r'^api/dashboard/stats/?$', talleres_views.dashboard_stats),
 
     # Asistencias SOS & Proveedores (asistencias)

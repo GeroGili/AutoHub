@@ -54,7 +54,6 @@ class Suscripcion(models.Model):
 
 
 class User(models.Model):
-    username = models.CharField(max_length=80, unique=True)
     password_hash = models.CharField(max_length=255)
     nombre_completo = models.CharField(max_length=120)
     email = models.CharField(max_length=120, unique=True)
@@ -92,7 +91,7 @@ class User(models.Model):
         managed = False
 
     def __str__(self):
-        return f"{self.username} ({self.rol})"
+        return f"{self.email} ({self.rol})"
 
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
@@ -111,7 +110,6 @@ class User(models.Model):
 
         return {
             'id': self.id,
-            'username': self.username,
             'nombre_completo': self.nombre_completo,
             'email': self.email,
             'telefono': self.telefono,

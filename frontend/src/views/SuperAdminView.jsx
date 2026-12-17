@@ -303,7 +303,7 @@ export default function SuperAdminView({ currentUser, activeSection = 'estadisti
                       <div>
                         <div className="font-bold text-indigo-900">{t.admin_usuario.nombre_completo}</div>
                         <div className="text-[10px] text-slate-500 font-mono">
-                          @{t.admin_usuario.username} • {t.admin_usuario.email}
+                          {t.admin_usuario.email}
                         </div>
                       </div>
                     ) : (
@@ -458,7 +458,7 @@ export default function SuperAdminView({ currentUser, activeSection = 'estadisti
                       <div>
                         <div className="font-bold text-indigo-900">{p.admin_usuario.nombre_completo}</div>
                         <div className="text-[10px] text-slate-500 font-mono">
-                          @{p.admin_usuario.username} • {p.admin_usuario.email}
+                          {p.admin_usuario.email}
                         </div>
                       </div>
                     ) : (
@@ -671,7 +671,7 @@ export default function SuperAdminView({ currentUser, activeSection = 'estadisti
                       <td className="p-3">
                         <div className="font-bold text-slate-900">{u.nombre_completo}</div>
                         <div className="text-[11px] text-slate-500">
-                          @{u.username} • <span className="font-medium text-slate-700">{ROL_LABEL[u.rol] || u.rol}</span>
+                          {u.email} • <span className="font-medium text-slate-700">{ROL_LABEL[u.rol] || u.rol}</span>
                         </div>
                       </td>
                       <td className="p-3">

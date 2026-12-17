@@ -175,12 +175,11 @@ def proveedores_list(request):
 
     admin_data = data.get('admin_usuario') or {}
     usr_nombre = (admin_data.get('nombre_completo') or data.get('admin_nombre') or '').strip()
-    usr_username = (admin_data.get('username') or data.get('admin_username') or '').strip()
     usr_email = (admin_data.get('email') or data.get('admin_email') or '').strip()
     usr_password = admin_data.get('password') or data.get('admin_password') or ''
     usr_telefono = (admin_data.get('telefono') or data.get('admin_telefono') or telefono).strip()
 
-    if not all([usr_nombre, usr_username, usr_email, usr_password]):
+    if not all([usr_nombre, usr_email, usr_password]):
         return Response(
             {'error': 'Faltan datos obligatorios del usuario de acceso para el prestador de auxilio.'},
             status=status.HTTP_400_BAD_REQUEST,
@@ -192,12 +191,6 @@ def proveedores_list(request):
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    if User.objects.filter(username__iexact=usr_username).exists():
-        return Response(
-            {'error': f"El nombre de usuario '{usr_username}' ya está en uso."},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
     if User.objects.filter(email__iexact=usr_email).exists():
         return Response(
             {'error': f"Ya existe una cuenta registrada con el email '{usr_email}'."},
@@ -206,18 +199,17 @@ def proveedores_list(request):
 
     try:
         unidades = int(data.get('unidades_disponibles') if data.get('unidades_disponibles') is not None else 4)
-        calif = float(data.get('calificacion_promedio') if data.get('calificacion_promedio') is not None else 4.9)
         lat = float(data.get('latitud') if data.get('latitud') is not None else -34.6080)
         lng = float(data.get('longitud') if data.get('longitud') is not None else -58.3750)
     except (TypeError, ValueError):
         return Response(
-            {'error': 'Coordenadas, calificación o unidades inválidas.'},
+            {'error': 'Coordenadas o unidades inválidas.'},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
-    if unidades < 0 or not (1.0 <= calif <= 5.0):
+    if unidades < 0:
         return Response(
-            {'error': 'Verificá las unidades disponibles y la calificación (1.0 a 5.0).'},
+            {'error': 'Las unidades disponibles no pueden ser negativas.'},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -233,11 +225,9 @@ def proveedores_list(request):
                 estado=estado,
                 latitud=lat,
                 longitud=lng,
-                calificacion_promedio=round(calif, 1),
                 unidades_disponibles=unidades,
             )
             nuevo_user = User(
-                username=usr_username,
                 nombre_completo=usr_nombre,
                 email=usr_email,
                 telefono=usr_telefono,
@@ -253,7 +243,7 @@ def proveedores_list(request):
         return Response(
             {
                 'success': True,
-                'message': f"Prestador '{nuevo_prov.nombre}' y usuario '{nuevo_user.username}' creados exitosamente.",
+                'message': f"Prestador '{nuevo_prov.nombre}' y usuario '{nuevo_user.email}' creados exitosamente.",
                 'proveedor': nuevo_prov.to_dict(),
             },
             status=status.HTTP_201_CREATED,
@@ -335,14 +325,6 @@ def proveedor_update(request, p_id):
             p.longitud = float(data['longitud'])
         except (TypeError, ValueError):
             return Response({'error': 'Longitud inválida.'}, status=status.HTTP_400_BAD_REQUEST)
-    if 'calificacion_promedio' in data and data['calificacion_promedio'] is not None:
-        try:
-            calif = float(data['calificacion_promedio'])
-        except (TypeError, ValueError):
-            return Response({'error': 'Calificación inválida.'}, status=status.HTTP_400_BAD_REQUEST)
-        if not (1.0 <= calif <= 5.0):
-            return Response({'error': 'La calificación debe estar entre 1.0 y 5.0.'}, status=status.HTTP_400_BAD_REQUEST)
-        p.calificacion_promedio = round(calif, 1)
 
     admin_data = data.get('admin_usuario')
     if isinstance(admin_data, dict):
@@ -350,20 +332,14 @@ def proveedor_update(request, p_id):
             proveedor_id=p.id, rol__in=['provedor_asistencia', 'proveedor_asistencia']
         ).first()
         usr_nombre = (admin_data.get('nombre_completo') or '').strip()
-        usr_username = (admin_data.get('username') or '').strip()
         usr_email = (admin_data.get('email') or '').strip()
         usr_password = admin_data.get('password') or ''
         usr_telefono = (admin_data.get('telefono') or p.telefono).strip()
 
         if usr_actual:
-            if not all([usr_nombre, usr_username, usr_email]):
+            if not all([usr_nombre, usr_email]):
                 return Response(
-                    {'error': 'Nombre, usuario y email de la cuenta del prestador son obligatorios.'},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
-            if User.objects.filter(username__iexact=usr_username).exclude(id=usr_actual.id).exists():
-                return Response(
-                    {'error': f"El nombre de usuario '{usr_username}' ya está en uso."},
+                    {'error': 'Nombre y email de la cuenta del prestador son obligatorios.'},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             if User.objects.filter(email__iexact=usr_email).exclude(id=usr_actual.id).exists():
@@ -377,14 +353,13 @@ def proveedor_update(request, p_id):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             usr_actual.nombre_completo = usr_nombre
-            usr_actual.username = usr_username
             usr_actual.email = usr_email
             usr_actual.telefono = usr_telefono
             if usr_password:
                 usr_actual.set_password(usr_password)
             usr_actual.save()
-        elif any([usr_nombre, usr_username, usr_email, usr_password]):
-            if not all([usr_nombre, usr_username, usr_email, usr_password]):
+        elif any([usr_nombre, usr_email, usr_password]):
+            if not all([usr_nombre, usr_email, usr_password]):
                 return Response(
                     {'error': 'Completá todos los datos del usuario para vincularlo al prestador.'},
                     status=status.HTTP_400_BAD_REQUEST,
@@ -394,18 +369,12 @@ def proveedor_update(request, p_id):
                     {'error': 'La contraseña debe tener al menos 6 caracteres.'},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
-            if User.objects.filter(username__iexact=usr_username).exists():
-                return Response(
-                    {'error': f"El nombre de usuario '{usr_username}' ya está en uso."},
-                    status=status.HTTP_400_BAD_REQUEST,
-                )
             if User.objects.filter(email__iexact=usr_email).exists():
                 return Response(
                     {'error': f"Ya existe una cuenta registrada con el email '{usr_email}'."},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
             nuevo_usr = User(
-                username=usr_username,
                 nombre_completo=usr_nombre,
                 email=usr_email,
                 telefono=usr_telefono,

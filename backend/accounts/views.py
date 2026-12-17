@@ -60,17 +60,6 @@ def login_view(request):
         )
 
 
-def _generate_unique_username(email):
-    local_part = (email.split('@')[0] if '@' in email else email) or 'usuario'
-    base = re.sub(r'[^a-zA-Z0-9_]', '_', local_part).strip('_').lower()[:40] or 'usuario'
-    candidate = base
-    suffix = 1
-    while User.objects.filter(username__iexact=candidate).exists():
-        candidate = f"{base[:34]}_{suffix}"
-        suffix += 1
-    return candidate
-
-
 @api_view(['POST'])
 def google_login(request):
     if not is_google_auth_configured():
@@ -111,7 +100,6 @@ def google_login(request):
     else:
         is_new_user = True
         user = User(
-            username=_generate_unique_username(email),
             email=email,
             nombre_completo=nombre,
             rol='propietario',
@@ -185,13 +173,12 @@ def cambiar_password(request):
 @api_view(['POST'])
 def register_view(request):
     data = request.data or {}
-    username = (data.get('username') or '').strip()
     email = (data.get('email') or '').strip()
     password = data.get('password') or ''
     nombre_completo = (data.get('nombre_completo') or '').strip()
     rol = data.get('rol') or 'propietario'
 
-    if not all([username, email, password, nombre_completo]):
+    if not all([email, password, nombre_completo]):
         return Response(
             {'error': 'Faltan campos obligatorios para el registro.'},
             status=status.HTTP_400_BAD_REQUEST,
@@ -221,12 +208,6 @@ def register_view(request):
             status=status.HTTP_403_FORBIDDEN,
         )
 
-    if User.objects.filter(username__iexact=username).exists():
-        return Response(
-            {'error': 'El nombre de usuario ya está en uso.'},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
     if User.objects.filter(email__iexact=email).exists():
         return Response(
             {'error': 'Ya existe una cuenta registrada con ese correo electrónico.'},
@@ -234,7 +215,6 @@ def register_view(request):
         )
 
     nuevo_user = User(
-        username=username,
         email=email,
         nombre_completo=nombre_completo,
         telefono=data.get('telefono'),
@@ -296,27 +276,20 @@ def add_mecanico(request):
 
     taller_id = admin_user.taller_id or 1
 
-    username = (data.get('username') or '').strip()
     email = (data.get('email') or '').strip()
     password = data.get('password') or ''
     nombre_completo = (data.get('nombre_completo') or '').strip()
     telefono = (data.get('telefono') or '').strip() or None
 
-    if not all([username, email, password, nombre_completo]):
+    if not all([email, password, nombre_completo]):
         return Response(
-            {'error': 'Faltan campos obligatorios (nombre completo, usuario, email y contraseña).'},
+            {'error': 'Faltan campos obligatorios (nombre completo, email y contraseña).'},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
     if len(password) < 6:
         return Response(
             {'error': 'La contraseña debe tener al menos 6 caracteres.'},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    if User.objects.filter(username__iexact=username).exists():
-        return Response(
-            {'error': 'El nombre de usuario ya está en uso.'},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -327,7 +300,6 @@ def add_mecanico(request):
         )
 
     nuevo_mecanico = User(
-        username=username,
         email=email,
         nombre_completo=nombre_completo,
         telefono=telefono,
@@ -361,7 +333,6 @@ def user_detail(request, user_id):
 
     data = request.data or {}
     nombre_completo = (data.get('nombre_completo') if 'nombre_completo' in data else user.nombre_completo or '').strip()
-    username = (data.get('username') if 'username' in data else user.username or '').strip()
     email = (data.get('email') if 'email' in data else user.email or '').strip()
     telefono = (
         (data.get('telefono') or '').strip() or None
@@ -369,15 +340,9 @@ def user_detail(request, user_id):
         else user.telefono
     )
 
-    if not all([nombre_completo, username, email]):
+    if not all([nombre_completo, email]):
         return Response(
-            {'error': 'Nombre completo, usuario y email son obligatorios.'},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    if User.objects.filter(username__iexact=username).exclude(id=user.id).exists():
-        return Response(
-            {'error': f"El nombre de usuario '{username}' ya está en uso."},
+            {'error': 'Nombre completo y email son obligatorios.'},
             status=status.HTTP_400_BAD_REQUEST,
         )
 
@@ -388,7 +353,6 @@ def user_detail(request, user_id):
         )
 
     user.nombre_completo = nombre_completo
-    user.username = username
     user.email = email
     user.telefono = telefono
     user.save()
@@ -540,7 +504,7 @@ def superadmin_suscripciones_uso(request):
             continue
         if search:
             u = item['usuario']
-            haystack = f"{u['nombre_completo']} {u['username']} {u['email']}".lower()
+            haystack = f"{u['nombre_completo']} {u['email']}".lower()
             if search not in haystack:
                 continue
         filtered.append(item)

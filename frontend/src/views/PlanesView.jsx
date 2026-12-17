@@ -335,7 +335,7 @@ export default function PlanesView({ currentUser, onUserUpdated, mpReturnNotice 
               <option value="">Elegir usuario para asignar plan...</option>
               {usuariosCompatibles.map((u) => (
                 <option key={u.id} value={u.id}>
-                  {u.nombre_completo} (@{u.username})
+                  {u.nombre_completo} ({u.email})
                 </option>
               ))}
             </select>

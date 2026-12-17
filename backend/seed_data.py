@@ -1,5 +1,5 @@
 from datetime import datetime, timedelta
-from models import db, User, Taller, ProveedorAsistencia, Vehiculo, Mantenimiento, Presupuesto, OrdenTrabajo, InventarioRepuesto, SolicitudAsistencia, Calificacion
+from models import db, User, Taller, ProveedorAsistencia, Vehiculo, Mantenimiento, Presupuesto, OrdenTrabajo, InventarioRepuesto, SolicitudAsistencia
 
 def populate_database():
     # Only seed if users table is empty
@@ -18,8 +18,6 @@ def populate_database():
         cuit="30-71458921-8",
         especialidad="Inyección Electrónica, Frenos y Distribución",
         estado="aprobado",
-        calificacion_promedio=4.9,
-        total_calificaciones=48,
         horario_atencion="Lun a Vie 08:00 - 18:30 / Sáb 08:30 - 13:00",
         latitud=-34.5942,
         longitud=-58.4682
@@ -32,8 +30,6 @@ def populate_database():
         cuit="30-68954122-3",
         especialidad="Mecánica General, Suspensión y Alineación 3D",
         estado="aprobado",
-        calificacion_promedio=4.7,
-        total_calificaciones=32,
         horario_atencion="Lun a Vie 08:30 - 19:00",
         latitud=-34.5615,
         longitud=-58.4563
@@ -46,8 +42,6 @@ def populate_database():
         cuit="33-78451296-9",
         especialidad="Motores y Cajas Automáticas",
         estado="pendiente", # Pending approval for Super Admin demo
-        calificacion_promedio=4.5,
-        total_calificaciones=14,
         horario_atencion="Lun a Vie 08:00 - 18:00",
         latitud=-34.5312,
         longitud=-58.4789
@@ -65,7 +59,6 @@ def populate_database():
         estado="disponible",
         latitud=-34.5821,
         longitud=-58.4201,
-        calificacion_promedio=4.9,
         unidades_disponibles=5
     )
     prov2 = ProveedorAsistencia(
@@ -77,7 +70,6 @@ def populate_database():
         estado="disponible",
         latitud=-34.6150,
         longitud=-58.4330,
-        calificacion_promedio=4.8,
         unidades_disponibles=3
     )
     db.session.add_all([prov1, prov2])
@@ -85,7 +77,6 @@ def populate_database():
 
     # 3. Usuarios (Todos los roles del diagrama de casos de uso)
     u_propietario = User(
-        username="juan_perez",
         nombre_completo="Juan Carlos Pérez",
         email="juan.perez@email.com",
         telefono="+54 11 5566-7788",
@@ -93,7 +84,6 @@ def populate_database():
         avatar=None
     )
     u_admin_taller = User(
-        username="admin_martin",
         nombre_completo="Martín Rodríguez",
         email="martin@tallersanmartin.com.ar",
         telefono="+54 11 4522-8900",
@@ -102,7 +92,6 @@ def populate_database():
         avatar=None
     )
     u_mecanico = User(
-        username="mecanico_lucas",
         nombre_completo="Lucas Gómez",
         email="lucas.mecanica@tallersanmartin.com.ar",
         telefono="+54 11 6789-0123",
@@ -111,7 +100,6 @@ def populate_database():
         avatar=None
     )
     u_asistencia = User(
-        username="auxilio_remolque",
         nombre_completo="Carlos Méndez (Operador Auxilio)",
         email="operaciones@gruasrapidas24.com",
         telefono="+54 11 3344-9988",
@@ -120,7 +108,6 @@ def populate_database():
         avatar=None
     )
     u_super_admin = User(
-        username="super_admin",
         nombre_completo="Lic. Fernando Torres (Super Admin)",
         email="admin@autohub.com.ar",
         telefono="+54 11 4000-1000",
@@ -323,30 +310,6 @@ def populate_database():
         fecha_cierre=None
     )
     db.session.add_all([sos1, sos2])
-    db.session.commit()
-
-    # 10. Calificaciones de Servicio
-    cal1 = Calificacion(
-        usuario_id=u_propietario.id,
-        taller_id=taller1.id,
-        tipo_entidad="taller",
-        puntuacion=5,
-        comentario="Excelente atención de Martín y Lucas. El trabajo en el Ford Fiesta quedó impecable y me mostraron los repuestos viejos cambiados.",
-        fecha=datetime.utcnow() - timedelta(days=18),
-        moderado=True,
-        reportado=False
-    )
-    cal2 = Calificacion(
-        usuario_id=u_propietario.id,
-        proveedor_id=prov1.id,
-        tipo_entidad="asistencia",
-        puntuacion=5,
-        comentario="La grúa llegó en 18 minutos clavados. El chofer fue muy cuidadoso al subir el auto y me llevó directo al taller.",
-        fecha=datetime.utcnow() - timedelta(days=14),
-        moderado=True,
-        reportado=False
-    )
-    db.session.add_all([cal1, cal2])
     db.session.commit()
 
     print("Seed data successfully inserted!")

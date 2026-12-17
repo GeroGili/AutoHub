@@ -216,7 +216,6 @@ def get_bulk_consumo(users_qs, mes_param=None):
         items.append({
             'usuario': {
                 'id': user.id,
-                'username': user.username,
                 'nombre_completo': user.nombre_completo,
                 'email': user.email,
                 'rol': user.rol,

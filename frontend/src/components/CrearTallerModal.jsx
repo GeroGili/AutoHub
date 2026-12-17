@@ -40,7 +40,6 @@ export default function CrearTallerModal({ tallerEditar = null, rubrosIniciales 
 
   // Campos del Usuario Administrador del Taller (tabla public.users)
   const [adminNombre, setAdminNombre] = useState(adminPrevio?.nombre_completo || '');
-  const [adminUsername, setAdminUsername] = useState(adminPrevio?.username || '');
   const [adminEmail, setAdminEmail] = useState(adminPrevio?.email || '');
   const [adminTelefono, setAdminTelefono] = useState(adminPrevio?.telefono || '');
   const [adminPassword, setAdminPassword] = useState(esEdicion ? '' : 'autohub123');
@@ -126,7 +125,6 @@ export default function CrearTallerModal({ tallerEditar = null, rubrosIniciales 
         longitud: parseFloat(longitud),
         admin_usuario: {
           nombre_completo: adminNombre,
-          username: adminUsername,
           email: adminEmail,
           telefono: adminTelefono || telefono,
           password: adminPassword,
@@ -424,34 +422,18 @@ export default function CrearTallerModal({ tallerEditar = null, rubrosIniciales 
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                  Nombre y Apellido del Responsable {(!esEdicion || adminPrevio) ? '*' : ''}
-                </label>
-                <input
-                  type="text"
-                  value={adminNombre}
-                  onChange={(e) => setAdminNombre(e.target.value)}
-                  placeholder="Ej: Martín Rodríguez"
-                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                  required={!esEdicion || Boolean(adminPrevio)}
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
-                  Nombre de Usuario (Username) {(!esEdicion || adminPrevio) ? '*' : ''}
-                </label>
-                <input
-                  type="text"
-                  value={adminUsername}
-                  onChange={(e) => setAdminUsername(e.target.value)}
-                  placeholder="Ej: admin_sanmartin"
-                  className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-mono font-semibold focus:ring-2 focus:ring-indigo-500 focus:outline-none"
-                  required={!esEdicion || Boolean(adminPrevio)}
-                />
-              </div>
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 uppercase mb-1">
+                Nombre y Apellido del Responsable {(!esEdicion || adminPrevio) ? '*' : ''}
+              </label>
+              <input
+                type="text"
+                value={adminNombre}
+                onChange={(e) => setAdminNombre(e.target.value)}
+                placeholder="Ej: Martín Rodríguez"
+                className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                required={!esEdicion || Boolean(adminPrevio)}
+              />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
