@@ -49,30 +49,7 @@
                     android:textColor="@color/ink_muted"
                     android:textSize="11sp" />
             </LinearLayout>
-
-            <ImageButton
-                android:id="@+id/btnServerSettings"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="Configurar servidor"
-                android:src="@drawable/ic_settings"
-                app:tint="@color/ink_secondary" />
         </LinearLayout>
-
-        <!-- Live Server Connection Pill -->
-        <TextView
-            android:id="@+id/tvAuthBackendStatus"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:background="@drawable/bg_pill_slate"
-            android:paddingHorizontal="12dp"
-            android:paddingVertical="7dp"
-            android:text="⏳ Verificando conexión con el servidor..."
-            android:textColor="@color/ink_secondary"
-            android:textSize="11sp"
-            android:textStyle="bold" />
 
         <!-- Human Hero -->
         <TextView
