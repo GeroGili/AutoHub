@@ -54,8 +54,7 @@ public class ServerConfigDialog {
                 public void onSuccess(ApiClient.HealthInfo info) {
                     etUrl.setText(info.baseUrl);
                     tvHealth.setTextColor(ContextCompat.getColor(context, R.color.success_emerald));
-                    String dbLabel = info.isPostgres ? "Supabase (PostgreSQL)" : "SQLite local (" + info.engine + ")";
-                    tvHealth.setText("✓ Conectado en " + info.baseUrl + "\nBase de datos: " + dbLabel);
+                    tvHealth.setText("✓ Conectado en " + info.baseUrl);
                 }
 
                 @Override
@@ -78,12 +77,9 @@ public class ServerConfigDialog {
             api.healthCheck(new ApiClient.Callback<JSONObject>() {
                 @Override
                 public void onSuccess(JSONObject data) {
-                    String engine = data.optString("engine", "db");
-                    boolean isPg = engine.toLowerCase(Locale.ROOT).contains("postgres");
-                    String dbLabel = isPg ? "Supabase (PostgreSQL)" : "SQLite local (" + engine + ")";
                     etUrl.setText(session.getBaseUrl());
                     tvHealth.setTextColor(ContextCompat.getColor(context, R.color.success_emerald));
-                    tvHealth.setText("✓ Conectado correctamente\nBase de datos activa: " + dbLabel);
+                    tvHealth.setText("✓ Conectado correctamente");
                 }
 
                 @Override

@@ -60,7 +60,7 @@
                 app:tint="@color/ink_secondary" />
         </LinearLayout>
 
-        <!-- Live Backend / Supabase Connection Pill -->
+        <!-- Live Server Connection Pill -->
         <TextView
             android:id="@+id/tvAuthBackendStatus"
             android:layout_width="match_parent"

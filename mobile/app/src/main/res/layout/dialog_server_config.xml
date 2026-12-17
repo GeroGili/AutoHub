@@ -21,7 +21,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Funciona igual con base local (SQLite) o Supabase (PostgreSQL). Podés pegar la URL de Vercel o elegir un preset local."
+            android:text="Podés pegar la URL del servidor o elegir un preset local."
             android:textColor="@color/ink_secondary"
             android:textSize="12sp" />
 
@@ -97,7 +97,10 @@
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Auto-detectar"
+                android:minWidth="0dp"
+                android:paddingHorizontal="10dp"
+                android:maxLines="1"
+                android:text="Detectar"
                 android:textSize="12sp" />
 
             <com.google.android.material.button.MaterialButton
@@ -106,6 +109,9 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="6dp"
+                android:minWidth="0dp"
+                android:paddingHorizontal="12dp"
+                android:maxLines="1"
                 android:text="Probar"
                 android:textSize="12sp" />
 
@@ -113,6 +119,9 @@
                 android:id="@+id/btnSaveServer"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:minWidth="0dp"
+                android:paddingHorizontal="14dp"
+                android:maxLines="1"
                 android:text="Guardar"
                 android:textSize="12sp" />
         </LinearLayout>

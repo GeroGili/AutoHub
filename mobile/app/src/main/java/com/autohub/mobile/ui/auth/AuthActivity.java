@@ -338,15 +338,9 @@ public class AuthActivity extends AppCompatActivity {
             @Override
             public void onSuccess(ApiClient.HealthInfo info) {
                 if (isFinishing() || isDestroyed()) return;
-                if (info.isPostgres) {
-                    tvBackendStatus.setBackgroundResource(R.drawable.bg_pill_emerald);
-                    tvBackendStatus.setTextColor(ContextCompat.getColor(AuthActivity.this, R.color.success_emerald));
-                    tvBackendStatus.setText("● Conectado a Supabase (PostgreSQL) • " + info.baseUrl);
-                } else {
-                    tvBackendStatus.setBackgroundResource(R.drawable.bg_pill_blue);
-                    tvBackendStatus.setTextColor(ContextCompat.getColor(AuthActivity.this, R.color.brand_blue_dark));
-                    tvBackendStatus.setText("● Conectado a servidor local (" + info.engine + ") • " + info.baseUrl);
-                }
+                tvBackendStatus.setBackgroundResource(R.drawable.bg_pill_emerald);
+                tvBackendStatus.setTextColor(ContextCompat.getColor(AuthActivity.this, R.color.success_emerald));
+                tvBackendStatus.setText("● Servidor conectado");
             }
 
             @Override
