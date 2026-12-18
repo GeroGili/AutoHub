@@ -1,12 +1,20 @@
 package com.autohub.mobile.ui.auth;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
 import android.graphics.Rect;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
@@ -14,6 +22,7 @@ import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.widget.NestedScrollView;
 import androidx.credentials.Credential;
 import androidx.credentials.CredentialManager;
 import androidx.credentials.CredentialManagerCallback;
@@ -22,6 +31,7 @@ import androidx.credentials.GetCredentialRequest;
 import androidx.credentials.GetCredentialResponse;
 import androidx.credentials.exceptions.GetCredentialCancellationException;
 import androidx.credentials.exceptions.GetCredentialException;
+import androidx.credentials.exceptions.GetCredentialUnsupportedException;
 import androidx.credentials.exceptions.NoCredentialException;
 
 import com.autohub.mobile.R;
@@ -30,13 +40,18 @@ import com.autohub.mobile.data.SessionManager;
 import com.autohub.mobile.model.User;
 import com.autohub.mobile.ui.common.CambioPasswordDialog;
 import com.autohub.mobile.ui.main.MainActivity;
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
 import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.textfield.TextInputEditText;
 
 import org.json.JSONObject;
+
+import java.security.MessageDigest;
+import java.util.Locale;
 
 public class AuthActivity extends AppCompatActivity {
     private static class QuickPreset {
@@ -202,6 +217,16 @@ public class AuthActivity extends AppCompatActivity {
                 .addCredentialOption(googleOption)
                 .build();
 
+        requestGoogleCredential(credentialManager, request, webClientId, btnGoogle, false);
+    }
+
+    private void requestGoogleCredential(
+            CredentialManager credentialManager,
+            GetCredentialRequest request,
+            String webClientId,
+            Button btnGoogle,
+            boolean isFallback
+    ) {
         credentialManager.getCredentialAsync(
                 this,
                 request,
@@ -210,59 +235,171 @@ public class AuthActivity extends AppCompatActivity {
                 new CredentialManagerCallback<>() {
                     @Override
                     public void onResult(@NonNull GetCredentialResponse result) {
-                        Credential credential = result.getCredential();
-                        if (credential instanceof CustomCredential
-                                && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(credential.getType())) {
-                            try {
-                                GoogleIdTokenCredential googleCred =
-                                        GoogleIdTokenCredential.createFrom(credential.getData());
-                                String idToken = googleCred.getIdToken();
-                                if (idToken == null || idToken.trim().isEmpty()) {
-                                    resetGoogleButton(btnGoogle);
-                                    showError("Google no devolvió un token válido.");
-                                    return;
-                                }
-                                api.loginWithGoogle(idToken, new ApiClient.Callback<JSONObject>() {
-                                    @Override
-                                    public void onSuccess(JSONObject data) {
-                                        resetGoogleButton(btnGoogle);
-                                        handleAuthSuccess(data);
-                                    }
-
-                                    @Override
-                                    public void onError(String message) {
-                                        resetGoogleButton(btnGoogle);
-                                        showError(message);
-                                    }
-                                });
-                            } catch (Exception e) {
-                                resetGoogleButton(btnGoogle);
-                                showError("No se pudo leer la credencial de Google.");
-                            }
-                        } else {
-                            resetGoogleButton(btnGoogle);
-                            showError("Tipo de credencial de Google no compatible.");
-                        }
+                        handleGoogleCredentialResult(result, btnGoogle);
                     }
 
                     @Override
                     public void onError(@NonNull GetCredentialException e) {
-                        resetGoogleButton(btnGoogle);
-                        if (e instanceof GetCredentialCancellationException) {
+                        if (!isFallback && (e instanceof NoCredentialException
+                                || e instanceof GetCredentialUnsupportedException)) {
+                            GetGoogleIdOption fallbackOption = new GetGoogleIdOption.Builder()
+                                    .setFilterByAuthorizedAccounts(false)
+                                    .setServerClientId(webClientId)
+                                    .setAutoSelectEnabled(false)
+                                    .build();
+                            GetCredentialRequest fallbackReq = new GetCredentialRequest.Builder()
+                                    .addCredentialOption(fallbackOption)
+                                    .build();
+                            requestGoogleCredential(credentialManager, fallbackReq, webClientId, btnGoogle, true);
                             return;
                         }
-                        String msg = e.getMessage() != null ? e.getMessage() : "";
-                        if (msg.contains("28444") || msg.toLowerCase().contains("developer console")
-                                || msg.contains("Caller not allowed") || msg.contains("10:")) {
-                            showError("Falta habilitar el cliente OAuth Android (com.autohub.mobile + SHA-1) en Google Cloud Console.");
-                        } else if (e instanceof NoCredentialException) {
-                            showError("No hay cuentas de Google disponibles en este dispositivo o falta Play Services actualizado.");
-                        } else {
-                            showError("No se pudo iniciar sesión con Google" + (msg.isEmpty() ? "." : ": " + msg));
+
+                        resetGoogleButton(btnGoogle);
+                        String rawMsg = e.getMessage() != null ? e.getMessage() : "";
+
+                        if (e instanceof GetCredentialCancellationException
+                                && "activity is cancelled by the user.".equalsIgnoreCase(rawMsg.trim())) {
+                            String hint = "Se canceló el acceso con Google. Si elegiste un perfil y volvió atrás sin entrar, verificá en Google Cloud Console que el cliente OAuth Android esté creado con el SHA-1 de esta app.";
+                            showError(hint);
+                            Toast.makeText(AuthActivity.this, "Acceso con Google cancelado o bloqueado por configuración OAuth.", Toast.LENGTH_LONG).show();
+                            return;
                         }
+
+                        showGoogleDiagnosticError(e.getClass().getSimpleName(), rawMsg);
                     }
                 }
         );
+    }
+
+    private void handleGoogleCredentialResult(GetCredentialResponse result, Button btnGoogle) {
+        Credential credential = result.getCredential();
+        GoogleIdTokenCredential googleCred = null;
+
+        try {
+            if (credential instanceof GoogleIdTokenCredential) {
+                googleCred = (GoogleIdTokenCredential) credential;
+            } else if (credential instanceof CustomCredential
+                    && GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(credential.getType())) {
+                googleCred = GoogleIdTokenCredential.createFrom(credential.getData());
+            }
+        } catch (Exception e) {
+            resetGoogleButton(btnGoogle);
+            showGoogleDiagnosticError("ParseToken", e.getMessage() != null ? e.getMessage() : "No se pudo leer el token de Google.");
+            return;
+        }
+
+        if (googleCred == null) {
+            resetGoogleButton(btnGoogle);
+            showError("Tipo de credencial de Google no compatible (" + credential.getType() + ").");
+            return;
+        }
+
+        String idToken = googleCred.getIdToken();
+        if (idToken == null || idToken.trim().isEmpty()) {
+            resetGoogleButton(btnGoogle);
+            showError("Google no devolvió un ID token válido.");
+            return;
+        }
+
+        btnGoogle.setText("Verificando con AutoHub...");
+        api.loginWithGoogle(idToken, new ApiClient.Callback<JSONObject>() {
+            @Override
+            public void onSuccess(JSONObject data) {
+                resetGoogleButton(btnGoogle);
+                handleAuthSuccess(data);
+            }
+
+            @Override
+            public void onError(String message) {
+                resetGoogleButton(btnGoogle);
+                String err = (message != null && !message.trim().isEmpty())
+                        ? message
+                        : "El servidor no pudo completar el inicio de sesión con Google.";
+                showError(err);
+                Toast.makeText(AuthActivity.this, err, Toast.LENGTH_LONG).show();
+            }
+        });
+    }
+
+    private void showGoogleDiagnosticError(String errorType, String rawMsg) {
+        String lower = rawMsg.toLowerCase(Locale.ROOT);
+        boolean likelyOauthConfig = rawMsg.contains("28444")
+                || rawMsg.contains("10:")
+                || rawMsg.contains("16:")
+                || lower.contains("developer console")
+                || lower.contains("caller not allowed")
+                || lower.contains("cannot find a matching")
+                || lower.contains("reauth")
+                || lower.contains("configuration");
+
+        String sha1 = getApkSigningSha1();
+        String bannerMsg = likelyOauthConfig
+                ? "Google rechazó el token para esta app (" + rawMsg + "). Verificá el cliente OAuth Android (SHA-1: " + sha1 + ") en Google Cloud Console."
+                : "No se pudo iniciar sesión con Google" + (rawMsg.isEmpty() ? "." : ": " + rawMsg);
+        showError(bannerMsg);
+
+        StringBuilder dialogBody = new StringBuilder();
+        if (likelyOauthConfig) {
+            dialogBody.append("Google mostró las cuentas pero rechazó emitir el token para esta app.\n\n")
+                    .append("En Google Cloud Console → Credenciales (en el mismo proyecto del Web Client ID), creá o actualizá el cliente OAuth de tipo Android con:\n")
+                    .append("• Paquete: ").append(getPackageName()).append("\n")
+                    .append("• SHA-1 de esta app: ").append(sha1).append("\n\n")
+                    .append("Detalle técnico: ").append(errorType).append(" — ").append(rawMsg);
+        } else {
+            dialogBody.append("No se pudo completar el inicio con Google.\n\n")
+                    .append("Detalle: ").append(errorType);
+            if (!rawMsg.isEmpty()) {
+                dialogBody.append(" — ").append(rawMsg);
+            }
+            dialogBody.append("\n\nPaquete: ").append(getPackageName())
+                    .append("\nSHA-1: ").append(sha1);
+        }
+
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(this)
+                .setTitle("Error en acceso con Google")
+                .setMessage(dialogBody.toString())
+                .setPositiveButton("Cerrar", null);
+
+        if (!sha1.isEmpty() && !"No disponible".equals(sha1)) {
+            builder.setNeutralButton("Copiar SHA-1", (d, w) -> {
+                ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                if (cm != null) {
+                    cm.setPrimaryClip(ClipData.newPlainText("SHA-1 AutoHub", sha1));
+                    Toast.makeText(this, "SHA-1 copiado al portapapeles", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
+        builder.show();
+    }
+
+    @SuppressWarnings("deprecation")
+    private String getApkSigningSha1() {
+        try {
+            PackageManager pm = getPackageManager();
+            Signature[] sigs = null;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                PackageInfo info = pm.getPackageInfo(getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
+                if (info.signingInfo != null) {
+                    sigs = info.signingInfo.hasMultipleSigners()
+                            ? info.signingInfo.getApkContentsSigners()
+                            : info.signingInfo.getSigningCertificateHistory();
+                }
+            } else {
+                PackageInfo info = pm.getPackageInfo(getPackageName(), PackageManager.GET_SIGNATURES);
+                sigs = info.signatures;
+            }
+            if (sigs == null || sigs.length == 0) return "No disponible";
+            MessageDigest md = MessageDigest.getInstance("SHA-1");
+            byte[] digest = md.digest(sigs[0].toByteArray());
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < digest.length; i++) {
+                if (i > 0) sb.append(':');
+                sb.append(String.format(Locale.ROOT, "%02X", digest[i]));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return "No disponible";
+        }
     }
 
     private void resetGoogleButton(Button btnGoogle) {
@@ -419,6 +556,13 @@ public class AuthActivity extends AppCompatActivity {
     private void showError(String msg) {
         tvError.setVisibility(View.VISIBLE);
         tvError.setText(msg);
+        NestedScrollView scroll = findViewById(R.id.authRootScroll);
+        if (scroll != null) {
+            scroll.post(() -> {
+                Rect rect = new Rect(0, 0, tvError.getWidth(), tvError.getHeight() + 40);
+                tvError.requestRectangleOnScreen(rect, false);
+            });
+        }
     }
 
     private void hideError() {
