@@ -23,6 +23,7 @@ import com.autohub.mobile.data.SessionManager;
 import com.autohub.mobile.data.UiFormatters;
 import com.autohub.mobile.model.SolicitudAsistencia;
 import com.autohub.mobile.model.User;
+import com.autohub.mobile.ui.asistencia.AsistenciaDashboardFragment;
 import com.autohub.mobile.ui.auth.AuthActivity;
 import com.autohub.mobile.ui.common.PerfilBottomSheet;
 import com.autohub.mobile.ui.common.Refreshable;
@@ -156,6 +157,7 @@ public class MainActivity extends AppCompatActivity {
         return "propietario".equals(role)
                 || "admin_taller".equals(role)
                 || "mecanico".equals(role)
+                || "asistencia".equals(role)
                 || "super_admin".equals(role);
     }
 
@@ -221,6 +223,11 @@ public class MainActivity extends AppCompatActivity {
             bottomNav.setVisibility(View.GONE);
             bottomDivider.setVisibility(View.GONE);
             showFragment(OrdenesTrabajoFragment.newInstance(false));
+        } else if ("asistencia".equals(role)) {
+            showBottomNav = false;
+            bottomNav.setVisibility(View.GONE);
+            bottomDivider.setVisibility(View.GONE);
+            showFragment(new AsistenciaDashboardFragment());
         } else if ("super_admin".equals(role)) {
             showBottomNav = true;
             bottomNav.setVisibility(View.VISIBLE);

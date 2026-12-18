@@ -72,6 +72,7 @@ public class AuthActivity extends AppCompatActivity {
             new QuickPreset("Propietario", "juan.perez@email.com", "Juan Carlos Pérez", "Vehículos, historial, mantenimientos y SOS"),
             new QuickPreset("Admin de taller", "martin@tallersanmartin.com.ar", "Martín Rodríguez", "Crear y editar órdenes de trabajo del taller"),
             new QuickPreset("Mecánico", "lucas.mecanica@tallersanmartin.com.ar", "Lucas Gómez", "Editar estado y diagnóstico de órdenes de trabajo"),
+            new QuickPreset("Auxilio vial", "operaciones@gruasrapidas24.com", "Carlos Méndez", "Recepción y despacho de emergencias SOS 24 hs"),
             new QuickPreset("Super Admin", "admin@autohub.com.ar", "Lic. Fernando Torres", "Alta de talleres, prestadores SOS y estadísticas")
     };
 
@@ -540,8 +541,9 @@ public class AuthActivity extends AppCompatActivity {
         if (!"propietario".equals(role)
                 && !"admin_taller".equals(role)
                 && !"mecanico".equals(role)
+                && !"asistencia".equals(role)
                 && !"super_admin".equals(role)) {
-            showError("Este perfil está disponible en la versión web. La app móvil admite Propietario, Admin de taller, Mecánico y Super Admin.");
+            showError("Este perfil no está habilitado en la app móvil.");
             return;
         }
         session.saveSession(user, token);

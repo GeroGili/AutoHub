@@ -175,7 +175,9 @@ public class SosTrackingActivity extends AppCompatActivity {
                 + "L.tileLayer('https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/512/{z}/{x}/{y}@2x?access_token=" + mapboxToken + "',{tileSize:512,zoomOffset:-1,maxZoom:19,attribution:'© Mapbox © OpenStreetMap'}).addTo(map);"
                 + "var destIcon=L.divIcon({html:'<div style=\"background:#dc2626;color:#fff;border:3px solid #fff;border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:10px;box-shadow:0 3px 10px rgba(0,0,0,.35);\">SOS</div>',className:'',iconSize:[32,32],iconAnchor:[16,16]});"
                 + "var movIcon=L.divIcon({html:'<div style=\"background:#0f172a;color:#fbbf24;border:3px solid #fff;border-radius:10px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,.4);\">M</div>',className:'',iconSize:[32,32],iconAnchor:[16,16]});"
-                + "L.marker(dest,{icon:destIcon}).addTo(map).bindPopup('Tu ubicación SOS');"
+                + "var destPopup=" + ("proveedor".equals(vista)
+                        ? "'Ubicación del incidente'" : "'Tu ubicación SOS'") + ";"
+                + "L.marker(dest,{icon:destIcon}).addTo(map).bindPopup(destPopup);"
                 + "var movMarker=L.marker(orig,{icon:movIcon,zIndexOffset:900}).addTo(map).bindPopup('Móvil de auxilio');"
                 + "var routePts=[orig,dest];"
                 + "var routeLine=L.polyline(routePts,{color:'#2563eb',weight:4,opacity:0.85,dashArray:'8,6'}).addTo(map);"
