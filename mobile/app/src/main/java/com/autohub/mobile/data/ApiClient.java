@@ -337,6 +337,22 @@ public class ApiClient {
     }
 
     // ---------------- HTTP CORE + AUTO DISCOVERY ----------------
+    /**
+     * Executes a synchronous GET returning a JSONArray for background workers.
+     * Returns null on network or parse error without throwing.
+     */
+    public JSONArray fetchArraySync(String path) {
+        HttpResult res = executeWithFailover("GET", path, null);
+        if (!res.ok || res.body == null) return null;
+        try {
+            String trimmed = res.body.trim();
+            if (trimmed.startsWith("[")) {
+                return new JSONArray(trimmed);
+            }
+        } catch (Exception ignored) {}
+        return null;
+    }
+
     private void requestObject(String method, String path, JSONObject body, Callback<JSONObject> cb) {
         executor.execute(() -> {
             HttpResult res = executeWithFailover(method, path, body);

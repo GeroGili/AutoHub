@@ -64,11 +64,45 @@
                 android:src="@drawable/ic_refresh"
                 app:tint="@color/ink_secondary" />
 
+            <FrameLayout
+                android:id="@+id/layoutTopBell"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="2dp">
+
+                <ImageButton
+                    android:id="@+id/btnTopNotifications"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:layout_gravity="center"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Notificaciones"
+                    android:src="@drawable/ic_bell"
+                    app:tint="@color/ink_secondary" />
+
+                <TextView
+                    android:id="@+id/tvNotifBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="17dp"
+                    android:layout_gravity="top|end"
+                    android:layout_marginTop="2dp"
+                    android:layout_marginEnd="1dp"
+                    android:background="@drawable/bg_badge_circle"
+                    android:gravity="center"
+                    android:minWidth="17dp"
+                    android:paddingHorizontal="4dp"
+                    android:text="0"
+                    android:textColor="@color/white"
+                    android:textSize="10sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+            </FrameLayout>
+
             <TextView
                 android:id="@+id/btnTopProfile"
                 android:layout_width="36dp"
                 android:layout_height="36dp"
-                android:layout_marginStart="4dp"
+                android:layout_marginStart="6dp"
                 android:background="@drawable/bg_plate_dark"
                 android:gravity="center"
                 android:text="JP"
