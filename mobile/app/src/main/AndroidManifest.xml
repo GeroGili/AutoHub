@@ -38,6 +38,10 @@
         <activity
             android:name=".ui.common.SosTrackingActivity"
             android:exported="false" />
+
+        <activity
+            android:name=".ui.common.MercadoPagoCheckoutActivity"
+            android:exported="false" />
     </application>
 
 </manifest>

@@ -9,6 +9,10 @@
         android:icon="@drawable/ic_truck"
         android:title="Prestadores" />
     <item
+        android:id="@+id/nav_sa_planes"
+        android:icon="@drawable/ic_star"
+        android:title="Planes" />
+    <item
         android:id="@+id/nav_sa_estadisticas"
         android:icon="@drawable/ic_chart"
         android:title="Estadísticas" />

@@ -5,6 +5,10 @@
         android:icon="@drawable/ic_car"
         android:title="Vehículos" />
     <item
+        android:id="@+id/nav_prop_planes"
+        android:icon="@drawable/ic_star"
+        android:title="Planes" />
+    <item
         android:id="@+id/nav_prop_sos"
         android:icon="@drawable/ic_sos"
         android:title="SOS" />

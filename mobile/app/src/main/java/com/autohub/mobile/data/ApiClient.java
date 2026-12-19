@@ -336,6 +336,57 @@ public class ApiClient {
         requestObject("GET", path.toString(), null, cb);
     }
 
+    // ---------------- PLANES, CONSUMO & MERCADO PAGO ----------------
+    public void getSuscripciones(Integer userId, String publico, Callback<JSONArray> cb) {
+        StringBuilder path = new StringBuilder("/suscripciones");
+        String sep = "?";
+        if (userId != null) {
+            path.append(sep).append("user_id=").append(userId);
+            sep = "&";
+        }
+        if (publico != null && !publico.trim().isEmpty()) {
+            path.append(sep).append("publico=").append(encode(publico.trim()));
+        }
+        requestArray("GET", path.toString(), null, cb);
+    }
+
+    public void getConsumoUsuario(int userId, Callback<JSONObject> cb) {
+        requestObject("GET", "/users/" + userId + "/consumo", null, cb);
+    }
+
+    public void updateSuscripcionPlan(int planId, JSONObject body, Callback<JSONObject> cb) {
+        requestObject("PUT", "/suscripciones/" + planId, body, cb);
+    }
+
+    public void updateUserSuscripcion(int userId, JSONObject body, Callback<JSONObject> cb) {
+        requestObject("PUT", "/users/" + userId + "/suscripcion", body, cb);
+    }
+
+    public void upgradePlanPropietario(int userId, JSONObject body, Callback<JSONObject> cb) {
+        requestObject("POST", "/users/" + userId + "/upgrade-plan", body, cb);
+    }
+
+    public void crearOrdenMercadoPago(JSONObject body, Callback<JSONObject> cb) {
+        requestObject("POST", "/pagos/mercadopago/orden", body, cb);
+    }
+
+    public void confirmarOrdenMercadoPago(JSONObject body, Callback<JSONObject> cb) {
+        requestObject("POST", "/pagos/mercadopago/confirmar", body, cb);
+    }
+
+    public void getHistorialPagos(Integer usuarioId, Integer adminUserId, Callback<JSONObject> cb) {
+        StringBuilder path = new StringBuilder("/pagos/historial");
+        String sep = "?";
+        if (usuarioId != null) {
+            path.append(sep).append("usuario_id=").append(usuarioId);
+            sep = "&";
+        }
+        if (adminUserId != null) {
+            path.append(sep).append("admin_user_id=").append(adminUserId);
+        }
+        requestObject("GET", path.toString(), null, cb);
+    }
+
     // ---------------- HTTP CORE + AUTO DISCOVERY ----------------
     /**
      * Executes a synchronous GET returning a JSONArray for background workers.

@@ -41,6 +41,7 @@ import com.autohub.mobile.ui.auth.AuthActivity;
 import com.autohub.mobile.ui.common.NotificationsBottomSheet;
 import com.autohub.mobile.ui.common.PerfilBottomSheet;
 import com.autohub.mobile.ui.common.Refreshable;
+import com.autohub.mobile.ui.planes.PlanesFragment;
 import com.autohub.mobile.ui.propietario.PropietarioGarageFragment;
 import com.autohub.mobile.ui.propietario.PropietarioSosFragment;
 import com.autohub.mobile.ui.superadmin.SuperAdminEstadisticasFragment;
@@ -412,6 +413,8 @@ public class MainActivity extends AppCompatActivity {
                     showFragment(new SuperAdminTalleresFragment());
                 } else if (id == R.id.nav_sa_proveedores) {
                     showFragment(new SuperAdminProveedoresFragment());
+                } else if (id == R.id.nav_sa_planes) {
+                    showFragment(new PlanesFragment());
                 } else if (id == R.id.nav_sa_estadisticas) {
                     showFragment(new SuperAdminEstadisticasFragment());
                 }
@@ -428,6 +431,8 @@ public class MainActivity extends AppCompatActivity {
                 int id = item.getItemId();
                 if (id == R.id.nav_prop_garage) {
                     showFragment(new PropietarioGarageFragment());
+                } else if (id == R.id.nav_prop_planes) {
+                    showFragment(new PlanesFragment());
                 } else if (id == R.id.nav_prop_sos) {
                     PropietarioSosFragment f = new PropietarioSosFragment();
                     if (pendingSosVehiculoId != null) {
