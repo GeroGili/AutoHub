@@ -266,17 +266,26 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
-                  <div className="flex items-center justify-between gap-2 mt-1">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mt-1">
                     <span className="text-[11px] text-slate-400">
                       (Contraseña demo general: <strong className="text-slate-700">autohub123</strong>)
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => { setError(''); setAviso(''); setShowCambioPassword(true); }}
-                      className="text-[11px] font-bold text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 whitespace-nowrap"
-                    >
-                      <KeyRound className="w-3 h-3" /> ¿Querés cambiar tu contraseña?
-                    </button>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {}}
+                        className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 hover:underline whitespace-nowrap"
+                      >
+                        ¿Olvidaste la contraseña?
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setError(''); setAviso(''); setShowCambioPassword(true); }}
+                        className="text-[11px] font-bold text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 whitespace-nowrap"
+                      >
+                        <KeyRound className="w-3 h-3" /> ¿Querés cambiar tu contraseña?
+                      </button>
+                    </div>
                   </div>
                 </div>
 

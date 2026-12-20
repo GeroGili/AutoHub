@@ -297,7 +297,14 @@ export default function AuthLandingView({ onLoginSuccess }) {
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
-                    <div className="flex justify-end mt-1.5">
+                    <div className="flex items-center justify-between gap-2 mt-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {}}
+                        className="text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline"
+                      >
+                        ¿Olvidaste la contraseña?
+                      </button>
                       <button
                         type="button"
                         onClick={() => { setError(''); setAviso(''); setShowCambioPassword(true); }}
