@@ -43,7 +43,6 @@ import com.autohub.mobile.ui.main.MainActivity;
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption;
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
-import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.textfield.TextInputEditText;
@@ -54,28 +53,6 @@ import java.security.MessageDigest;
 import java.util.Locale;
 
 public class AuthActivity extends AppCompatActivity {
-    private static class QuickPreset {
-        final String label;
-        final String email;
-        final String nombre;
-        final String desc;
-
-        QuickPreset(String label, String email, String nombre, String desc) {
-            this.label = label;
-            this.email = email;
-            this.nombre = nombre;
-            this.desc = desc;
-        }
-    }
-
-    private static final QuickPreset[] QUICK_USERS = {
-            new QuickPreset("Propietario", "juan.perez@email.com", "Juan Carlos Pérez", "Vehículos, historial, mantenimientos y SOS"),
-            new QuickPreset("Admin de taller", "martin@tallersanmartin.com.ar", "Martín Rodríguez", "Crear y editar órdenes de trabajo del taller"),
-            new QuickPreset("Mecánico", "lucas.mecanica@tallersanmartin.com.ar", "Lucas Gómez", "Editar estado y diagnóstico de órdenes de trabajo"),
-            new QuickPreset("Auxilio vial", "operaciones@gruasrapidas24.com", "Carlos Méndez", "Recepción y despacho de emergencias SOS 24 hs"),
-            new QuickPreset("Super Admin", "admin@autohub.com.ar", "Lic. Fernando Torres", "Alta de talleres, prestadores SOS y estadísticas")
-    };
-
     private ApiClient api;
     private SessionManager session;
     private TextView tvError;
@@ -196,8 +173,6 @@ public class AuthActivity extends AppCompatActivity {
         });
 
         btnGoogle.setOnClickListener(v -> startGoogleSignIn(btnGoogle));
-
-        buildQuickUsers();
     }
 
     private void startGoogleSignIn(Button btnGoogle) {
@@ -448,86 +423,6 @@ public class AuthActivity extends AppCompatActivity {
             clean = "user_" + (1000 + (int) (Math.random() * 9000));
         }
         return clean.length() > 30 ? clean.substring(0, 30) : clean;
-    }
-
-    private void buildQuickUsers() {
-        LinearLayout container = findViewById(R.id.containerQuickUsers);
-        float d = getResources().getDisplayMetrics().density;
-        int pad = (int) (14 * d);
-        int gap = (int) (8 * d);
-
-        for (QuickPreset preset : QUICK_USERS) {
-            MaterialCardView card = new MaterialCardView(this);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.bottomMargin = gap;
-            card.setLayoutParams(lp);
-            card.setRadius(14 * d);
-            card.setStrokeColor(ContextCompat.getColor(this, R.color.border_slate));
-            card.setStrokeWidth((int) d);
-            card.setCardBackgroundColor(ContextCompat.getColor(this, R.color.surface_card));
-
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setPadding(pad, pad, pad, pad);
-            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
-
-            LinearLayout textCol = new LinearLayout(this);
-            textCol.setOrientation(LinearLayout.VERTICAL);
-            LinearLayout.LayoutParams colLp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-            textCol.setLayoutParams(colLp);
-
-            TextView badge = new TextView(this);
-            badge.setText(preset.label);
-            badge.setTextSize(11f);
-            badge.setTypeface(null, android.graphics.Typeface.BOLD);
-            badge.setTextColor(ContextCompat.getColor(this, R.color.brand_blue_dark));
-
-            TextView name = new TextView(this);
-            name.setText(preset.nombre);
-            name.setTextSize(14f);
-            name.setTypeface(null, android.graphics.Typeface.BOLD);
-            name.setTextColor(ContextCompat.getColor(this, R.color.ink_primary));
-
-            TextView desc = new TextView(this);
-            desc.setText(preset.desc);
-            desc.setTextSize(12f);
-            desc.setTextColor(ContextCompat.getColor(this, R.color.ink_muted));
-
-            textCol.addView(badge);
-            textCol.addView(name);
-            textCol.addView(desc);
-
-            TextView arrow = new TextView(this);
-            arrow.setText("Entrar →");
-            arrow.setTextSize(12f);
-            arrow.setTypeface(null, android.graphics.Typeface.BOLD);
-            arrow.setTextColor(ContextCompat.getColor(this, R.color.brand_blue));
-
-            row.addView(textCol);
-            row.addView(arrow);
-            card.addView(row);
-
-            card.setOnClickListener(v -> {
-                hideError();
-                card.setEnabled(false);
-                api.login(preset.email, "autohub123", new ApiClient.Callback<JSONObject>() {
-                    @Override
-                    public void onSuccess(JSONObject data) {
-                        card.setEnabled(true);
-                        handleAuthSuccess(data);
-                    }
-
-                    @Override
-                    public void onError(String message) {
-                        card.setEnabled(true);
-                        showError(message);
-                    }
-                });
-            });
-
-            container.addView(card);
-        }
     }
 
     private void handleAuthSuccess(JSONObject data) {

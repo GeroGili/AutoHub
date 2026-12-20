@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
-  Lock, User, Mail, Phone, Eye, EyeOff, Shield,
-  Building2, Wrench, Truck, AlertOctagon, CheckCircle2, ArrowRight, X, KeyRound
+  Lock, User, Eye, EyeOff,
+  CheckCircle2, ArrowRight, X, KeyRound
 } from 'lucide-react';
 import { api } from '../api';
 import { loginWithGooglePopup } from '../utils/googleAuth';
@@ -9,58 +9,10 @@ import CambioPasswordModal from './CambioPasswordModal';
 import autohubIsotipo from '../assets/autohub-isotipo.png';
 import autohubWordmark from '../assets/autohub-wordmark.png';
 
-const QUICK_USERS = [
-  {
-    roleId: 'propietario',
-    label: 'Propietario',
-    email: 'juan.perez@email.com',
-    name: 'Juan Carlos Pérez',
-    desc: '3 autos registrados, alertas de service',
-    icon: User,
-    color: 'border-blue-200 hover:border-blue-500 bg-blue-50/50'
-  },
-  {
-    roleId: 'admin_taller',
-    label: 'Admin Taller',
-    email: 'martin@tallersanmartin.com.ar',
-    name: 'Martín Rodríguez',
-    desc: 'Taller San Martín, gestión de OTs',
-    icon: Building2,
-    color: 'border-indigo-200 hover:border-indigo-500 bg-indigo-50/50'
-  },
-  {
-    roleId: 'mecanico',
-    label: 'Mecánico',
-    email: 'lucas.mecanica@tallersanmartin.com.ar',
-    name: 'Lucas Gómez',
-    desc: 'Diagnóstico en rampa y stock',
-    icon: Wrench,
-    color: 'border-amber-200 hover:border-amber-500 bg-amber-50/50'
-  },
-  {
-    roleId: 'asistencia',
-    label: 'Proveedor Asistencia',
-    email: 'operaciones@gruasrapidas24.com',
-    name: 'Carlos Méndez',
-    desc: 'Grúas 24hs, despacho SOS',
-    icon: Truck,
-    color: 'border-red-200 hover:border-red-500 bg-red-50/50'
-  },
-  {
-    roleId: 'super_admin',
-    label: 'Super Admin',
-    email: 'admin@autohub.com.ar',
-    name: 'Lic. Fernando Torres',
-    desc: 'Habilitación de talleres y métricas',
-    icon: Shield,
-    color: 'border-purple-200 hover:border-purple-500 bg-purple-50/50'
-  }
-];
-
 export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
   const [tab, setTab] = useState('login'); // 'login' | 'register'
-  const [email, setEmail] = useState('juan.perez@email.com');
-  const [password, setPassword] = useState('autohub123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -90,25 +42,6 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
     } catch (err) {
       console.error(err);
       setError('Error al conectar con el servidor.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleQuickLogin = async (userPreset) => {
-    setError('');
-    try {
-      setLoading(true);
-      const res = await api.login({ email: userPreset.email, password: 'autohub123' });
-      if (res.error) {
-        setError(res.error);
-        return;
-      }
-      onLoginSuccess(res.user);
-      onClose();
-    } catch (err) {
-      console.error(err);
-      setError('Error en el acceso rápido.');
     } finally {
       setLoading(false);
     }
@@ -237,7 +170,7 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
                       type="email"
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="Ej: juan.perez@email.com"
+                      placeholder="tu@email.com"
                       className="w-full pl-10 pr-3 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm font-medium focus:ring-2 focus:ring-blue-500 focus:outline-none"
                       required
                     />
@@ -266,26 +199,21 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
                   </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 mt-1">
-                    <span className="text-[11px] text-slate-400">
-                      (Contraseña demo general: <strong className="text-slate-700">autohub123</strong>)
-                    </span>
-                    <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={() => {}}
-                        className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 hover:underline whitespace-nowrap"
-                      >
-                        ¿Olvidaste la contraseña?
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => { setError(''); setAviso(''); setShowCambioPassword(true); }}
-                        className="text-[11px] font-bold text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 whitespace-nowrap"
-                      >
-                        <KeyRound className="w-3 h-3" /> ¿Querés cambiar tu contraseña?
-                      </button>
-                    </div>
+                  <div className="flex flex-wrap items-center justify-end gap-3 mt-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {}}
+                      className="text-[11px] font-semibold text-blue-600 hover:text-blue-700 hover:underline whitespace-nowrap"
+                    >
+                      ¿Olvidaste la contraseña?
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setError(''); setAviso(''); setShowCambioPassword(true); }}
+                      className="text-[11px] font-bold text-blue-600 hover:text-blue-700 hover:underline flex items-center gap-1 whitespace-nowrap"
+                    >
+                      <KeyRound className="w-3 h-3" /> ¿Querés cambiar tu contraseña?
+                    </button>
                   </div>
                 </div>
 
@@ -316,34 +244,6 @@ export default function LoginModal({ isOpen, onClose, onLoginSuccess }) {
                   Continuar con Google
                 </button>
               </form>
-
-              {/* Botones de Acceso Rápido por Rol */}
-              <div className="pt-2 border-t border-slate-200">
-                <span className="text-[11px] font-extrabold text-slate-400 uppercase tracking-wider block mb-2 text-center">
-                  O accedé con 1 clic a cualquier rol de prueba:
-                </span>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {QUICK_USERS.map((preset) => {
-                    const Icon = preset.icon;
-                    return (
-                      <button
-                        key={preset.roleId}
-                        type="button"
-                        onClick={() => handleQuickLogin(preset)}
-                        className={`p-2.5 rounded-xl border text-left flex items-center gap-3 transition-all hover:shadow-sm ${preset.color}`}
-                      >
-                        <div className="p-2 bg-white rounded-lg shadow-xs text-slate-800">
-                          <Icon className="w-4 h-4" />
-                        </div>
-                        <div className="truncate">
-                          <div className="text-xs font-bold text-slate-900">{preset.name}</div>
-                          <div className="text-[10px] text-slate-500 truncate">{preset.label}</div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
             </>
           ) : (
             /* Formulario Registro */

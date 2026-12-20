@@ -1,61 +1,17 @@
 import React, { useState } from 'react';
 import {
-  Lock, User, Mail, Eye, EyeOff, Shield,
-  Building2, Wrench, Truck, CheckCircle2,
-  ArrowRight, KeyRound, Check
+  Lock, Mail, Eye, EyeOff,
+  CheckCircle2, ArrowRight, KeyRound, Check
 } from 'lucide-react';
 import { api } from '../api';
 import { loginWithGooglePopup } from '../utils/googleAuth';
 import CambioPasswordModal from '../components/CambioPasswordModal';
 import autohubIsotipo from '../assets/autohub-isotipo.png';
 
-const QUICK_USERS = [
-  {
-    roleId: 'propietario',
-    label: 'Propietario',
-    email: 'juan.perez@email.com',
-    name: 'Juan Carlos Pérez',
-    desc: 'Vehículos, historial y solicitud SOS',
-    icon: User,
-  },
-  {
-    roleId: 'admin_taller',
-    label: 'Admin de taller',
-    email: 'martin@tallersanmartin.com.ar',
-    name: 'Martín Rodríguez',
-    desc: 'Órdenes, presupuestos e inventario',
-    icon: Building2,
-  },
-  {
-    roleId: 'mecanico',
-    label: 'Mecánico',
-    email: 'lucas.mecanica@tallersanmartin.com.ar',
-    name: 'Lucas Gómez',
-    desc: 'Diagnósticos en rampa y repuestos',
-    icon: Wrench,
-  },
-  {
-    roleId: 'asistencia',
-    label: 'Auxilio vial',
-    email: 'operaciones@gruasrapidas24.com',
-    name: 'Carlos Méndez',
-    desc: 'Despacho de grúas y asistencia 24 hs',
-    icon: Truck,
-  },
-  {
-    roleId: 'super_admin',
-    label: 'Administración',
-    email: 'admin@autohub.com.ar',
-    name: 'Lic. Fernando Torres',
-    desc: 'Habilitación de talleres y prestadores',
-    icon: Shield,
-  }
-];
-
 export default function AuthLandingView({ onLoginSuccess }) {
   const [tab, setTab] = useState('login'); // 'login' | 'register'
-  const [email, setEmail] = useState('juan.perez@email.com');
-  const [password, setPassword] = useState('autohub123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -82,24 +38,6 @@ export default function AuthLandingView({ onLoginSuccess }) {
     } catch (err) {
       console.error(err);
       setError('No pudimos conectarnos con el servidor. Intentá nuevamente.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleQuickLogin = async (preset) => {
-    setError('');
-    try {
-      setLoading(true);
-      const res = await api.login({ email: preset.email, password: 'autohub123' });
-      if (res.error) {
-        setError(res.error);
-        return;
-      }
-      onLoginSuccess(res.user);
-    } catch (err) {
-      console.error(err);
-      setError('No se pudo iniciar sesión con este perfil.');
     } finally {
       setLoading(false);
     }
@@ -428,56 +366,6 @@ export default function AuthLandingView({ onLoginSuccess }) {
             </div>
 
           </div>
-        </div>
-      </div>
-
-      {/* Accesos rápidos de demostración en formato limpio y discreto */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
-          <div>
-            <h2 className="text-sm font-bold text-slate-900">Perfiles de prueba rápida</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Elegí un rol para explorar la plataforma sin completar el formulario (clave general: <code className="bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">autohub123</code>).
-            </p>
-          </div>
-          <span className="text-xs text-slate-500 font-medium self-start sm:self-center">
-            5 roles disponibles
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          {QUICK_USERS.map((preset) => {
-            const Icon = preset.icon;
-            return (
-              <button
-                key={preset.roleId}
-                type="button"
-                onClick={() => handleQuickLogin(preset)}
-                className="bg-slate-50/70 hover:bg-blue-50/50 border border-slate-200 hover:border-blue-300 p-3.5 rounded-xl text-left flex flex-col justify-between transition-colors group"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="w-8 h-8 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-600 group-hover:text-blue-600 group-hover:border-blue-200 transition-colors">
-                      <Icon className="w-4 h-4" />
-                    </div>
-                    <ArrowRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-600 transition-colors" />
-                  </div>
-                  <div className="font-semibold text-sm text-slate-900 group-hover:text-blue-700 transition-colors">
-                    {preset.name}
-                  </div>
-                  <div className="text-xs font-medium text-blue-600 mt-0.5">
-                    {preset.label}
-                  </div>
-                  <p className="text-[11px] text-slate-500 mt-1 leading-snug">
-                    {preset.desc}
-                  </p>
-                </div>
-                <div className="mt-2.5 pt-2 border-t border-slate-200/70 text-[11px] text-slate-500 truncate" title={preset.email}>
-                  {preset.email}
-                </div>
-              </button>
-            );
-          })}
         </div>
       </div>
 
